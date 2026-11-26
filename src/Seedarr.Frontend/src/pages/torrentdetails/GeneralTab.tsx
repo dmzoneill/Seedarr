@@ -1,8 +1,13 @@
+import { useMemo } from "react";
 import {
   useDownloadHistory,
   useArrConnections,
   useIndexers,
 } from "../../api/hooks";
+import {
+  buildSeriesPosterIndex,
+  resolveTorrentPoster,
+} from "../../utils/seriesPoster";
 import { Torrent } from "../../api/types";
 import {
   formatBytes,
@@ -35,6 +40,15 @@ export function GeneralTab({ torrent }: { torrent: Torrent }) {
   );
 
   const meta = historyMatch?.metadata;
+  const seriesPosters = useMemo(
+    () => buildSeriesPosterIndex(history),
+    [history],
+  );
+  const posterUrl = resolveTorrentPoster(
+    { name: torrent.name, posterUrl: torrent.posterUrl },
+    meta?.posterUrl,
+    seriesPosters,
+  );
   const arrLink = historyMatch
     ? getMediaDeepLink(historyMatch, arrConnections)
     : null;
@@ -61,9 +75,9 @@ export function GeneralTab({ torrent }: { torrent: Torrent }) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-            {(meta?.posterUrl || torrent.posterUrl) && (
+            {posterUrl && (
               <MediaArtwork
-                src={meta?.posterUrl || torrent.posterUrl}
+                src={posterUrl}
                 alt={meta?.title || torrent.name}
                 title={meta?.title || torrent.name}
                 category={meta?.mediaType || torrent.source || undefined}

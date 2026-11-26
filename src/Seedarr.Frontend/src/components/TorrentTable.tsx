@@ -36,6 +36,10 @@ import {
   extractTrackerDomain,
 } from "../utils/formatters";
 import { getMediaDeepLink } from "../utils/arrLinks";
+import {
+  buildSeriesPosterIndex,
+  resolveTorrentPoster,
+} from "../utils/seriesPoster";
 import { getTorrentBadges } from "../utils/milestones";
 import { filterTorrents } from "../utils/filterUtils";
 import { SkeletonTableRow } from "./Skeleton";
@@ -517,15 +521,15 @@ export const TorrentNameCell: React.FC<{
   torrent: Torrent;
   historyMatch?: DownloadHistoryEntry;
   arrConnections?: ArrConnection[];
-}> = React.memo(({ torrent, historyMatch, arrConnections }) => {
+  seriesPosters?: Map<string, string>;
+}> = React.memo(({ torrent, historyMatch, arrConnections, seriesPosters }) => {
   const meta = historyMatch?.metadata;
   const arrLink = historyMatch
     ? getMediaDeepLink(historyMatch, arrConnections)
     : null;
   const badges = getTorrentBadges(torrent);
   const posterSrc: string | undefined =
-    meta?.posterUrl ||
-    torrent.posterUrl ||
+    resolveTorrentPoster(torrent, meta?.posterUrl, seriesPosters) ||
     ((torrent as unknown as { artworkUrl?: string }).artworkUrl) ||
     torrent.bannerUrl ||
     undefined;
@@ -607,10 +611,11 @@ export interface TorrentCellProps {
   rowIndex: number;
   historyMatch?: DownloadHistoryEntry;
   arrConnections?: ArrConnection[];
+  seriesPosters?: Map<string, string>;
 }
 
 export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
-  ({ columnKey, torrent: t, rowIndex, historyMatch, arrConnections }) => {
+  ({ columnKey, torrent: t, rowIndex, historyMatch, arrConnections, seriesPosters }) => {
     switch (columnKey) {
       case "#":
         return <span>{rowIndex + 1}</span>;
@@ -624,6 +629,7 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
             torrent={t}
             historyMatch={historyMatch}
             arrConnections={arrConnections}
+            seriesPosters={seriesPosters}
           />
         );
 
@@ -863,6 +869,7 @@ export interface TorrentTableRowProps {
   onFocus: (index: number) => void;
   historyMatch?: DownloadHistoryEntry;
   arrConnections?: ArrConnection[];
+  seriesPosters?: Map<string, string>;
   measureElement?: (node: HTMLElement | null) => void;
   rowRef?: (el: HTMLTableRowElement | null) => void;
 }
@@ -885,6 +892,7 @@ export const TorrentTableRow = React.memo<TorrentTableRowProps>(
     onFocus,
     historyMatch,
     arrConnections,
+    seriesPosters,
     measureElement,
     rowRef,
   }) => {
@@ -987,6 +995,7 @@ export const TorrentTableRow = React.memo<TorrentTableRowProps>(
               rowIndex={rowIndex}
               historyMatch={historyMatch}
               arrConnections={arrConnections}
+              seriesPosters={seriesPosters}
             />
           </td>
         ))}
@@ -1231,6 +1240,10 @@ export function TorrentTable({
     }
     return map;
   }, [history]);
+  const seriesPosters = useMemo(
+    () => buildSeriesPosterIndex(history),
+    [history],
+  );
 
   const closeContextMenu = useCallback(() => { setContextMenu(null); }, []);
 
@@ -2306,6 +2319,7 @@ export function TorrentTable({
                   onFocus={setFocusedIndex}
                   historyMatch={historyMatch}
                   arrConnections={arrConnections}
+                  seriesPosters={seriesPosters}
                   measureElement={rowVirtualizer.measureElement}
                   rowRef={(el) => {
                     rowRefs.current[index] = el;

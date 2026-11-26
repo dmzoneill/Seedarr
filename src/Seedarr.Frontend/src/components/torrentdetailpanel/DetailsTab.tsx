@@ -1,8 +1,13 @@
+import { useMemo } from "react";
 import {
   useDownloadHistory,
   useArrConnections,
   useIndexers,
 } from "../../api/hooks";
+import {
+  buildSeriesPosterIndex,
+  resolveTorrentPoster,
+} from "../../utils/seriesPoster";
 import { formatBytes, formatDate } from "../../utils/formatters";
 import {
   getMediaDeepLink,
@@ -31,9 +36,16 @@ export function DetailsTab({ torrent }: { torrent: Torrent }) {
   );
 
   const meta = historyMatch?.metadata;
+  const seriesPosters = useMemo(
+    () => buildSeriesPosterIndex(history),
+    [history],
+  );
   const posterUrl =
-    meta?.posterUrl ||
-    torrent.posterUrl ||
+    resolveTorrentPoster(
+      { name: torrent.name, posterUrl: torrent.posterUrl },
+      meta?.posterUrl,
+      seriesPosters,
+    ) ||
     (torrent.id ? `/api/v1/mediacover/${torrent.id}/poster.jpg` : undefined);
   const mediaTitle = meta?.title || torrent.mediaTitle || torrent.name;
   const mediaYear = meta?.year || torrent.year;

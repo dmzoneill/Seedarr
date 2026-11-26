@@ -13,11 +13,14 @@ namespace NzbDrone.Core.ArrIntegration
 {
     public class ArrMetadataEnricherService : IArrMetadataEnricherService
     {
+        public static readonly TimeSpan PosterLookupRetryAfter = TimeSpan.FromMinutes(20);
+
         private readonly IArrConnectionFactory _connectionFactory;
         private readonly IDownloadHistoryRepository _downloadHistoryRepository;
         private readonly ITorrentRepository _torrentRepository;
         private readonly Func<ArrConnectionDefinition, IArrConnection> _providerFactory;
         private readonly ConcurrentDictionary<string, MediaMetadata> _mediaDetailsCache = new();
+        private readonly ConcurrentDictionary<int, DateTime> _posterLookupMisses = new();
         private readonly Logger _logger;
 
         public ArrMetadataEnricherService(
@@ -110,7 +113,7 @@ namespace NzbDrone.Core.ArrIntegration
                         var metadata = FetchMetadataForRecord(match.Record, match.Definition, cancellationToken);
                         if (metadata != null)
                         {
-                            history.DataJson = JsonSerializer.Serialize(metadata);
+                            history.DataJson = SeriesPosterPropagator.MergeMetadata(history.DataJson, metadata);
                             if (string.IsNullOrEmpty(history.Source))
                             {
                                 history.Source = match.Definition.ArrType;
@@ -154,7 +157,7 @@ namespace NzbDrone.Core.ArrIntegration
                             var metadata = FetchMetadataForRecord(rec, def, cancellationToken);
                             if (metadata != null)
                             {
-                                history.DataJson = JsonSerializer.Serialize(metadata);
+                                history.DataJson = SeriesPosterPropagator.MergeMetadata(history.DataJson, metadata);
                                 if (string.IsNullOrEmpty(history.Source))
                                 {
                                     history.Source = def.ArrType;
@@ -211,7 +214,7 @@ namespace NzbDrone.Core.ArrIntegration
                     var metadata = provider.LookupMediaAsync(cleanTitle, cancellationToken).GetAwaiter().GetResult();
                     if (metadata != null)
                     {
-                        history.DataJson = JsonSerializer.Serialize(metadata);
+                        history.DataJson = SeriesPosterPropagator.MergeMetadata(history.DataJson, metadata);
                         if (string.IsNullOrEmpty(history.Source))
                         {
                             history.Source = def.ArrType;
@@ -296,16 +299,73 @@ namespace NzbDrone.Core.ArrIntegration
             _mediaDetailsCache.Clear();
             var all = _downloadHistoryRepository.All();
             var toEnrich = all.Where(item => string.IsNullOrEmpty(item.DataJson)).ToList();
-            if (toEnrich.Count == 0)
+            if (toEnrich.Count > 0)
             {
-                return;
+                var cachedHistories = PreFetchDownloadHistories();
+                foreach (var item in toEnrich)
+                {
+                    EnrichHistoryEntry(item.Id, cachedHistories);
+                }
             }
 
-            var cachedHistories = PreFetchDownloadHistories();
-            foreach (var item in toEnrich)
+            PropagateSeriesPosters();
+        }
+
+        public int PropagateSeriesPosters()
+        {
+            var all = _downloadHistoryRepository.All() ?? Enumerable.Empty<DownloadHistory>();
+            var updated = SeriesPosterPropagator.Apply(all);
+            foreach (var row in updated)
             {
-                EnrichHistoryEntry(item.Id, cachedHistories);
+                _downloadHistoryRepository.Update(row);
             }
+
+            if (updated.Count > 0)
+            {
+                _logger.Info("Copied series posters onto {0} episode(s) that were still using the default artwork", updated.Count);
+            }
+
+            return updated.Count;
+        }
+
+        public int EnrichMissingPosters(int batchSize)
+        {
+            if (batchSize <= 0)
+            {
+                return 0;
+            }
+
+            var utcNow = DateTime.UtcNow;
+            var missing = (_downloadHistoryRepository.All() ?? Enumerable.Empty<DownloadHistory>())
+                .Where(item => item != null &&
+                    !SeriesPosterPropagator.HasPoster(item.DataJson) &&
+                    ShouldRetryPosterLookup(PosterMissAt(item.Id), utcNow))
+                .OrderByDescending(item => item.DateAdded)
+                .Take(batchSize)
+                .ToList();
+            if (missing.Count == 0)
+            {
+                return PropagateSeriesPosters();
+            }
+
+            _mediaDetailsCache.Clear();
+            var cachedHistories = PreFetchDownloadHistories();
+            var enriched = 0;
+            foreach (var item in missing)
+            {
+                var metadata = EnrichHistoryEntry(item.Id, cachedHistories);
+                if (metadata != null && !string.IsNullOrWhiteSpace(metadata.PosterUrl))
+                {
+                    enriched++;
+                    _posterLookupMisses.TryRemove(item.Id, out _);
+                }
+                else
+                {
+                    _posterLookupMisses[item.Id] = DateTime.UtcNow;
+                }
+            }
+
+            return enriched + PropagateSeriesPosters();
         }
 
         public int ReconcileAndEnrichAll()
@@ -366,13 +426,24 @@ namespace NzbDrone.Core.ArrIntegration
                 }
             }
 
-            _logger.Info("Reconciliation complete: {0} backfilled, {1} metadata enriched", reconciledCount, enrichedCount);
-            return reconciledCount + enrichedCount;
+            var propagated = PropagateSeriesPosters();
+            _logger.Info("Reconciliation complete: {0} backfilled, {1} metadata enriched, {2} series posters copied", reconciledCount, enrichedCount, propagated);
+            return reconciledCount + enrichedCount + propagated;
         }
 
         public static string CleanReleaseTitle(string rawTitle)
         {
             return ReleaseTitleParser.CleanTitle(rawTitle);
+        }
+
+        public static bool ShouldRetryPosterLookup(DateTime? lastMissUtc, DateTime utcNow)
+        {
+            return !lastMissUtc.HasValue || utcNow - lastMissUtc.Value >= PosterLookupRetryAfter;
+        }
+
+        private DateTime? PosterMissAt(int historyId)
+        {
+            return _posterLookupMisses.TryGetValue(historyId, out var missedAt) ? missedAt : null;
         }
 
         protected virtual IArrConnection CreateProvider(ArrConnectionDefinition definition)

@@ -125,7 +125,7 @@ public class ArrSyncService : IArrSyncService
                         if (_downloadHistoryService != null)
                         {
                             var hist = _downloadHistoryService.GetByInfoHash(record.InfoHash);
-                            if (hist != null && string.IsNullOrEmpty(hist.DataJson) && _metadataEnricherService != null && record.MediaId.HasValue)
+                            if (hist != null && _metadataEnricherService != null && record.MediaId.HasValue && !SeriesPosterPropagator.HasPoster(hist.DataJson))
                             {
                                 try
                                 {
@@ -135,7 +135,7 @@ public class ArrSyncService : IArrSyncService
                                         cancellationToken);
                                     if (meta != null)
                                     {
-                                        hist.DataJson = System.Text.Json.JsonSerializer.Serialize(meta);
+                                        hist.DataJson = SeriesPosterPropagator.MergeMetadata(hist.DataJson, meta);
                                         hist.Source = definition.ArrType;
                                         _downloadHistoryService.Update(hist);
                                     }
@@ -185,7 +185,7 @@ public class ArrSyncService : IArrSyncService
                                         cancellationToken);
                                     if (meta != null)
                                     {
-                                        hist.DataJson = System.Text.Json.JsonSerializer.Serialize(meta);
+                                        hist.DataJson = SeriesPosterPropagator.MergeMetadata(hist.DataJson, meta);
                                         hist.Source = definition.ArrType;
                                         _downloadHistoryService.Update(hist);
                                     }
@@ -276,7 +276,7 @@ public class ArrSyncService : IArrSyncService
                                 var hist = _downloadHistoryService.GetByInfoHash(torrent.InfoHash);
                                 if (hist != null)
                                 {
-                                    hist.DataJson = System.Text.Json.JsonSerializer.Serialize(meta);
+                                    hist.DataJson = SeriesPosterPropagator.MergeMetadata(hist.DataJson, meta);
                                     hist.Source = definition.ArrType;
                                     _downloadHistoryService.Update(hist);
                                 }
@@ -300,7 +300,8 @@ public class ArrSyncService : IArrSyncService
             }
         }
 
-        _logger.Info("Arr sync complete: {0} added, {1} skipped, {2} failed", result.Added, result.Skipped, result.Failed);
+        var propagated = _metadataEnricherService?.PropagateSeriesPosters() ?? 0;
+        _logger.Info("Arr sync complete: {0} added, {1} skipped, {2} failed, {3} series posters copied", result.Added, result.Skipped, result.Failed, propagated);
         return result;
     }
 

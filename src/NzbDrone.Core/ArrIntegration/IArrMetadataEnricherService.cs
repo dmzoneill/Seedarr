@@ -19,5 +19,7 @@ namespace NzbDrone.Core.ArrIntegration
         MediaMetadata LookupAndEnrichByTitle(DownloadHistory history, CancellationToken cancellationToken = default);
         void EnrichAll();
         int ReconcileAndEnrichAll();
+        int PropagateSeriesPosters();
+        int EnrichMissingPosters(int batchSize);
     }
 }
