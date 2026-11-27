@@ -1,5 +1,5 @@
 import type { Torrent } from "../api/types";
-import { extractTrackerDomain } from "./formatters";
+import { getTorrentTrackerDomains } from "./formatters";
 
 export interface TorrentFilterCriteria {
   filter?: string;
@@ -46,16 +46,9 @@ export function filterTorrents(
     }
 
     if (trackerFilter && trackerFilter !== "All") {
-      const urls =
-        t.trackers && t.trackers.length > 0
-          ? t.trackers
-          : t.trackerUrl
-            ? [t.trackerUrl]
-            : [];
-      const hasTracker = urls.some(
-        (u) => extractTrackerDomain(u) === trackerFilter,
-      );
-      if (!hasTracker) return false;
+      if (!getTorrentTrackerDomains(t).includes(trackerFilter)) {
+        return false;
+      }
     }
 
     if (categoryFilter && categoryFilter !== "All") {

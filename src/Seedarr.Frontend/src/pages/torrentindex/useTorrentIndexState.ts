@@ -11,7 +11,7 @@ import {
   useSeedingConfig,
   useSaveSeedingConfig,
 } from "../../api/hooks";
-import { extractTrackerDomain } from "../../utils/formatters";
+import { getTorrentTrackerDomains } from "../../utils/formatters";
 import { filterTorrents } from "../../utils/filterUtils";
 import { ViewMode } from "./types";
 import type { Torrent } from "../../api/types";
@@ -193,14 +193,9 @@ export function useTorrentIndexState() {
     );
     setSelectedTracker((current) => {
       if (current === "All") return current;
-      const urls =
-        target.trackers && target.trackers.length > 0
-          ? target.trackers
-          : target.trackerUrl
-            ? [target.trackerUrl]
-            : [];
-      const hasTracker = urls.some((u) => extractTrackerDomain(u) === current);
-      return hasTracker ? current : "All";
+      return getTorrentTrackerDomains(target).includes(current)
+        ? current
+        : "All";
     });
     setSelectedCategory((current) => {
       if (current === "All") return current;
@@ -336,17 +331,7 @@ export function useTorrentIndexState() {
   const trackerGroups = useMemo(() => {
     const groups: Record<string, number> = {};
     for (const t of torrents ?? []) {
-      const urls =
-        t.trackers && t.trackers.length > 0
-          ? t.trackers
-          : t.trackerUrl
-            ? [t.trackerUrl]
-            : [];
-      const domains = new Set(urls.map((u) => extractTrackerDomain(u)));
-      if (domains.size === 0) {
-        domains.add("Unknown");
-      }
-      for (const domain of domains) {
+      for (const domain of getTorrentTrackerDomains(t)) {
         groups[domain] = (groups[domain] || 0) + 1;
       }
     }

@@ -77,3 +77,28 @@ export function extractTrackerDomain(url: string | null | undefined): string {
   }
   return "Unknown";
 }
+
+export interface TrackerSource {
+  trackers?: string[] | null;
+  trackerUrl?: string | null;
+}
+
+export function getTorrentTrackerUrls(torrent: TrackerSource): string[] {
+  if (torrent.trackers && torrent.trackers.length > 0) {
+    return torrent.trackers;
+  }
+  if (torrent.trackerUrl) {
+    return [torrent.trackerUrl];
+  }
+  return [];
+}
+
+export function getTorrentTrackerDomains(torrent: TrackerSource): string[] {
+  const domains = new Set(
+    getTorrentTrackerUrls(torrent).map((url) => extractTrackerDomain(url)),
+  );
+  if (domains.size === 0) {
+    domains.add("Unknown");
+  }
+  return [...domains];
+}

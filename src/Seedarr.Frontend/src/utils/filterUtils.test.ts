@@ -120,6 +120,29 @@ void describe("filterUtils: filterTorrents", () => {
     assert.equal(result[0].id, 1);
   });
 
+  void it("should list torrents with no trackers when filtering Unknown", () => {
+    const result = filterTorrents(torrents, {
+      trackerFilter: "Unknown",
+    });
+    assert.equal(result.length, 1);
+    assert.equal(result[0].id, 4);
+  });
+
+  void it("should treat missing trackerUrl as Unknown", () => {
+    const result = filterTorrents(
+      [
+        createMockTorrent({
+          id: 5,
+          trackerUrl: undefined,
+          trackers: undefined,
+        }),
+      ],
+      { trackerFilter: "Unknown" },
+    );
+    assert.equal(result.length, 1);
+    assert.equal(result[0].id, 5);
+  });
+
   void it("should filter by category and handle Uncategorized", () => {
     const linux = filterTorrents(torrents, { categoryFilter: "Linux" });
     assert.equal(linux.length, 2);
