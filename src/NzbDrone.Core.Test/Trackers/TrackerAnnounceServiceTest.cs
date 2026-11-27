@@ -546,7 +546,7 @@ public class TrackerAnnounceServiceTest
     }
 
     [Test]
-    public void Handle_TorrentPausedEvent_should_send_stopped_event()
+    public async Task Handle_TorrentPausedEvent_should_send_stopped_event()
     {
         var torrent = new Torrent
         {
@@ -561,7 +561,7 @@ public class TrackerAnnounceServiceTest
         _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
             .Returns(new TrackerAnnounceResponse { Success = true });
 
-        _service.Handle(new TorrentPausedEvent(torrent));
+        await _service.HandlePausedEventAsync(new TorrentPausedEvent(torrent));
 
         _multiTracker.Received(1).Announce(
             Arg.Is<TrackerAnnounceRequest>(r => r.Event == AnnounceEvent.Stopped && r.NumWant == 0),
@@ -569,7 +569,7 @@ public class TrackerAnnounceServiceTest
     }
 
     [Test]
-    public void Handle_TorrentDeletedEvent_should_send_stopped_event()
+    public async Task Handle_TorrentDeletedEvent_should_send_stopped_event()
     {
         var torrent = new Torrent
         {
@@ -584,7 +584,96 @@ public class TrackerAnnounceServiceTest
         _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
             .Returns(new TrackerAnnounceResponse { Success = true });
 
-        _service.Handle(new TorrentDeletedEvent(59, torrent));
+        await _service.HandleDeletedEventAsync(new TorrentDeletedEvent(59, torrent));
+
+        _multiTracker.Received(1).Announce(
+            Arg.Is<TrackerAnnounceRequest>(r => r.Event == AnnounceEvent.Stopped && r.NumWant == 0),
+            Arg.Any<List<List<string>>>());
+    }
+
+    [Test]
+    public void Handle_TorrentStatusChangedEvent_should_not_announce_when_already_paused()
+    {
+        var torrent = new Torrent
+        {
+            Id = 72,
+            Name = "Already.Paused",
+            InfoHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            Status = TorrentStatus.Paused
+        };
+
+        _service.Handle(new TorrentStatusChangedEvent(
+            torrent,
+            TorrentStatus.Paused,
+            TorrentStatus.Paused,
+            "Circuit breaker tripped: info hash is not authorized with this tracker"));
+
+        _multiTracker.DidNotReceive().Announce(
+            Arg.Any<TrackerAnnounceRequest>(),
+            Arg.Any<List<List<string>>>());
+    }
+
+    [Test]
+    public void AnnounceTorrent_stopped_event_should_not_publish_status_changed_when_circuit_breaker_trips()
+    {
+        var torrent = new Torrent
+        {
+            Id = 73,
+            Name = "Deleting.Movie",
+            InfoHash = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            Status = TorrentStatus.Seeding
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 1,
+            TorrentId = 73,
+            Url = "http://nyaa.tracker.wf:7777/announce",
+            Enabled = true
+        };
+        _trackerEntryService.GetByTorrentId(73).Returns(new List<TrackerEntry> { tracker });
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(new TrackerAnnounceResponse
+            {
+                Success = false,
+                WarningMessage = "info hash is not authorized with this tracker"
+            });
+
+        _service.AnnounceTorrent(torrent, force: true, eventType: AnnounceEvent.Stopped);
+
+        _eventAggregator.DidNotReceive().PublishEvent(Arg.Any<TorrentStatusChangedEvent>());
+        _eventAggregator.Received().PublishEvent(Arg.Any<TrackerWarningEvent>());
+    }
+
+    [Test]
+    public async Task AnnounceStoppedInBackground_should_drop_overlapping_stopped_announces_for_same_torrent()
+    {
+        var torrent = new Torrent
+        {
+            Id = 74,
+            Name = "Overlap.Movie",
+            InfoHash = "cccccccccccccccccccccccccccccccccccccccc",
+            Status = TorrentStatus.Seeding
+        };
+
+        var tracker = new TrackerEntry { Id = 1, TorrentId = 74, Url = "http://tracker.org/announce", Enabled = true };
+        _trackerEntryService.GetByTorrentId(74).Returns(new List<TrackerEntry> { tracker });
+        var announceStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseAnnounce = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(_ =>
+            {
+                announceStarted.TrySetResult(true);
+                releaseAnnounce.Task.GetAwaiter().GetResult();
+                return new TrackerAnnounceResponse { Success = true };
+            });
+
+        var first = _service.AnnounceStoppedInBackground(torrent, "first");
+        await announceStarted.Task;
+        var second = _service.AnnounceStoppedInBackground(torrent, "second");
+        await second;
+        releaseAnnounce.TrySetResult(true);
+        await first;
 
         _multiTracker.Received(1).Announce(
             Arg.Is<TrackerAnnounceRequest>(r => r.Event == AnnounceEvent.Stopped && r.NumWant == 0),

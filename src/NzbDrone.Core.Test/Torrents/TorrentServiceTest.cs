@@ -806,6 +806,33 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
+        public void DeleteMany_with_deleteFiles_should_disconnect_peers_without_pausing()
+        {
+            var torrent = new Torrent
+            {
+                Id = 1,
+                Name = "Seeding.Show",
+                InfoHash = "dddddddddddddddddddddddddddddddddddddddd",
+                Status = TorrentStatus.Seeding
+            };
+            var connectionManager = Substitute.For<IConnectionManager>();
+            var subject = new TorrentService(
+                _repository,
+                _torrentFileService,
+                _trackerEntryService,
+                _eventAggregator,
+                connectionManager: new Lazy<IConnectionManager>(() => connectionManager));
+
+            _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
+
+            subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
+
+            connectionManager.Received(1).DisconnectByInfoHash(torrent.InfoHash);
+            _repository.DidNotReceive().Update(Arg.Any<Torrent>());
+            _eventAggregator.DidNotReceive().PublishEvent(Arg.Any<TorrentStatusChangedEvent>());
+        }
+
+        [Test]
         public void DeleteMany_should_delete_per_file_payloads_when_TorrentFiles_rows_removed_before_cleanup()
         {
             var rootDir = Path.Combine(Path.GetTempPath(), "seedarr_downloads_bulk_" + Guid.NewGuid().ToString("N"));

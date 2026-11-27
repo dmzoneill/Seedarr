@@ -78,6 +78,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
     private readonly ConcurrentDictionary<int, List<List<string>>> _torrentTierOrder = new();
     private readonly ConcurrentDictionary<string, byte> _sessionStarted = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _inFlightAnnounces = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<int, byte> _stoppedAnnounceGates = new();
     private readonly ConcurrentQueue<int> _staggeredQueue = new();
     private readonly object _staggeredLock = new();
     private readonly Logger _logger;
@@ -610,10 +611,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
                     "Tracker",
                     $"CRITICAL: Tracker safety circuit breaker tripped for {entry.Url}: {warningText}. Pausing torrent and suspending automated announces.");
 
-                _eventAggregator?.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, $"Circuit breaker tripped: {warningText}"));
-                _eventAggregator?.PublishEvent(new HealthIssueEvent(torrent, "TrackerSafety", $"Circuit breaker tripped on {entry.Url}: {warningText}", isResolved: false));
-                _eventAggregator?.PublishEvent(new TrackerWarningEvent(torrent, entry.Url, warningText));
-                _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(torrent, entry, TrackerStatus.Announcing, TrackerStatus.Disabled));
+                PublishCircuitBreakerEvents(torrent, entry, oldStatus, warningText, eventType);
 
                 result.Success = false;
                 result.FailureReason = $"Circuit breaker tripped: {warningText}";
@@ -1051,10 +1049,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
                 "Tracker",
                 $"CRITICAL: Tracker safety circuit breaker tripped for {entry.Url}: {warningText}. Pausing torrent and suspending automated announces.");
 
-            _eventAggregator?.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, $"Circuit breaker tripped: {warningText}"));
-            _eventAggregator?.PublishEvent(new HealthIssueEvent(torrent, "TrackerSafety", $"Circuit breaker tripped on {entry.Url}: {warningText}", isResolved: false));
-            _eventAggregator?.PublishEvent(new TrackerWarningEvent(torrent, entry.Url, warningText));
-            _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(torrent, entry, TrackerStatus.Announcing, TrackerStatus.Disabled));
+            PublishCircuitBreakerEvents(torrent, entry, oldStatus, warningText, eventType);
 
             result.Success = false;
             result.FailureReason = $"Circuit breaker tripped: {warningText}";
@@ -1273,6 +1268,69 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             text.Contains("cheat");
     }
 
+    private void PublishCircuitBreakerEvents(
+        Torrent torrent,
+        TrackerEntry entry,
+        TorrentStatus oldStatus,
+        string warningText,
+        AnnounceEvent eventType)
+    {
+        if (eventType != AnnounceEvent.Stopped &&
+            oldStatus != TorrentStatus.Paused &&
+            oldStatus != TorrentStatus.Stopped)
+        {
+            _eventAggregator?.PublishEvent(new TorrentStatusChangedEvent(
+                torrent,
+                oldStatus,
+                TorrentStatus.Paused,
+                $"Circuit breaker tripped: {warningText}"));
+        }
+
+        _eventAggregator?.PublishEvent(new HealthIssueEvent(
+            torrent,
+            "TrackerSafety",
+            $"Circuit breaker tripped on {entry.Url}: {warningText}",
+            isResolved: false));
+        _eventAggregator?.PublishEvent(new TrackerWarningEvent(torrent, entry.Url, warningText));
+        _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(
+            torrent,
+            entry,
+            TrackerStatus.Announcing,
+            TrackerStatus.Disabled));
+    }
+
+    public Task AnnounceStoppedInBackground(Torrent torrent, string context)
+    {
+        if (torrent == null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (torrent.Id > 0 && !_stoppedAnnounceGates.TryAdd(torrent.Id, 0))
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(() =>
+        {
+            try
+            {
+                AnnounceTorrent(torrent, force: true, eventType: AnnounceEvent.Stopped);
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Failed to send stopped tracker announce on {0}", context);
+            }
+            finally
+            {
+                if (torrent.Id > 0)
+                {
+                    _stoppedAnnounceGates.TryRemove(torrent.Id, out _);
+                }
+            }
+        });
+    }
+
     public void Handle(TorrentFinishedEvent message)
     {
         if (message?.Torrent == null)
@@ -1350,37 +1408,40 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             return;
         }
 
-        if (message.NewStatus == TorrentStatus.Stopped || message.NewStatus == TorrentStatus.Paused)
-        {
-            try
-            {
-                AnnounceTorrent(message.Torrent, force: true, eventType: AnnounceEvent.Stopped);
-            }
-            catch (Exception ex)
-            {
-                _logger.Debug(ex, "Failed to send stopped tracker announce on status change for torrent {0}", message.Torrent.Id);
-            }
-        }
-    }
-
-    public void Handle(TorrentPausedEvent message)
-    {
-        if (message?.Torrent == null)
+        if (message.NewStatus != TorrentStatus.Stopped && message.NewStatus != TorrentStatus.Paused)
         {
             return;
         }
 
-        try
+        if (message.OldStatus == TorrentStatus.Stopped || message.OldStatus == TorrentStatus.Paused)
         {
-            AnnounceTorrent(message.Torrent, force: true, eventType: AnnounceEvent.Stopped);
+            return;
         }
-        catch (Exception ex)
+
+        _ = AnnounceStoppedInBackground(message.Torrent, $"status change for torrent {message.Torrent.Id}");
+    }
+
+    public void Handle(TorrentPausedEvent message)
+    {
+        _ = HandlePausedEventAsync(message);
+    }
+
+    public Task HandlePausedEventAsync(TorrentPausedEvent message)
+    {
+        if (message?.Torrent == null)
         {
-            _logger.Debug(ex, "Failed to send stopped tracker announce on paused event for torrent {0}", message.Torrent.Id);
+            return Task.CompletedTask;
         }
+
+        return AnnounceStoppedInBackground(message.Torrent, $"paused event for torrent {message.Torrent.Id}");
     }
 
     public void Handle(TorrentDeletedEvent message)
+    {
+        _ = HandleDeletedEventAsync(message);
+    }
+
+    public Task HandleDeletedEventAsync(TorrentDeletedEvent message)
     {
         var torrent = message?.Torrent;
         if (torrent == null && message?.TorrentId > 0)
@@ -1391,26 +1452,19 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             }
             catch
             {
-                // Best effort
+                // Best effort. Torrent may already be gone from the database.
             }
         }
 
         if (torrent == null)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         _completedTorrents.TryRemove(torrent.Id, out _);
         _torrentTierOrder.TryRemove(torrent.Id, out _);
 
-        try
-        {
-            AnnounceTorrent(torrent, force: true, eventType: AnnounceEvent.Stopped);
-        }
-        catch (Exception ex)
-        {
-            _logger.Debug(ex, "Failed to send stopped tracker announce on deleted event for torrent {0}", torrent.Id);
-        }
+        return AnnounceStoppedInBackground(torrent, $"deleted event for torrent {torrent.Id}");
     }
 
     public void Handle(SeedingStoppedEvent message)
@@ -1425,21 +1479,18 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             return;
         }
 
-        await Task.Run(() =>
+        try
         {
-            try
+            var torrent = _torrentService?.Get(message.TorrentId);
+            if (torrent != null)
             {
-                var torrent = _torrentService?.Get(message.TorrentId);
-                if (torrent != null)
-                {
-                    AnnounceTorrent(torrent, force: true, eventType: AnnounceEvent.Stopped);
-                }
+                await AnnounceStoppedInBackground(torrent, $"seeding stopped for torrent {message.TorrentId}").ConfigureAwait(false);
             }
-            catch (Exception ex)
-            {
-                _logger.Debug(ex, "Failed to send stopped tracker announce for torrent {0}", message.TorrentId);
-            }
-        }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug(ex, "Failed to send stopped tracker announce for torrent {0}", message.TorrentId);
+        }
     }
 
     private bool IsVpnBlocked(Torrent torrent)

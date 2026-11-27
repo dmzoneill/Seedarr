@@ -490,18 +490,6 @@ public class TorrentService : ITorrentService,
             return;
         }
 
-        try
-        {
-            if (torrent.Status == TorrentStatus.Downloading || torrent.Status == TorrentStatus.Seeding)
-            {
-                Pause(torrent.Id, "Paused for deletion");
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.Warn(ex, "Failed to pause torrent {0} before payload deletion", torrent.Id);
-        }
-
         if (string.IsNullOrWhiteSpace(torrent.InfoHash))
         {
             return;
