@@ -4,9 +4,9 @@ import React from "react";
 (globalThis as unknown as { React: typeof React }).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import TorrentTable from "./TorrentTable";
+import TorrentTable, { TorrentNameCell } from "./TorrentTable";
 import TorrentGrid from "./TorrentGrid";
-import type { Torrent } from "../api/types";
+import type { DownloadHistoryEntry, Torrent } from "../api/types";
 
 function createMockTorrent(overrides: Partial<Torrent> = {}): Torrent {
   return {
@@ -456,5 +456,39 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
     assert.strictEqual(selectedId, 99, "Enter key must select torrent 99");
     assert.ok(enterPrevented, "Enter key must call preventDefault");
     assert.ok(enterStopped, "Enter key must call stopPropagation");
+  });
+});
+
+void describe("TorrentNameCell", () => {
+  void it("renders the torrent name instead of the matched media title", () => {
+    const torrent = createMockTorrent({
+      id: 7,
+      name: "The.Matrix.1999.1080p.BluRay.x264-GROUP",
+      mediaTitle: "The Matrix",
+    });
+    const historyMatch = {
+      id: 1,
+      torrentId: 7,
+      title: "The Matrix",
+      infoHash: torrent.infoHash,
+      metadata: { title: "The Matrix", year: 1999, mediaType: "movie" },
+    } as DownloadHistoryEntry;
+
+    const html = renderToStaticMarkup(
+      React.createElement(TorrentNameCell, {
+        torrent,
+        historyMatch,
+      }),
+    );
+
+    assert.ok(
+      html.includes("The.Matrix.1999.1080p.BluRay.x264-GROUP"),
+      "Name column must show the torrent name",
+    );
+    assert.equal(
+      html.includes(">The Matrix (1999)<") || html.includes(">The Matrix <"),
+      false,
+      "Name column must not replace the torrent name with the sanitized media title",
+    );
   });
 });

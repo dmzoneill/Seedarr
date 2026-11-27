@@ -563,9 +563,13 @@ export const TorrentNameCell: React.FC<{
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
         }}
-        title={torrent.name}
+        title={
+          meta?.title && meta.title !== torrent.name
+            ? `${torrent.name} (${meta.title}${meta.year ? ` ${meta.year}` : ""})`
+            : torrent.name
+        }
       >
-        {meta?.title || torrent.name} {meta?.year ? `(${meta.year})` : ""}
+        {torrent.name}
       </span>
       {badges.map((b, i) => (
         <span
