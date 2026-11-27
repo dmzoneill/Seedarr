@@ -13,7 +13,8 @@ namespace NzbDrone.Core.ArrIntegration
 {
     public class ArrMetadataEnricherService : IArrMetadataEnricherService
     {
-        public static readonly TimeSpan PosterLookupRetryAfter = TimeSpan.FromMinutes(20);
+        public static readonly TimeSpan PosterLookupRetryAfter = TimeSpan.FromMinutes(5);
+        public static readonly TimeSpan UnreachableProviderRetryAfter = TimeSpan.FromMinutes(5);
 
         private readonly IArrConnectionFactory _connectionFactory;
         private readonly IDownloadHistoryRepository _downloadHistoryRepository;
@@ -21,6 +22,7 @@ namespace NzbDrone.Core.ArrIntegration
         private readonly Func<ArrConnectionDefinition, IArrConnection> _providerFactory;
         private readonly ConcurrentDictionary<string, MediaMetadata> _mediaDetailsCache = new();
         private readonly ConcurrentDictionary<int, DateTime> _posterLookupMisses = new();
+        private readonly ConcurrentDictionary<int, DateTime> _unreachableUntil = new();
         private readonly Logger _logger;
 
         public ArrMetadataEnricherService(
@@ -49,7 +51,7 @@ namespace NzbDrone.Core.ArrIntegration
             foreach (var def in definitions)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!def.Enable)
+                if (!def.Enable || IsProviderUnreachable(def))
                 {
                     continue;
                 }
@@ -82,6 +84,7 @@ namespace NzbDrone.Core.ArrIntegration
                 }
                 catch (Exception ex)
                 {
+                    MarkProviderUnreachable(def, ex);
                     _logger.Warn(ex, "Failed to query download history from {0} during batch pre-fetch", def.Name);
                 }
             }
@@ -134,7 +137,7 @@ namespace NzbDrone.Core.ArrIntegration
             foreach (var def in definitions)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!def.Enable)
+                if (!def.Enable || IsProviderUnreachable(def))
                 {
                     continue;
                 }
@@ -175,6 +178,7 @@ namespace NzbDrone.Core.ArrIntegration
                 }
                 catch (Exception ex)
                 {
+                    MarkProviderUnreachable(def, ex);
                     _logger.Warn(ex, "Failed to query {0} during metadata enrichment for history {1}", def.Name, historyId);
                 }
             }
@@ -198,7 +202,11 @@ namespace NzbDrone.Core.ArrIntegration
                 return null;
             }
 
-            var definitions = _connectionFactory.All().Where(d => d.Enable).ToList();
+            var guessedArrType = MediaEnrichmentService.GuessArrType(history.Source, history.Title);
+            var definitions = _connectionFactory.All()
+                .Where(d => d.Enable && !IsProviderUnreachable(d))
+                .OrderByDescending(d => string.Equals(d.ArrType, guessedArrType, StringComparison.OrdinalIgnoreCase))
+                .ToList();
 
             foreach (var def in definitions)
             {
@@ -231,6 +239,7 @@ namespace NzbDrone.Core.ArrIntegration
                 }
                 catch (Exception ex)
                 {
+                    MarkProviderUnreachable(def, ex);
                     _logger.Debug(ex, "Title lookup on {0} for '{1}' failed", def.Name, cleanTitle);
                 }
             }
@@ -448,9 +457,27 @@ namespace NzbDrone.Core.ArrIntegration
 
         protected virtual IArrConnection CreateProvider(ArrConnectionDefinition definition)
         {
+            if (definition == null)
+            {
+                return null;
+            }
+
             if (_providerFactory != null)
             {
-                return _providerFactory(definition);
+                var injected = _providerFactory(definition);
+                if (ProviderMatchesDefinition(injected, definition))
+                {
+                    return ApplyDefinition(injected, definition);
+                }
+
+                if (injected != null)
+                {
+                    _logger.Warn(
+                        "Ignoring injected {0} provider for '{1}' ({2}). DryIoc Func<IArrConnection> does not select by ArrType.",
+                        injected.ArrType,
+                        definition.Name,
+                        definition.ArrType);
+                }
             }
 
             IArrConnection provider;
@@ -475,11 +502,90 @@ namespace NzbDrone.Core.ArrIntegration
                     return null;
             }
 
-            provider.Url = ArrConnectionResources.NormalizeUrl(definition.Url);
+            return ApplyDefinition(provider, definition);
+        }
+
+        private static IArrConnection ApplyDefinition(IArrConnection provider, ArrConnectionDefinition definition)
+        {
+            if (provider == null || definition == null)
+            {
+                return provider;
+            }
+
+            if (!string.IsNullOrWhiteSpace(definition.Url))
+            {
+                provider.Url = ArrConnectionResources.NormalizeUrl(definition.Url);
+            }
+
             provider.ApiKey = definition.ApiKey;
             provider.AcceptInvalidCertificates = definition.AcceptInvalidCertificates;
             provider.ConnectionId = definition.Id;
             return provider;
+        }
+
+        internal static bool ProviderMatchesDefinition(IArrConnection provider, ArrConnectionDefinition definition)
+        {
+            if (provider == null || definition == null)
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(provider.ArrType))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(definition.ArrType) &&
+                provider.ArrType.Equals(definition.ArrType, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(definition.Implementation) &&
+                (provider.GetType().Name.Equals(definition.Implementation, StringComparison.OrdinalIgnoreCase) ||
+                 provider.Name.Equals(definition.Implementation, StringComparison.OrdinalIgnoreCase)))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool IsProviderUnreachable(ArrConnectionDefinition definition)
+        {
+            return definition != null &&
+                _unreachableUntil.TryGetValue(definition.Id, out var until) &&
+                until > DateTime.UtcNow;
+        }
+
+        private void MarkProviderUnreachable(ArrConnectionDefinition definition, Exception exception)
+        {
+            if (definition == null || exception == null || !IsConnectionFailure(exception))
+            {
+                return;
+            }
+
+            _unreachableUntil[definition.Id] = DateTime.UtcNow.Add(UnreachableProviderRetryAfter);
+            _logger.Warn(
+                "Skipping {0} for {1} minutes after connection failure: {2}",
+                definition.Name,
+                UnreachableProviderRetryAfter.TotalMinutes,
+                exception.Message);
+        }
+
+        internal static bool IsConnectionFailure(Exception exception)
+        {
+            for (var current = exception; current != null; current = current.InnerException)
+            {
+                if (current is System.Net.Http.HttpRequestException ||
+                    current is System.Net.Sockets.SocketException ||
+                    (current.Message?.Contains("Connection refused", StringComparison.OrdinalIgnoreCase) ?? false))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

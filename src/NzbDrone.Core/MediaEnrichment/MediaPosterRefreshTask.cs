@@ -2,49 +2,74 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Core.ArrIntegration;
 using NzbDrone.Core.Jobs;
+using NzbDrone.Core.Lifecycle;
+using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Torrents;
 
 namespace NzbDrone.Core.MediaEnrichment;
 
-public class MediaPosterRefreshTask : IScheduledTask
+public class MediaPosterRefreshTask : IScheduledTask, IHandle<ApplicationStartedEvent>
 {
     private const int EnrichBatchSize = 100;
-    private const int CacheBatchSize = 50;
+    private const int CacheBatchSize = 80;
 
     private readonly IArrMetadataEnricherService _enricherService;
     private readonly IDownloadHistoryRepository _historyRepository;
     private readonly ITorrentMediaMetadataRepository _metadataRepository;
     private readonly IMediaEnrichmentService _enrichmentService;
+    private readonly ITorrentRepository _torrentRepository;
     private readonly Logger _logger;
+    private int _running;
 
-    public int DefaultInterval => 5;
+    public int DefaultInterval => 2;
 
     public MediaPosterRefreshTask(
         IArrMetadataEnricherService enricherService,
-        IDownloadHistoryRepository historyRepository = null,
-        ITorrentMediaMetadataRepository metadataRepository = null,
-        IMediaEnrichmentService enrichmentService = null)
+        IDownloadHistoryRepository historyRepository,
+        ITorrentMediaMetadataRepository metadataRepository,
+        IMediaEnrichmentService enrichmentService,
+        ITorrentRepository torrentRepository = null)
     {
         _enricherService = enricherService;
         _historyRepository = historyRepository;
         _metadataRepository = metadataRepository;
         _enrichmentService = enrichmentService;
+        _torrentRepository = torrentRepository;
         _logger = LogManager.GetCurrentClassLogger();
+    }
+
+    public void Handle(ApplicationStartedEvent message)
+    {
+        Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(20));
+            while (true)
+            {
+                Execute(CancellationToken.None);
+                await Task.Delay(TimeSpan.FromMinutes(DefaultInterval));
+            }
+        });
     }
 
     public void Execute(CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (_enricherService == null)
+        if (Interlocked.Exchange(ref _running, 1) == 1)
         {
             return;
         }
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_enricherService == null)
+            {
+                return;
+            }
+
             var copied = _enricherService.PropagateSeriesPosters();
             cancellationToken.ThrowIfCancellationRequested();
             var enriched = _enricherService.EnrichMissingPosters(EnrichBatchSize);
@@ -64,6 +89,10 @@ public class MediaPosterRefreshTask : IScheduledTask
         {
             _logger.Error(ex, "Poster refresh failed");
         }
+        finally
+        {
+            Interlocked.Exchange(ref _running, 0);
+        }
     }
 
     private int CacheMissingPosters(CancellationToken cancellationToken)
@@ -74,6 +103,10 @@ public class MediaPosterRefreshTask : IScheduledTask
         }
 
         var cached = 0;
+        var liveTorrentIds = _torrentRepository?.All()
+            .Where(torrent => torrent != null && torrent.Id > 0)
+            .Select(torrent => torrent.Id)
+            .ToHashSet();
         var histories = _historyRepository.All()
             .Where(history => history != null && history.TorrentId.HasValue && history.TorrentId.Value > 0)
             .OrderByDescending(history => history.DateAdded);
@@ -92,6 +125,11 @@ public class MediaPosterRefreshTask : IScheduledTask
             }
 
             var torrentId = history.TorrentId.Value;
+            if (liveTorrentIds != null && !liveTorrentIds.Contains(torrentId))
+            {
+                continue;
+            }
+
             var existing = _metadataRepository.GetByTorrentId(torrentId);
             if (existing != null &&
                 !string.IsNullOrWhiteSpace(existing.PosterLocalPath) &&
@@ -100,9 +138,19 @@ public class MediaPosterRefreshTask : IScheduledTask
                 continue;
             }
 
-            var localPath = _enrichmentService.CacheArtworkAsync(posterUrl, torrentId, "poster", cancellationToken)
-                .GetAwaiter()
-                .GetResult();
+            string localPath;
+            try
+            {
+                localPath = _enrichmentService.CacheArtworkAsync(posterUrl, torrentId, "poster", cancellationToken)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Failed to cache poster for torrent {0}", torrentId);
+                continue;
+            }
+
             if (string.IsNullOrWhiteSpace(localPath))
             {
                 continue;
@@ -116,8 +164,15 @@ public class MediaPosterRefreshTask : IScheduledTask
                 row.Title = history.Title;
             }
 
-            _metadataRepository.Upsert(row);
-            cached++;
+            try
+            {
+                _metadataRepository.Upsert(row);
+                cached++;
+            }
+            catch (Exception ex)
+            {
+                _logger.Debug(ex, "Skipping poster metadata upsert for missing torrent {0}", torrentId);
+            }
         }
 
         return cached;

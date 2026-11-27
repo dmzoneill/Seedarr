@@ -20,8 +20,9 @@ namespace NzbDrone.Core.Test.ArrIntegration
         {
             public TestableArrMetadataEnricherService(
                 IArrConnectionFactory connectionFactory,
-                IDownloadHistoryRepository downloadHistoryRepository)
-                : base(connectionFactory, downloadHistoryRepository)
+                IDownloadHistoryRepository downloadHistoryRepository,
+                Func<ArrConnectionDefinition, IArrConnection> providerFactory = null)
+                : base(connectionFactory, downloadHistoryRepository, null, providerFactory)
             {
             }
 
@@ -141,6 +142,46 @@ namespace NzbDrone.Core.Test.ArrIntegration
             var provider = service.ExposeCreateProvider(def);
 
             Assert.That(provider, Is.Null);
+        }
+
+        [Test]
+        public void CreateProvider_should_ignore_injected_provider_with_wrong_arr_type()
+        {
+            var service = new TestableArrMetadataEnricherService(
+                _connectionFactory,
+                _downloadHistoryRepository,
+                _ => new WhisparrConnection());
+            var def = new ArrConnectionDefinition
+            {
+                Name = "Sonarr",
+                ArrType = "Sonarr",
+                Url = "http://localhost:8989",
+                ApiKey = "xyz"
+            };
+
+            var provider = service.ExposeCreateProvider(def);
+
+            Assert.That(provider, Is.InstanceOf<SonarrConnection>());
+            Assert.That(provider.Url, Is.EqualTo("http://localhost:8989"));
+            Assert.That(provider.ApiKey, Is.EqualTo("xyz"));
+        }
+
+        [Test]
+        public void ProviderMatchesDefinition_should_accept_mocks_with_unset_arr_type()
+        {
+            var mock = Substitute.For<IArrConnection>();
+            var def = new ArrConnectionDefinition { ArrType = "Sonarr" };
+
+            Assert.That(ArrMetadataEnricherService.ProviderMatchesDefinition(mock, def), Is.True);
+        }
+
+        [Test]
+        public void IsConnectionFailure_should_detect_connection_refused()
+        {
+            var ex = new System.Net.Http.HttpRequestException("Connection refused (localhost:6969)");
+
+            Assert.That(ArrMetadataEnricherService.IsConnectionFailure(ex), Is.True);
+            Assert.That(ArrMetadataEnricherService.IsConnectionFailure(new InvalidOperationException("nope")), Is.False);
         }
 
         [Test]
