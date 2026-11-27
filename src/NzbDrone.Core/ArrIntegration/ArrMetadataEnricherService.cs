@@ -472,7 +472,7 @@ namespace NzbDrone.Core.ArrIntegration
 
                 if (injected != null)
                 {
-                    _logger.Warn(
+                    _logger.Debug(
                         "Ignoring injected {0} provider for '{1}' ({2}). DryIoc Func<IArrConnection> does not select by ArrType.",
                         injected.ArrType,
                         definition.Name,
