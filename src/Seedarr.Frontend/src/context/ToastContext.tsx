@@ -6,6 +6,7 @@ import {
   useRef,
 } from "react";
 import type { ReactNode } from "react";
+import { shouldAcceptToast } from "../utils/toastDedupe";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -26,6 +27,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const nextId = useRef(0);
+  const recentToasts = useRef(new Map<string, number>());
 
   const removeToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -33,6 +35,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback(
     (message: string, type: ToastType = "info") => {
+      if (!shouldAcceptToast(recentToasts.current, message, type)) {
+        return;
+      }
+
       const id = nextId.current++;
       setToasts((prev) => [...prev, { id, message, type }]);
 

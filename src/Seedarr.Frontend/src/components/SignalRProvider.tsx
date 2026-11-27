@@ -32,6 +32,10 @@ import {
   isTorrentUpdatedEvent,
   torrentPatchFromSignalRPayload,
 } from "../utils/torrentSignalRCache";
+import {
+  createRecentKeyGate,
+  uniqueSignalRListenerEvents,
+} from "../utils/signalRListeners";
 
 export {
   subscribeToTorrent,
@@ -319,8 +323,13 @@ export default function SignalRProvider({
 
     // 2. Direct named event handlers
     const handlers: Array<[string, (data?: unknown) => void]> = [];
+    const allowToast = createRecentKeyGate();
 
-    for (const [event, queryKeys] of Object.entries(EVENT_INVALIDATION_MAP)) {
+    for (const event of uniqueSignalRListenerEvents(
+      Object.keys(EVENT_INVALIDATION_MAP),
+    )) {
+      const queryKeys = EVENT_INVALIDATION_MAP[event];
+      if (!queryKeys) continue;
       const handler = (data?: unknown) => {
         if (isTorrentUpdatedEvent(event)) {
           const patch = torrentPatchFromSignalRPayload(data);
@@ -383,30 +392,34 @@ export default function SignalRProvider({
           }
         }
 
-        // Fire toast notifications for key events
+        // Fire toast notifications for key events. The hub emits PascalCase,
+        // snake_case, and camelCase aliases, then fans those out to All plus
+        // the torrents channel. Gate so one user action yields one toast.
         if (lowerEvent === "torrentadded" || lowerEvent === "torrent_added") {
           const name =
             data && typeof data === "object" && "name" in data
               ? String((data as Record<string, unknown>).name)
               : undefined;
-          showToastRef.current(
-            name ? `Torrent added: ${name}` : "Torrent added",
-            "success",
-          );
+          const message = name ? `Torrent added: ${name}` : "Torrent added";
+          if (allowToast(`torrent-added:${message}`)) {
+            showToastRef.current(message, "success");
+          }
         } else if (
           lowerEvent === "torrentdeleted" ||
           lowerEvent === "torrent_deleted"
         ) {
-          showToastRef.current("Torrent removed", "info");
+          if (allowToast("torrent-removed")) {
+            showToastRef.current("Torrent removed", "info");
+          }
         } else if (lowerEvent.includes("automationexecuted")) {
           const body = data as Record<string, unknown> | undefined;
           const isSuccess = body?.success !== false && body?.Success !== false;
-          showToastRef.current(
-            isSuccess
-              ? "Automation execution completed"
-              : "Automation execution encountered error",
-            isSuccess ? "success" : "error",
-          );
+          const message = isSuccess
+            ? "Automation execution completed"
+            : "Automation execution encountered error";
+          if (allowToast(`automation-executed:${message}`)) {
+            showToastRef.current(message, isSuccess ? "success" : "error");
+          }
         }
       };
 
