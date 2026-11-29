@@ -199,6 +199,39 @@ public class HtmlTableMapperTest
         Assert.That(rows[0]["seedTime"], Does.Contain("119"));
         Assert.That(rows[0]["nameUrl"], Does.Contain("id=11"));
     }
+
+    [Test]
+    public void maps_gazelle_colhead_and_download_link()
+    {
+        const string html = """
+            <table class="torrent_table">
+              <tr class="colhead"><td>Torrent</td><td>Seed Time</td></tr>
+              <tr>
+                <td>
+                  <a href="torrents.php?id=11&amp;torrentid=22">The Paper S01E01</a>
+                  <a href="torrents.php?action=download&amp;id=22">DL</a>
+                </td>
+                <td>119 / 120 hours</td>
+              </tr>
+            </table>
+            """;
+
+        var mapper = new HtmlTableMapper
+        {
+            Columns =
+            {
+                new HtmlTableColumnMap { Field = "name", HeaderContains = "Torrent" },
+                new HtmlTableColumnMap { Field = "seedTime", HeaderContains = "Seed" }
+            }
+        };
+
+        var rows = mapper.Map(html);
+        Assert.That(rows.Count, Is.EqualTo(1));
+        Assert.That(rows[0]["name"], Does.Contain("The Paper"));
+        Assert.That(rows[0]["nameUrl"], Does.Contain("torrentid=22"));
+        Assert.That(rows[0]["nameDownloadUrl"], Does.Contain("action=download"));
+        Assert.That(rows[0]["seedTime"], Does.Contain("119"));
+    }
 }
 
 [TestFixture]
@@ -340,6 +373,16 @@ public class HnrSecretMaskerTest
         Assert.That(redacted, Does.Contain("pass=********"));
         Assert.That(redacted, Does.Not.Contain("secret"));
         Assert.That(redacted, Does.Not.Contain("123"));
+    }
+
+    [Test]
+    public void redacts_torrent_pass_and_authkey()
+    {
+        var redacted = HnrSecretMasker.Redact("torrents.php?action=download&id=222&authkey=secretkey&torrent_pass=pass123");
+        Assert.That(redacted, Does.Contain("authkey=********"));
+        Assert.That(redacted, Does.Contain("torrent_pass=********"));
+        Assert.That(redacted, Does.Not.Contain("secretkey"));
+        Assert.That(redacted, Does.Not.Contain("pass123"));
     }
 }
 

@@ -22,6 +22,8 @@ public class HtmlTableMapper
 
     public string RowSelector { get; set; } = "tbody tr";
 
+    public string HeaderSelector { get; set; } = "thead th, thead td, tr.colhead th, tr.colhead td, tr th";
+
     public List<HtmlTableColumnMap> Columns { get; set; } = new();
 
     public List<Dictionary<string, string>> Map(string html, HnrDebugTrace trace = null)
@@ -40,7 +42,7 @@ public class HtmlTableMapper
             return rows;
         }
 
-        var headerCells = table.QuerySelectorAll("thead th, thead td, tr th")
+        var headerCells = table.QuerySelectorAll(HeaderSelector)
             .Select(c => c.TextContent?.Trim() ?? string.Empty)
             .ToList();
 
@@ -84,6 +86,11 @@ public class HtmlTableMapper
 
         foreach (var tr in trs)
         {
+            if (tr.ClassList.Contains("colhead") || tr.ClassList.Contains("colhead_dark"))
+            {
+                continue;
+            }
+
             var cells = tr.QuerySelectorAll("td, th").ToList();
             if (cells.Count == 0 || cells.All(c => string.IsNullOrWhiteSpace(c.TextContent)))
             {
@@ -106,10 +113,24 @@ public class HtmlTableMapper
 
                 var cell = cells[pair.Value];
                 mapped[pair.Key] = cell.TextContent?.Trim() ?? string.Empty;
-                var href = cell.QuerySelector("a[href]")?.GetAttribute("href");
-                if (!string.IsNullOrWhiteSpace(href))
+                foreach (var anchor in cell.QuerySelectorAll("a[href]"))
                 {
-                    mapped[pair.Key + "Url"] = href;
+                    var href = anchor.GetAttribute("href");
+                    if (string.IsNullOrWhiteSpace(href))
+                    {
+                        continue;
+                    }
+
+                    if (!mapped.ContainsKey(pair.Key + "Url"))
+                    {
+                        mapped[pair.Key + "Url"] = href;
+                    }
+
+                    if (href.Contains("download", StringComparison.OrdinalIgnoreCase) ||
+                        href.Contains(".torrent", StringComparison.OrdinalIgnoreCase))
+                    {
+                        mapped[pair.Key + "DownloadUrl"] = href;
+                    }
                 }
             }
 

@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 - feat(hnr): generic Hit and Run plugin engine, must-seed lock above inbuilt ratio/time, per-plugin settings/list/debug page, and torrent HnR columns
+- feat(hnr): BTN Hit and Runs plugin that parses the tracker HnR page into the must-seed queue
 
 ## [v3.0.22](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.22) - 2026-11-05
 

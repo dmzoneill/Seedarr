@@ -8,7 +8,7 @@ public static class HnrSecretMasker
     public const string MaskedValue = "********";
 
     private static readonly Regex SecretAssignment = new(
-        @"(?i)\b(password|pass|session|cookie|auth|uid)\s*=\s*([^\s;&""']+)",
+        @"(?i)\b(password|passkey|torrent_pass|authkey|pass|session|cookie|auth|uid|token)\s*=\s*([^\s;&""']+)",
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 

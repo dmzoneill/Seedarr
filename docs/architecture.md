@@ -228,6 +228,7 @@ flowchart TD
 | `HnrCoordinator` | Poll, match, add via `AddTorrentCommand`, lock, release |
 | `HnrPluginBase` | Cookie/session, HTTP, pagination, `.torrent` download, debug |
 | Concrete `IHnrPlugin` | One class per tracker website: `ParseRows`, hosts, clearance rule |
+| `BtnHnrPlugin` | BroadcastTheNet Hit and Runs page (`119 / 120 hours`, cookie session) |
 | `HnrPolicyGate` | Blocks stop/pause/delete for obligated torrents |
 | Settings > Hit and Run | Per-plugin settings, parsed list, debug, and the HnR queue |
 
