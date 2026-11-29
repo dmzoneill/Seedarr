@@ -40,6 +40,7 @@ public interface IHnrCoordinator
     HnrPollResult Refresh(string pluginId);
     void PollAll();
     HnrDebugTrace GetLastTrace(string pluginId);
+    HnrPollResult GetLastPoll(string pluginId);
     HnrObligation GetObligationForTorrent(int torrentId);
     List<HnrObligation> GetQueue();
     string GetPluginDisplayName(string pluginId);
@@ -56,6 +57,7 @@ public class HnrCoordinator : IHnrCoordinator
     private readonly IExecute<AddTorrentCommand> _addTorrent;
     private readonly IHnrPolicyGate _policyGate;
     private readonly ConcurrentDictionary<string, HnrDebugTrace> _traces = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, HnrPollResult> _polls = new(StringComparer.OrdinalIgnoreCase);
     private readonly Logger _logger;
 
     public HnrCoordinator(
@@ -81,7 +83,12 @@ public class HnrCoordinator : IHnrCoordinator
 
     public HnrDebugTrace GetLastTrace(string pluginId)
     {
-        return pluginId != null && _traces.TryGetValue(pluginId, out var trace) ? trace : null;
+        return GetLastPoll(pluginId)?.Trace ?? (pluginId != null && _traces.TryGetValue(pluginId, out var trace) ? trace : null);
+    }
+
+    public HnrPollResult GetLastPoll(string pluginId)
+    {
+        return pluginId != null && _polls.TryGetValue(pluginId, out var poll) ? poll : null;
     }
 
     public HnrObligation GetObligationForTorrent(int torrentId)
@@ -153,8 +160,10 @@ public class HnrCoordinator : IHnrCoordinator
         {
             trace.Complete(false, list.Error);
             PersistHealth(instance, trace, list, success: false);
+            var failed = new HnrPollResult { PluginId = plugin.Id, List = list, Trace = trace, Rows = parsed };
             _traces[plugin.Id] = trace;
-            return new HnrPollResult { PluginId = plugin.Id, List = list, Trace = trace, Rows = parsed };
+            _polls[plugin.Id] = failed;
+            return failed;
         }
 
         var seenExternalIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -249,8 +258,7 @@ public class HnrCoordinator : IHnrCoordinator
 
         trace.Complete(true);
         PersistHealth(instance, trace, list, success: true);
-        _traces[plugin.Id] = trace;
-        return new HnrPollResult
+        var result = new HnrPollResult
         {
             PluginId = plugin.Id,
             Applied = apply,
@@ -258,6 +266,9 @@ public class HnrCoordinator : IHnrCoordinator
             Trace = trace,
             Rows = parsed
         };
+        _traces[plugin.Id] = trace;
+        _polls[plugin.Id] = result;
+        return result;
     }
 
     private Torrent TryAddTorrent(IHnrPlugin plugin, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)

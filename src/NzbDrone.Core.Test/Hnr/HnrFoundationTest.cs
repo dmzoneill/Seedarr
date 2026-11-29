@@ -128,6 +128,19 @@ public class HnrMatcherTest
         var result = _subject.Match(new HnrRow { Name = "Missing", ExternalId = "99" }, "btn", new List<Torrent>(), Array.Empty<HnrObligation>());
         Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.None));
     }
+
+    [Test]
+    public void matches_names_ignoring_dots_and_punctuation()
+    {
+        var torrents = new List<Torrent> { new() { Id = 8, Name = "Clayface.2026.1080p.REPACK.WEB-DL.AAC5.1.H.264-DUDU" } };
+        var result = _subject.Match(
+            new HnrRow { Name = "Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264-DUDU" },
+            "iptorrents",
+            torrents,
+            Array.Empty<HnrObligation>());
+        Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.Name));
+        Assert.That(result.Torrent.Id, Is.EqualTo(8));
+    }
 }
 
 [TestFixture]
@@ -283,6 +296,38 @@ public class HnrPluginControllerTest
         var list = ok.Value as List<HnrPluginCatalogResource>;
         Assert.That(list, Is.Empty);
     }
+
+    [Test]
+    public void Save_refreshes_when_plugin_is_enabled_with_cookie()
+    {
+        var plugin = Substitute.For<IHnrPlugin>();
+        plugin.Id.Returns("iptorrents");
+        plugin.DisplayName.Returns("IPTorrents");
+        plugin.Hosts.Returns(new[] { "ssl.empirehost.me" });
+        plugin.DefaultHnrUrl.Returns("https://www.iptorrents.com/seeding_required.php");
+        plugin.ExtraSettingsSchema.Returns(Array.Empty<HnrSettingsField>());
+        plugin.ListColumns.Returns(Array.Empty<HnrListColumn>());
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.Get("iptorrents").Returns(plugin);
+        var stored = new HnrPluginInstance { Id = 1, PluginId = "iptorrents" };
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("iptorrents").Returns(stored, stored);
+        instances.Update(Arg.Any<HnrPluginInstance>()).Returns(ci => ci.Arg<HnrPluginInstance>());
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        coordinator.Refresh("iptorrents").Returns(new HnrPollResult { PluginId = "iptorrents", Applied = true });
+        var controller = new HnrPluginController(registry, instances, coordinator);
+
+        var result = controller.Save("iptorrents", new HnrPluginSettingsResource
+        {
+            Enabled = true,
+            Cookie = "uid=1; pass=secret",
+            PollIntervalMinutes = 45,
+            AutoAddTorrent = true
+        });
+
+        coordinator.Received().Refresh("iptorrents");
+        Assert.That(result.Result, Is.InstanceOf<OkObjectResult>());
+    }
 }
 
 [TestFixture]
@@ -354,6 +399,27 @@ public class HnrCoordinatorTest
 
         Assert.That(result.Applied, Is.True);
         obligations.Received().Insert(Arg.Is<HnrObligation>(o => o.TorrentId == 5 && o.StateEnum == HnrObligationState.Obligated));
+    }
+
+    [Test]
+    public void refresh_queues_missing_rows_when_torrent_is_not_in_library()
+    {
+        var plugin = new FakePlugin();
+        plugin.Rows[0].InfoHash = null;
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true, AutoAddTorrent = false });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("fake").Returns(new List<HnrObligation>());
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent>());
+
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrents);
+        var result = coordinator.Refresh("fake");
+
+        Assert.That(result.Applied, Is.True);
+        Assert.That(result.Rows[0].SeedarrState, Is.EqualTo("missing"));
+        obligations.Received().Insert(Arg.Is<HnrObligation>(o => o.StateEnum == HnrObligationState.Missing && o.Name == "One"));
     }
 
     [Test]

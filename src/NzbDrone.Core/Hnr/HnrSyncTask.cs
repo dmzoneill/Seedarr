@@ -1,11 +1,14 @@
 using System;
 using System.Threading;
+using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Core.Jobs;
+using NzbDrone.Core.Lifecycle;
+using NzbDrone.Core.Messaging.Events;
 
 namespace NzbDrone.Core.Hnr;
 
-public class HnrSyncTask : IScheduledTask
+public class HnrSyncTask : IScheduledTask, IHandle<ApplicationStartedEvent>
 {
     private readonly IHnrCoordinator _coordinator;
     private readonly Logger _logger;
@@ -16,6 +19,11 @@ public class HnrSyncTask : IScheduledTask
     {
         _coordinator = coordinator;
         _logger = LogManager.GetCurrentClassLogger();
+    }
+
+    public void Handle(ApplicationStartedEvent message)
+    {
+        _ = Task.Run(() => Execute(CancellationToken.None));
     }
 
     public void Execute(CancellationToken cancellationToken)

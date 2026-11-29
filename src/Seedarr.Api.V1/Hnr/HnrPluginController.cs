@@ -50,7 +50,7 @@ public class HnrPluginController : ControllerBase
         }
 
         var instance = _instances.GetByPluginId(plugin.Id);
-        return Ok(ToDetail(plugin, instance));
+        return Ok(ToDetail(plugin, instance, _coordinator.GetLastPoll(plugin.Id)));
     }
 
     [HttpPut("plugins/{id}")]
@@ -106,7 +106,33 @@ public class HnrPluginController : ControllerBase
             instance = _instances.Update(instance);
         }
 
-        return Ok(ToDetail(plugin, instance));
+        HnrPollResult poll = null;
+        if (CanScrape(instance))
+        {
+            try
+            {
+                poll = _coordinator.Refresh(plugin.Id);
+            }
+            catch (Exception)
+            {
+                poll = _coordinator.GetLastPoll(plugin.Id);
+            }
+
+            instance = _instances.GetByPluginId(plugin.Id) ?? instance;
+        }
+
+        return Ok(ToDetail(plugin, instance, poll ?? _coordinator.GetLastPoll(plugin.Id)));
+    }
+
+    private static bool CanScrape(HnrPluginInstance instance)
+    {
+        if (instance == null || !instance.Enabled)
+        {
+            return false;
+        }
+
+        return !string.IsNullOrWhiteSpace(instance.Cookie) ||
+               (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password));
     }
 
     [HttpPost("plugins/{id}/test")]
@@ -183,7 +209,7 @@ public class HnrPluginController : ControllerBase
         };
     }
 
-    private static HnrPluginDetailResource ToDetail(IHnrPlugin plugin, HnrPluginInstance instance)
+    private static HnrPluginDetailResource ToDetail(IHnrPlugin plugin, HnrPluginInstance instance, HnrPollResult poll = null)
     {
         var catalog = ToCatalog(plugin, instance);
         return new HnrPluginDetailResource
@@ -217,7 +243,8 @@ public class HnrPluginController : ControllerBase
                 SizeCapBytes = instance?.SizeCapBytes ?? 20L * 1024 * 1024 * 1024,
                 IncludeHtmlInDebug = instance?.IncludeHtmlInDebug ?? false,
                 Extra = HnrExtraSettings.Parse(instance)
-            }
+            },
+            LastPoll = poll == null ? null : ToPoll(poll)
         };
     }
 

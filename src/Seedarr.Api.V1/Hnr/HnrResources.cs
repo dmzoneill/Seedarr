@@ -42,6 +42,8 @@ public class HnrPluginDetailResource : HnrPluginCatalogResource
     public long? RequiredSeedSeconds { get; set; }
 
     public double? RequiredRatio { get; set; }
+
+    public HnrPollResponse LastPoll { get; set; }
 }
 
 public class HnrPluginSettingsResource

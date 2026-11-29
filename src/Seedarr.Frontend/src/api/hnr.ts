@@ -51,6 +51,7 @@ export interface HnrPluginDetail extends HnrPluginCatalogItem {
   clearanceMode?: string | null;
   requiredSeedSeconds?: number | null;
   requiredRatio?: number | null;
+  lastPoll?: HnrPollResponse | null;
 }
 
 export interface HnrParsedRow {

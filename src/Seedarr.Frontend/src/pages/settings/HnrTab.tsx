@@ -14,6 +14,7 @@ export function HnrTab() {
   const { data: plugins, isLoading, isError, error, refetch } = useHnrPlugins();
   const { data: queue } = useHnrQueue();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const pluginList = Array.isArray(plugins) ? plugins : [];
 
   if (isLoading) {
     return <p>Loading Hit and Run plugins...</p>;
@@ -47,8 +48,8 @@ export function HnrTab() {
         while a torrent is on the tracker HnR list. Inbuilt ratio and seed-time
         rules remain the fallback.
       </p>
-      <HnrQueueTable items={queue || []} />
-      {(!plugins || plugins.length === 0) && (
+      <HnrQueueTable items={queue || []} plugins={pluginList} />
+      {pluginList.length === 0 && (
         <div className="card">
           <h2 style={{ marginTop: 0 }}>Hit and Run plugins</h2>
           <p>
@@ -59,35 +60,79 @@ export function HnrTab() {
         </div>
       )}
       <div style={{ display: "grid", gap: "1rem" }}>
-        {(plugins ?? []).map((plugin) => (
-          <button
+        {pluginList.map((plugin) => (
+          <HnrPluginCard
             key={plugin.id}
-            type="button"
-            className="card"
-            onClick={() => setSelectedId(plugin.id)}
-            style={{
-              textAlign: "left",
-              cursor: "pointer",
-              border: "1px solid var(--border, #333)",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <strong>{plugin.displayName}</strong>
-              <span>{plugin.enabled ? "Enabled" : "Disabled"}</span>
-            </div>
-            <div style={{ fontSize: "0.85rem", color: "var(--text-muted, #888)" }}>
-              {plugin.hosts.join(", ")} · {plugin.lastRowCount} row(s) ·{" "}
-              {plugin.lastHealth || "never scraped"}
-            </div>
-          </button>
+            plugin={plugin}
+            onOpen={() => setSelectedId(plugin.id)}
+          />
         ))}
       </div>
     </div>
   );
 }
 
+function HnrPluginCard({
+  plugin,
+  onOpen,
+}: {
+  plugin: {
+    id: string;
+    displayName: string;
+    hosts: string[];
+    enabled: boolean;
+    lastRowCount: number;
+    lastHealth?: string | null;
+  };
+  onOpen: () => void;
+}) {
+  const refresh = useRefreshHnrPlugin(plugin.id);
+  return (
+    <div
+      className="card"
+      style={{ border: "1px solid var(--border, #333)" }}
+    >
+      <button
+        type="button"
+        onClick={onOpen}
+        style={{
+          textAlign: "left",
+          cursor: "pointer",
+          width: "100%",
+          background: "transparent",
+          border: 0,
+          color: "inherit",
+          padding: 0,
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <strong>{plugin.displayName}</strong>
+          <span>{plugin.enabled ? "Enabled" : "Disabled"}</span>
+        </div>
+        <div style={{ fontSize: "0.85rem", color: "var(--text-muted, #888)" }}>
+          {plugin.hosts.join(", ")} · {plugin.lastRowCount} row(s) ·{" "}
+          {plugin.lastHealth || "never scraped"}
+        </div>
+      </button>
+      {plugin.enabled ? (
+        <div style={{ marginTop: "0.75rem" }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => refresh.mutate()}
+            disabled={refresh.isPending}
+          >
+            {refresh.isPending ? "Refreshing..." : "Refresh now"}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function HnrQueueTable({
   items,
+  plugins,
 }: {
   items: Array<{
     id: number;
@@ -98,12 +143,26 @@ function HnrQueueTable({
     ratio?: number | null;
     lastActionAt?: string | null;
   }>;
+  plugins: Array<{
+    displayName: string;
+    enabled: boolean;
+    lastRowCount: number;
+  }>;
 }) {
+  const enabled = plugins.filter((plugin) => plugin.enabled);
+  const found = enabled.filter((plugin) => plugin.lastRowCount > 0);
+  const emptyMessage =
+    found.length > 0
+      ? `${found.map((plugin) => plugin.displayName).join(", ")} found ${found.reduce((sum, plugin) => sum + plugin.lastRowCount, 0)} HnR torrent(s). Click Refresh now to add them to this queue.`
+      : enabled.length > 0
+        ? "Enabled plugins have not been refreshed yet. Open the plugin, paste a cookie if needed, then click Refresh now."
+        : "No obligated torrents yet. Enable a plugin, paste a site cookie, Save, then Refresh now.";
+
   return (
     <div className="card" style={{ marginBottom: "1.5rem" }}>
       <h2 style={{ marginTop: 0 }}>HnR queue</h2>
       {items.length === 0 ? (
-        <p>No obligated torrents yet. Enable a plugin and Refresh to populate this list.</p>
+        <p>{emptyMessage}</p>
       ) : (
         <div style={{ overflowX: "auto" }}>
           <table className="table" style={{ width: "100%" }}>
@@ -156,6 +215,9 @@ function HnrPluginPage({
         ...data.settings,
         extra: { ...(data.settings.extra || {}) },
       });
+    }
+    if (data?.lastPoll) {
+      setPoll(data.lastPoll);
     }
   }, [data]);
 
@@ -218,7 +280,15 @@ function HnrPluginPage({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => save.mutate(settings)}
+            onClick={() =>
+              save.mutate(settings, {
+                onSuccess: (detail) => {
+                  if (detail?.lastPoll) {
+                    setPoll(detail.lastPoll);
+                  }
+                },
+              })
+            }
             disabled={save.isPending}
           >
             Save

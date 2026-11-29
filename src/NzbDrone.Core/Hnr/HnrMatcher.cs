@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NzbDrone.Core.Torrents;
 
 namespace NzbDrone.Core.Hnr;
@@ -31,6 +32,11 @@ public interface IHnrMatcher
 
 public class HnrMatcher : IHnrMatcher
 {
+    private static readonly Regex NonAlphanumeric = new(
+        "[^a-z0-9]+",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
     public HnrMatchResult Match(HnrRow row, string pluginId, IReadOnlyList<Torrent> torrents, IReadOnlyList<HnrObligation> existing)
     {
         existing ??= Array.Empty<HnrObligation>();
@@ -71,9 +77,11 @@ public class HnrMatcher : IHnrMatcher
 
         if (!string.IsNullOrWhiteSpace(row?.Name))
         {
+            var needle = NormalizeName(row.Name);
             var nameMatches = torrents.Where(t =>
                     !string.IsNullOrWhiteSpace(t.Name) &&
-                    t.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase))
+                    (t.Name.Equals(row.Name, StringComparison.OrdinalIgnoreCase) ||
+                     NormalizeName(t.Name) == needle))
                 .ToList();
             if (nameMatches.Count == 1)
             {
@@ -87,5 +95,15 @@ public class HnrMatcher : IHnrMatcher
         }
 
         return new HnrMatchResult { Kind = HnrMatchKind.None, Reason = "no match" };
+    }
+
+    internal static string NormalizeName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return string.Empty;
+        }
+
+        return NonAlphanumeric.Replace(name.ToLowerInvariant(), " ").Trim();
     }
 }
