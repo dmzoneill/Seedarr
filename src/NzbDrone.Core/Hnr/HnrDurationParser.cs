@@ -30,13 +30,14 @@ public static class HnrDurationParser
             return false;
         }
 
-        var match = CurrentRequired.Match(text);
-        if (!match.Success)
+        if (TryParseSplitCurrentRequired(text, out currentSeconds, out requiredSeconds))
         {
-            return false;
+            return true;
         }
 
-        if (!TryParseNumber(match.Groups["current"].Value, out var current) ||
+        var match = CurrentRequired.Match(text);
+        if (!match.Success ||
+            !TryParseNumber(match.Groups["current"].Value, out var current) ||
             !TryParseNumber(match.Groups["required"].Value, out var required))
         {
             return false;
@@ -46,6 +47,20 @@ public static class HnrDurationParser
         currentSeconds = (long)(current * unitSeconds);
         requiredSeconds = (long)(required * unitSeconds);
         return true;
+    }
+
+    private static bool TryParseSplitCurrentRequired(string text, out long currentSeconds, out long requiredSeconds)
+    {
+        currentSeconds = 0;
+        requiredSeconds = 0;
+        var slash = text.IndexOf('/');
+        if (slash <= 0 || slash >= text.Length - 1)
+        {
+            return false;
+        }
+
+        return TryParseDuration(text.Substring(0, slash), out currentSeconds) &&
+               TryParseDuration(text.Substring(slash + 1), out requiredSeconds);
     }
 
     public static bool TryParseDuration(string text, out long seconds)

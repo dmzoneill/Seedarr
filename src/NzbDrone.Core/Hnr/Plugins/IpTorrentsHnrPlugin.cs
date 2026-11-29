@@ -1,0 +1,612 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using AngleSharp.Dom;
+using AngleSharp.Html.Parser;
+
+namespace NzbDrone.Core.Hnr.Plugins;
+
+public class IpTorrentsHnrPlugin : HnrPluginBase
+{
+    public const long DefaultRequiredHours = 336;
+    public const double DefaultRequiredRatio = 1.0;
+
+    private static readonly HtmlParser HtmlParser = new();
+    private static readonly Regex TorrentIdPath = new(
+        @"(?:/t/|/download\.php/)(?<id>\d+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex TorrentIdQuery = new(
+        @"[?&]id=(?<id>\d+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex LineId = new(
+        @"^line(?<id>\d+)$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex ExtraWhitespace = new(
+        @"\s+",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex SizeToken = new(
+        @"^(?<value>[\d.]+)\s*(?<unit>bytes?|b|kb|kib|mb|mib|gb|gib|tb|tib)$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    public override string Id => "iptorrents";
+
+    public override string DisplayName => "IPTorrents";
+
+    public override IReadOnlyList<string> Hosts => new[]
+    {
+        "routing.bgp.technology",
+        "ssl.empirehost.me",
+        "localhost.stackoverflow.tec",
+        "iptorrents.com"
+    };
+
+    public override string DefaultHnrUrl => "https://www.iptorrents.com/seeding_required.php";
+
+    public override HnrClearanceRule DefaultClearanceRule =>
+        HnrClearanceRule.TimeOrRatio(DefaultRequiredHours * 3600, DefaultRequiredRatio);
+
+    public override IReadOnlyList<HnrSettingsField> ExtraSettingsSchema => new[]
+    {
+        HnrSettingsField.String(
+            "hnrUrl",
+            "H&R URL",
+            "IPTorrents seeding required page. Cookie auth is required.",
+            DefaultHnrUrl),
+        HnrSettingsField.Number(
+            "requiredHours",
+            "Required seed hours",
+            "Used when the page does not include a required time. IPTorrents is 14 days (336 hours).",
+            DefaultRequiredHours.ToString(CultureInfo.InvariantCulture)),
+        HnrSettingsField.Number(
+            "requiredRatio",
+            "Required ratio",
+            "IPTorrents also clears a row at 1.0 ratio. Set 0 to use time only.",
+            DefaultRequiredRatio.ToString("0.0", CultureInfo.InvariantCulture))
+    };
+
+    public override IReadOnlyList<HnrListColumn> ListColumns => new[]
+    {
+        HnrListColumn.From("name", "Torrent"),
+        HnrListColumn.From("current", "Seeding Time"),
+        HnrListColumn.From("remaining", "Remaining"),
+        HnrListColumn.From("ratio", "Ratio"),
+        HnrListColumn.From("lastAction", "Last action")
+    };
+
+    protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        if (LooksLikeLoginPage(html))
+        {
+            throw new InvalidOperationException("IPTorrents returned the login page. Paste a fresh site cookie.");
+        }
+
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return new List<HnrRow>();
+        }
+
+        var requiredHours = ReadRequiredHours(settings);
+        var requiredRatio = ReadRequiredRatio(settings);
+        var defaultRequired = requiredHours * 3600;
+        var document = HtmlParser.ParseDocument(html);
+        var table = FindHnrTable(document);
+        if (table == null)
+        {
+            if (LooksLikeEmptyList(html))
+            {
+                return new List<HnrRow>();
+            }
+
+            throw new InvalidOperationException("Could not find the IPTorrents seeding required table.");
+        }
+
+        var headers = ReadHeaderTexts(table);
+        var nameIndex = IndexOfHeader(headers, "Torrent", "Name");
+        var uploadedIndex = IndexOfHeader(headers, "Uploaded");
+        var downloadedIndex = IndexOfHeader(headers, "Downloaded");
+        var seedIndex = IndexOfHeader(headers, "Seeding Time", "Seed Time", "Seeded");
+        var remainingIndex = IndexOfHeader(headers, "Remain", "Left", "To Go");
+        var ratioIndex = IndexOfHeader(headers, "Ratio");
+        var lastActionIndex = IndexOfHeader(headers, "Last");
+
+        var rows = new List<HnrRow>();
+        foreach (var tr in table.QuerySelectorAll("tr"))
+        {
+            var cells = tr.QuerySelectorAll("td").OfType<IElement>().ToList();
+            if (cells.Count == 0)
+            {
+                continue;
+            }
+
+            if (LooksLikeDisclaimerRow(tr))
+            {
+                continue;
+            }
+
+            var nameCell = CellAt(cells, nameIndex) ?? cells[0];
+            var titleLink = nameCell.QuerySelector("a.hv") ??
+                            nameCell.QuerySelector("a[href^='/t/']") ??
+                            nameCell.QuerySelector("a[href*='/t/']") ??
+                            tr.QuerySelector("a[href^='/t/']");
+            var name = NormalizeName(titleLink?.TextContent ?? VisibleText(nameCell));
+            if (string.IsNullOrWhiteSpace(name) ||
+                name.Equals("Torrent", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("Name", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var detailsUrl = titleLink?.GetAttribute("href");
+            var downloadLink = tr.QuerySelector("a[href*='download.php']");
+            var downloadUrl = downloadLink?.GetAttribute("href");
+            var seedCell = CellAt(cells, seedIndex);
+            var remainingCell = CellAt(cells, remainingIndex);
+            var uploadedText = VisibleText(CellAt(cells, uploadedIndex));
+            var downloadedText = VisibleText(CellAt(cells, downloadedIndex));
+            var ratioText = VisibleText(CellAt(cells, ratioIndex));
+            var lastActionText = TipText(seedCell) ??
+                                 TipText(CellAt(cells, lastActionIndex)) ??
+                                 VisibleText(CellAt(cells, lastActionIndex));
+            var seedText = VisibleText(seedCell);
+            var remainingText = VisibleText(remainingCell);
+
+            long? current = null;
+            long? required = defaultRequired;
+            long? remaining = null;
+            ParseSeedValues(seedText, remainingText, defaultRequired, trace, ref current, ref required, ref remaining);
+
+            long? uploadedBytes = null;
+            long? downloadedBytes = null;
+            if (TryParseSize(uploadedText, out var parsedUploaded))
+            {
+                uploadedBytes = parsedUploaded;
+            }
+
+            if (TryParseSize(downloadedText, out var parsedDownloaded))
+            {
+                downloadedBytes = parsedDownloaded;
+            }
+
+            double? ratio = null;
+            if (double.TryParse(ratioText, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedRatio))
+            {
+                ratio = parsedRatio;
+            }
+            else if (uploadedBytes.HasValue && downloadedBytes.HasValue && downloadedBytes.Value > 0)
+            {
+                ratio = uploadedBytes.Value / (double)downloadedBytes.Value;
+            }
+
+            DateTime? lastAction = null;
+            if (HnrDurationParser.TryParseLastAction(lastActionText, out var parsedLastAction))
+            {
+                lastAction = parsedLastAction;
+            }
+
+            var formId = tr.QuerySelector("input[name='t']")?.GetAttribute("value") ??
+                         tr.QuerySelector("form.zap")?.GetAttribute("id");
+            var externalId = ExtractTorrentId(downloadUrl, detailsUrl) ??
+                             ExtractLineId(tr.Id) ??
+                             NullIfBlank(formId);
+            if (string.IsNullOrWhiteSpace(downloadUrl) && !string.IsNullOrWhiteSpace(externalId))
+            {
+                downloadUrl = BuildDownloadUrl(externalId, name);
+            }
+
+            rows.Add(new HnrRow
+            {
+                Name = name.Trim(),
+                ExternalId = externalId,
+                DetailsUrl = detailsUrl,
+                DownloadUrl = downloadUrl,
+                CurrentSeedSeconds = current,
+                RequiredSeedSeconds = required,
+                RemainingSeedSeconds = remaining ?? Math.Max(0, (required ?? 0) - (current ?? 0)),
+                Ratio = ratio,
+                UploadedBytes = uploadedBytes,
+                DownloadedBytes = downloadedBytes,
+                LastActionAt = lastAction,
+                ClearanceRule = requiredRatio > 0 && required.HasValue
+                    ? HnrClearanceRule.TimeOrRatio(required.Value, requiredRatio)
+                    : HnrClearanceRule.Time(required ?? defaultRequired)
+            });
+        }
+
+        return rows;
+    }
+
+    protected override string GetNextPageUrl(string html, string currentUrl)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return null;
+        }
+
+        var document = HtmlParser.ParseDocument(html);
+        foreach (var link in document.QuerySelectorAll("a[href]"))
+        {
+            var text = (link.TextContent ?? string.Empty).Trim();
+            if (!text.Contains("Next", StringComparison.OrdinalIgnoreCase) && text != ">>" && text != ">")
+            {
+                continue;
+            }
+
+            var href = link.GetAttribute("href");
+            if (string.IsNullOrWhiteSpace(href) || href == "#")
+            {
+                return null;
+            }
+
+            if (Uri.TryCreate(currentUrl, UriKind.Absolute, out var current) &&
+                Uri.TryCreate(current, href, out var next) &&
+                !string.Equals(next.ToString(), current.ToString(), StringComparison.OrdinalIgnoreCase))
+            {
+                return next.ToString();
+            }
+
+            return href;
+        }
+
+        return null;
+    }
+
+    private static void ParseSeedValues(
+        string seedText,
+        string remainingText,
+        long defaultRequired,
+        HnrDebugTrace trace,
+        ref long? current,
+        ref long? required,
+        ref long? remaining)
+    {
+        if (HnrDurationParser.TryParseCurrentRequired(seedText, out var parsedCurrent, out var parsedRequired))
+        {
+            current = parsedCurrent;
+            required = parsedRequired;
+            remaining = Math.Max(0, parsedRequired - parsedCurrent);
+            trace?.Line($"parsed seed time \"{seedText}\" -> current={parsedCurrent} required={parsedRequired} remaining={remaining}");
+            return;
+        }
+
+        if (HnrDurationParser.TryParseCurrentRequired(remainingText, out parsedCurrent, out parsedRequired))
+        {
+            current = parsedCurrent;
+            required = parsedRequired;
+            remaining = Math.Max(0, parsedRequired - parsedCurrent);
+            trace?.Line($"parsed remaining \"{remainingText}\" -> current={parsedCurrent} required={parsedRequired} remaining={remaining}");
+            return;
+        }
+
+        if (HnrDurationParser.TryParseDuration(remainingText, out var parsedRemaining))
+        {
+            remaining = parsedRemaining;
+            required = defaultRequired;
+            current = Math.Max(0, defaultRequired - parsedRemaining);
+            trace?.Line($"parsed remaining \"{remainingText}\" -> remaining={parsedRemaining}");
+            return;
+        }
+
+        if (HnrDurationParser.TryParseDuration(seedText, out var parsedSeeded))
+        {
+            current = parsedSeeded;
+            required = defaultRequired;
+            remaining = Math.Max(0, defaultRequired - parsedSeeded);
+            trace?.Line($"parsed seeding time \"{seedText}\" -> current={parsedSeeded} remaining={remaining}");
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(seedText))
+        {
+            trace?.Parse.Warnings.Add($"duration regex miss on cell '{seedText}'");
+        }
+        else if (!string.IsNullOrWhiteSpace(remainingText))
+        {
+            trace?.Parse.Warnings.Add($"duration regex miss on cell '{remainingText}'");
+        }
+    }
+
+    private static IElement FindHnrTable(IDocument document)
+    {
+        var named = document.QuerySelector("table#torrents") ?? document.QuerySelector("table.torrents");
+        if (named != null)
+        {
+            return named;
+        }
+
+        foreach (var table in document.QuerySelectorAll("table"))
+        {
+            if (LooksLikeDisclaimerRow(table))
+            {
+                continue;
+            }
+
+            var headers = ReadHeaderTexts(table);
+            if (headers.Count == 0)
+            {
+                continue;
+            }
+
+            var hasTorrent = headers.Any(h =>
+                h.Contains("Torrent", StringComparison.OrdinalIgnoreCase) ||
+                h.Equals("Name", StringComparison.OrdinalIgnoreCase));
+            var hasSeed = headers.Any(h => h.Contains("Seed", StringComparison.OrdinalIgnoreCase));
+            if (hasTorrent && hasSeed)
+            {
+                return table;
+            }
+        }
+
+        return null;
+    }
+
+    private static List<string> ReadHeaderTexts(IElement table)
+    {
+        var headerRow = table.QuerySelector("thead tr") ??
+                        table.QuerySelector("tr.colhead") ??
+                        table.QuerySelector("tr.colhead_dark");
+        if (headerRow == null)
+        {
+            foreach (var tr in table.QuerySelectorAll("tr"))
+            {
+                if (tr.QuerySelector("th") != null && tr.QuerySelector("td") == null)
+                {
+                    headerRow = tr;
+                    break;
+                }
+            }
+        }
+
+        if (headerRow == null)
+        {
+            return new List<string>();
+        }
+
+        return headerRow.QuerySelectorAll("th, td")
+            .Select(c => NormalizeName(c.TextContent) ?? string.Empty)
+            .ToList();
+    }
+
+    private static int IndexOfHeader(IReadOnlyList<string> headers, params string[] needles)
+    {
+        for (var i = 0; i < headers.Count; i++)
+        {
+            var header = headers[i] ?? string.Empty;
+            foreach (var needle in needles)
+            {
+                if (header.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    private static IElement CellAt(IReadOnlyList<IElement> cells, int index)
+    {
+        if (index < 0 || index >= cells.Count)
+        {
+            return null;
+        }
+
+        return cells[index];
+    }
+
+    private static string VisibleText(IElement cell)
+    {
+        if (cell == null)
+        {
+            return null;
+        }
+
+        var clone = cell.Clone() as IElement;
+        if (clone == null)
+        {
+            return NormalizeName(cell.TextContent);
+        }
+
+        foreach (var tip in clone.QuerySelectorAll(".tTip"))
+        {
+            tip.Remove();
+        }
+
+        return NormalizeName(clone.TextContent);
+    }
+
+    private static string TipText(IElement cell)
+    {
+        var tip = cell?.QuerySelector(".tTip");
+        return tip == null ? null : NormalizeName(tip.TextContent);
+    }
+
+    private static bool LooksLikeDisclaimerRow(IElement element)
+    {
+        var text = element?.TextContent ?? string.Empty;
+        return text.Contains("just a record we keep", StringComparison.OrdinalIgnoreCase) ||
+               text.Contains("Zap it using your bonus points", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NormalizeName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return name;
+        }
+
+        try
+        {
+            return ExtraWhitespace.Replace(name, " ").Trim();
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return name.Trim();
+        }
+    }
+
+    private static long ReadRequiredHours(HnrPluginInstance settings)
+    {
+        var raw = HnrExtraSettings.Get(settings, "requiredHours");
+        if (long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) && hours > 0)
+        {
+            return hours;
+        }
+
+        return DefaultRequiredHours;
+    }
+
+    private static double ReadRequiredRatio(HnrPluginInstance settings)
+    {
+        var raw = HnrExtraSettings.Get(settings, "requiredRatio");
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return DefaultRequiredRatio;
+        }
+
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) && ratio >= 0)
+        {
+            return ratio;
+        }
+
+        return DefaultRequiredRatio;
+    }
+
+    private static string ExtractTorrentId(params string[] urls)
+    {
+        foreach (var url in urls)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                continue;
+            }
+
+            try
+            {
+                var pathId = TorrentIdPath.Match(url);
+                if (pathId.Success)
+                {
+                    return pathId.Groups["id"].Value;
+                }
+
+                var queryId = TorrentIdQuery.Match(url);
+                if (queryId.Success)
+                {
+                    return queryId.Groups["id"].Value;
+                }
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static string ExtractLineId(string rowId)
+    {
+        if (string.IsNullOrWhiteSpace(rowId))
+        {
+            return null;
+        }
+
+        try
+        {
+            var match = LineId.Match(rowId);
+            return match.Success ? match.Groups["id"].Value : null;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+    }
+
+    private static string BuildDownloadUrl(string externalId, string name)
+    {
+        var file = string.IsNullOrWhiteSpace(name) ? externalId : name.Trim();
+        return $"/download.php/{externalId}/{Uri.EscapeDataString(file)}.torrent";
+    }
+
+    private static bool TryParseSize(string text, out long bytes)
+    {
+        bytes = 0;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        try
+        {
+            var match = SizeToken.Match(text.Trim());
+            if (!match.Success ||
+                !double.TryParse(match.Groups["value"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+            {
+                return false;
+            }
+
+            var unit = match.Groups["unit"].Value.Trim().ToLowerInvariant();
+            var multiplier = unit switch
+            {
+                "tb" or "tib" => 1024L * 1024 * 1024 * 1024,
+                "gb" or "gib" => 1024L * 1024 * 1024,
+                "mb" or "mib" => 1024L * 1024,
+                "kb" or "kib" => 1024L,
+                _ => 1L
+            };
+            bytes = (long)(value * multiplier);
+            return true;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static bool LooksLikeLoginPage(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return false;
+        }
+
+        if (HasHnrMarkers(html))
+        {
+            return false;
+        }
+
+        return html.Contains("Sign in to access", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("/signup.php", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("Welcome Back", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool LooksLikeEmptyList(string html)
+    {
+        return html.Contains("0 torrents require seeding", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("no torrents require seeding", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasHnrMarkers(string html)
+    {
+        return html.Contains("seeding_required.php", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("Seeding Time", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("id=\"torrents\"", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("id='torrents'", StringComparison.OrdinalIgnoreCase) ||
+               html.Contains("torrents require seeding", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string NullIfBlank(string value)
+    {
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    }
+}

@@ -17,6 +17,16 @@ public class HnrClearanceRule
         };
     }
 
+    public static HnrClearanceRule TimeOrRatio(long requiredSeedSeconds, double requiredRatio)
+    {
+        return new HnrClearanceRule
+        {
+            Mode = HnrClearanceMode.TimeOrRatio,
+            RequiredSeedSeconds = requiredSeedSeconds,
+            RequiredRatio = requiredRatio
+        };
+    }
+
     public static HnrClearanceRule UntilAbsent()
     {
         return new HnrClearanceRule { Mode = HnrClearanceMode.UntilAbsent };

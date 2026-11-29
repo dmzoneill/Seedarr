@@ -32,6 +32,23 @@ public class HnrDurationParserTest
     }
 
     [Test]
+    public void parses_mixed_unit_current_required()
+    {
+        Assert.That(HnrDurationParser.TryParseCurrentRequired("2d 3h / 14d", out var current, out var required), Is.True);
+        Assert.That(current, Is.EqualTo((2 * 24 * 3600) + (3 * 3600)));
+        Assert.That(required, Is.EqualTo(14 * 24 * 3600));
+    }
+
+    [Test]
+    public void parses_decimal_hours()
+    {
+        Assert.That(HnrDurationParser.TryParseDuration("0.3 hours", out var seconds), Is.True);
+        Assert.That(seconds, Is.EqualTo((long)(0.3 * 3600)));
+        Assert.That(HnrDurationParser.TryParseLastAction("10.3 hours ago", out var at), Is.True);
+        Assert.That((DateTime.UtcNow - at).TotalHours, Is.GreaterThan(10).And.LessThan(11));
+    }
+
+    [Test]
     public void parses_last_action_ago()
     {
         Assert.That(HnrDurationParser.TryParseLastAction("1 day 16 hours ago", out var at), Is.True);
