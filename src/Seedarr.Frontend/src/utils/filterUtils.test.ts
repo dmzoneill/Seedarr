@@ -102,6 +102,20 @@ void describe("filterUtils: filterTorrents", () => {
     assert.equal(result[0].id, 2);
   });
 
+  void it("should match mediaTitle when the raw name differs", () => {
+    const library = [
+      createMockTorrent({
+        id: 9,
+        name: "Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264-DUDU",
+        mediaTitle: "Copyface",
+      }),
+    ];
+    const byName = filterTorrents(library, { filter: "clayface" });
+    const byTitle = filterTorrents(library, { filter: "copyface" });
+    assert.equal(byName.length, 1);
+    assert.equal(byTitle.length, 1);
+  });
+
   void it("should filter by status state", () => {
     const seeding = filterTorrents(torrents, { stateFilter: "Seeding" });
     assert.equal(seeding.length, 2);

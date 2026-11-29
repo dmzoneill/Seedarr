@@ -5,6 +5,7 @@ import {
   StoppedIcon,
   QueuedIcon,
   ErrorIcon,
+  DownloadIcon,
   ChevronsLeftIcon,
   LockIcon,
   GlobeIcon,
@@ -15,10 +16,18 @@ import type { TagGroupItem } from "./useTorrentIndexState";
 
 export type TagGroupInput = TagGroupItem | [string, number];
 
-const STATE_FILTERS = ["All", "Seeding", "Stopped", "Queued", "Error"] as const;
+const STATE_FILTERS = [
+  "All",
+  "Downloading",
+  "Seeding",
+  "Stopped",
+  "Queued",
+  "Error",
+] as const;
 
 const STATE_FILTER_ICONS: Record<string, React.ReactNode> = {
   All: <AllIcon size={13} />,
+  Downloading: <DownloadIcon size={13} />,
   Seeding: <SeedingIcon size={13} />,
   Stopped: <StoppedIcon size={13} />,
   Queued: <QueuedIcon size={13} />,

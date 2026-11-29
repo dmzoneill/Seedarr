@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - feat(hnr): IPTorrents seeding-required plugin that scrapes seeding_required.php with a site cookie
 
 ### Fixed
+- fix(hnr): re-enable failure-disabled trackers and force-announce HnR obligated torrents so IPT seed time starts updating again
 - fix(hnr): resolve IPTorrents downloads from the torrent page named download.php/{id}/{filename}.torrent URL
 - fix(hnr): add HnR torrents to the download save path without preallocating when payload download is off
 - fix(ui): treat private tracker hosts such as ssl.empirehost.me as private swarms even when the torrent file has no BEP 27 flag

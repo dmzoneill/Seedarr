@@ -39,8 +39,18 @@ export function filterTorrents(
       : selectedTagIds.size > 0);
 
   return (torrents ?? []).filter((t) => {
-    if (filter && !t.name.toLowerCase().includes(filter.toLowerCase())) {
-      return false;
+    if (filter) {
+      const query = filter.toLowerCase();
+      const name = t.name?.toLowerCase() ?? "";
+      const mediaTitle = t.mediaTitle?.toLowerCase() ?? "";
+      const infoHash = t.infoHash?.toLowerCase() ?? "";
+      if (
+        !name.includes(query) &&
+        !mediaTitle.includes(query) &&
+        !infoHash.includes(query)
+      ) {
+        return false;
+      }
     }
 
     if (stateFilter && stateFilter !== "All" && t.status !== stateFilter) {

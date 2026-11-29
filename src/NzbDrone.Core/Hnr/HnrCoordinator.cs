@@ -7,6 +7,7 @@ using NLog;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Messaging.Commands;
 using NzbDrone.Core.Torrents;
+using NzbDrone.Core.Trackers;
 
 namespace NzbDrone.Core.Hnr;
 
@@ -56,6 +57,7 @@ public class HnrCoordinator : IHnrCoordinator
     private readonly IIndexerFactory _indexerFactory;
     private readonly IExecute<AddTorrentCommand> _addTorrent;
     private readonly IHnrPolicyGate _policyGate;
+    private readonly ITrackerAnnounceService _trackerAnnounceService;
     private readonly ConcurrentDictionary<string, HnrDebugTrace> _traces = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, HnrPollResult> _polls = new(StringComparer.OrdinalIgnoreCase);
     private readonly Logger _logger;
@@ -68,7 +70,8 @@ public class HnrCoordinator : IHnrCoordinator
         ITorrentService torrentService = null,
         IIndexerFactory indexerFactory = null,
         IExecute<AddTorrentCommand> addTorrent = null,
-        IHnrPolicyGate policyGate = null)
+        IHnrPolicyGate policyGate = null,
+        ITrackerAnnounceService trackerAnnounceService = null)
     {
         _registry = registry;
         _instanceRepository = instanceRepository;
@@ -78,6 +81,7 @@ public class HnrCoordinator : IHnrCoordinator
         _indexerFactory = indexerFactory;
         _addTorrent = addTorrent;
         _policyGate = policyGate;
+        _trackerAnnounceService = trackerAnnounceService;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -442,19 +446,48 @@ public class HnrCoordinator : IHnrCoordinator
             return;
         }
 
-        if (torrent.Status is not (TorrentStatus.Paused or TorrentStatus.Stopped))
-        {
-            return;
-        }
-
         if (IsPayloadMissing(torrent) && !AllowPayloadDownload(instance, row, torrent))
         {
-            trace.Line($"Left {torrent.Name} paused: payload download is disabled or over the size cap");
+            if (torrent.Status is TorrentStatus.Paused or TorrentStatus.Stopped)
+            {
+                trace.Line($"Left {torrent.Name} paused: payload download is disabled or over the size cap");
+            }
+
             return;
         }
 
-        _torrentService.Start(torrent.Id);
-        trace.Line($"Resumed obligated torrent {torrent.Name}");
+        if (torrent.Status is TorrentStatus.Paused or TorrentStatus.Stopped)
+        {
+            _torrentService.Start(torrent.Id);
+            torrent.Status = TorrentStatus.Seeding;
+            trace.Line($"Resumed obligated torrent {torrent.Name}");
+        }
+
+        EnsureTrackerAnnounce(torrent, trace);
+    }
+
+    private void EnsureTrackerAnnounce(Torrent torrent, HnrDebugTrace trace)
+    {
+        if (torrent == null || _trackerAnnounceService == null)
+        {
+            return;
+        }
+
+        try
+        {
+            var results = _trackerAnnounceService.AnnounceTorrent(torrent, force: true);
+            var succeeded = results.Count(r => r.Success);
+            trace.Line($"Forced tracker announce for {torrent.Name}: {succeeded}/{results.Count} succeeded");
+            foreach (var result in results.Where(r => !r.Success && !string.IsNullOrWhiteSpace(r.FailureReason)))
+            {
+                trace.Line($"Announce failed: {result.FailureReason}");
+            }
+        }
+        catch (Exception ex)
+        {
+            trace.Line("Forced tracker announce failed: " + ex.Message);
+            _logger.Warn(ex, "Failed to force-announce HnR torrent {0}", torrent.Name);
+        }
     }
 
     private static bool IsPayloadMissing(Torrent torrent)

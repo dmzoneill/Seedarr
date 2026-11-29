@@ -321,6 +321,46 @@ public class TmdbMetadataProviderTest
     }
 
     [Test]
+    public async Task SearchMovieAsync_skips_near_miss_first_result()
+    {
+        var searchJson = @"{
+            ""results"": [
+                { ""id"": 1, ""title"": ""Copyface"", ""release_date"": ""2025-01-01"" },
+                { ""id"": 2, ""title"": ""Clayface"", ""release_date"": ""2026-09-11"" }
+            ]
+        }";
+        var detailsJson = @"{ ""id"": 2, ""title"": ""Clayface"", ""release_date"": ""2026-09-11"" }";
+        var handler = new FakeHttpMessageHandler(req =>
+        {
+            var path = req.RequestUri.PathAndQuery;
+            if (path.Contains("/search/movie"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(searchJson)
+                };
+            }
+
+            if (path.Contains("/movie/2"))
+            {
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(detailsJson)
+                };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        using var httpClient = new HttpClient(handler);
+        var provider = new TmdbMetadataProvider(_configService, httpClient);
+        var result = await provider.SearchMovieAsync("Clayface", 2026);
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result.Title, Is.EqualTo("Clayface"));
+    }
+
+    [Test]
     public void Fallback_to_default_tmdb_api_key_when_config_is_empty()
     {
         _configService.TmdbApiKey.Returns(string.Empty);

@@ -3,12 +3,15 @@ import { Link, useNavigate } from "react-router";
 import { useHnrPlugins, useHnrQueue, type HnrQueueItem } from "../api/hnr";
 import MediaArtwork from "../components/MediaArtwork";
 import { TableIcon, GridIcon } from "../components/icons/UIIcons";
-import { formatBytes, formatRatio } from "../utils/formatters";
+import { formatBytes } from "../utils/formatters";
 import { HnrFavicon } from "./hnr/HnrFavicon";
 import {
   formatAgo,
+  formatRatioTarget,
   pluginStats,
   readHnrView,
+  remainingPercent,
+  stateBadgeClass,
   writeHnrView,
   type HnrViewMode,
 } from "./hnr/hnrViewUtils";
@@ -30,65 +33,63 @@ function stateLabel(state: string): string {
   }
 }
 
-function QueueMeta({ item }: { item: HnrQueueItem }) {
+function displayTitle(item: HnrQueueItem): string {
   const title = item.mediaTitle || item.name;
-  const year = item.year ? ` (${item.year})` : "";
+  return item.year ? `${title} (${item.year})` : title;
+}
+
+function QueueMeta({
+  item,
+  compact = false,
+}: {
+  item: HnrQueueItem;
+  compact?: boolean;
+}) {
+  const title = displayTitle(item);
+  const showRelease = Boolean(item.mediaTitle && item.mediaTitle !== item.name);
   return (
-    <div>
-      <div style={{ fontWeight: 700 }}>
+    <div
+      className={compact ? undefined : "hnr-title-text"}
+      style={compact ? { minWidth: 0, overflow: "hidden" } : undefined}
+    >
+      <div className="hnr-title-primary" title={title}>
         {title}
-        {year}
       </div>
-      {item.mediaTitle && item.mediaTitle !== item.name ? (
-        <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>{item.name}</div>
+      {showRelease ? (
+        <div className="hnr-title-secondary" title={item.name}>
+          {item.name}
+        </div>
       ) : null}
-      <div
-        style={{
-          display: "flex",
-          gap: "0.45rem",
-          flexWrap: "wrap",
-          marginTop: "0.35rem",
-          fontSize: "0.8rem",
-          color: "var(--text-muted, #888)",
-        }}
-      >
-        {item.category ? <span>{item.category}</span> : null}
-        {item.source ? <span>{item.source}</span> : null}
-        {item.rating ? <span>{item.rating.toFixed(1)}</span> : null}
-        {item.sizeBytes ? <span>{formatBytes(item.sizeBytes)}</span> : null}
-        {(item.genres || []).slice(0, 3).map((genre) => (
-          <span key={genre}>{genre}</span>
-        ))}
-      </div>
+      {compact ? (
+        <div className="hnr-title-meta">
+          {item.category ? <span>{item.category}</span> : null}
+          {item.source ? <span>{item.source}</span> : null}
+          {item.rating ? <span>{item.rating.toFixed(1)}</span> : null}
+          {item.sizeBytes ? <span>{formatBytes(item.sizeBytes)}</span> : null}
+          {(item.genres || []).slice(0, 3).map((genre) => (
+            <span key={genre}>{genre}</span>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
 
 function RemainingBar({ item }: { item: HnrQueueItem }) {
-  const pct = Math.round((item.progress ?? 0) * 100);
+  const pct = remainingPercent(
+    item.progress,
+    item.remainingSeedSeconds,
+    item.requiredSeedSeconds,
+  );
   return (
-    <div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.8rem" }}>
-        <span>{item.remainingLabel}</span>
-        <span>{formatRatio(item.ratio ?? item.torrentRatio ?? 0)}</span>
-      </div>
-      <div
-        style={{
-          height: 6,
-          borderRadius: 99,
-          background: "rgba(255,255,255,0.08)",
-          overflow: "hidden",
-          marginTop: 4,
-        }}
-      >
+    <div className="hnr-remaining">
+      <div className="hnr-remaining-bar" title={`${pct}% seeded`}>
         <div
-          style={{
-            width: `${pct}%`,
-            height: "100%",
-            background: pct >= 100 ? "#4ade80" : "#60a5fa",
-          }}
+          className={`hnr-remaining-fill${pct >= 100 ? " complete" : ""}`}
+          style={{ width: `${pct}%` }}
         />
       </div>
+      <span className="hnr-remaining-label">{item.remainingLabel}</span>
     </div>
   );
 }
@@ -97,7 +98,9 @@ export default function HnrQueue() {
   const navigate = useNavigate();
   const { data: plugins } = useHnrPlugins();
   const { data: queue, isLoading } = useHnrQueue();
-  const [view, setView] = useState<HnrViewMode>(() => readHnrView(VIEW_KEY, "card"));
+  const [view, setView] = useState<HnrViewMode>(() =>
+    readHnrView(VIEW_KEY, "card"),
+  );
   const pluginList = Array.isArray(plugins) ? plugins : [];
   const items = Array.isArray(queue) ? queue : [];
   const enabled = pluginList.filter((plugin) => plugin.enabled);
@@ -110,10 +113,19 @@ export default function HnrQueue() {
   const totals = useMemo(() => {
     return {
       queue: items.length,
-      missing: items.filter((item) => item.state === "Missing" || item.state === "FilesMissing").length,
+      missing: items.filter(
+        (item) => item.state === "Missing" || item.state === "FilesMissing",
+      ).length,
       locked: items.filter((item) => item.state === "Obligated").length,
     };
   }, [items]);
+
+  const requiredRatioFor = (pluginId: string): number | null => {
+    return (
+      pluginList.find((plugin) => plugin.id === pluginId)?.stats
+        ?.requiredRatio ?? null
+    );
+  };
 
   if (enabled.length === 0) {
     return (
@@ -141,9 +153,12 @@ export default function HnrQueue() {
       >
         <div>
           <h1 style={{ margin: 0 }}>Hit and Run</h1>
-          <p style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}>
-            {totals.queue} obligated · {totals.locked} locked · {totals.missing} missing. Tracker list
-            is the source of truth until the row disappears.
+          <p
+            style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
+          >
+            {totals.queue} obligated · {totals.locked} locked · {totals.missing}{" "}
+            missing. Tracker list is the source of truth until the row
+            disappears.
           </p>
         </div>
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
@@ -184,8 +199,12 @@ export default function HnrQueue() {
         {enabled.map((plugin) => {
           const stats = pluginStats(plugin);
           return (
-            <div key={plugin.id} className="card" style={{ padding: "0.85rem" }}>
-              <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+            <div
+              key={plugin.id}
+              className="card"
+              style={{ padding: "0.85rem" }}
+            >
+              <div className="hnr-plugin-cell">
                 <HnrFavicon
                   pluginId={plugin.id}
                   displayName={plugin.displayName}
@@ -194,9 +213,16 @@ export default function HnrQueue() {
                 />
                 <strong>{plugin.displayName}</strong>
               </div>
-              <div style={{ marginTop: "0.55rem", fontSize: "0.85rem", color: "var(--text-muted, #888)" }}>
-                {stats.queueCount} on list · {stats.obligatedCount} locked · {stats.missingCount}{" "}
-                missing · scrape {formatAgo(stats.lastScrapedAt)}
+              <div
+                style={{
+                  marginTop: "0.55rem",
+                  fontSize: "0.85rem",
+                  color: "var(--text-muted, #888)",
+                }}
+              >
+                {stats.queueCount} on list · {stats.obligatedCount} locked ·{" "}
+                {stats.missingCount} missing · scrape{" "}
+                {formatAgo(stats.lastScrapedAt)}
               </div>
             </div>
           );
@@ -208,31 +234,35 @@ export default function HnrQueue() {
       ) : items.length === 0 ? (
         <div className="card">
           <p>
-            No obligated torrents yet. Open a plugin, paste a site cookie, Save, then Refresh now.
+            No obligated torrents yet. Open a plugin, paste a site cookie, Save,
+            then Refresh now.
           </p>
         </div>
       ) : view === "list" ? (
-        <div className="card" style={{ overflowX: "auto" }}>
-          <table className="table" style={{ width: "100%" }}>
+        <div className="card hnr-table-wrap">
+          <table className="hnr-table">
             <thead>
               <tr>
-                <th></th>
+                <th className="hnr-table-poster"></th>
                 <th>Title</th>
-                <th>Plugin</th>
+                <th>Tracker</th>
                 <th>Remaining</th>
                 <th>Ratio</th>
                 <th>Last action</th>
-                <th>State</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  onClick={() => item.torrentId && navigate(`/torrents/${item.torrentId}`)}
+                  onClick={() =>
+                    item.torrentId &&
+                    navigate(`/torrents?select=${item.torrentId}`)
+                  }
                   style={{ cursor: item.torrentId ? "pointer" : "default" }}
                 >
-                  <td style={{ width: 52 }}>
+                  <td className="hnr-table-poster">
                     <MediaArtwork
                       src={item.posterUrl}
                       title={item.mediaTitle || item.name}
@@ -242,11 +272,13 @@ export default function HnrQueue() {
                       borderRadius="4px"
                     />
                   </td>
-                  <td>
-                    <QueueMeta item={item} />
+                  <td className="hnr-table-title">
+                    <div className="hnr-title">
+                      <QueueMeta item={item} />
+                    </div>
                   </td>
                   <td>
-                    <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                    <div className="hnr-plugin-cell">
                       <HnrFavicon
                         pluginId={item.pluginId}
                         displayName={item.pluginDisplayName || item.pluginId}
@@ -259,35 +291,36 @@ export default function HnrQueue() {
                   <td>
                     <RemainingBar item={item} />
                   </td>
-                  <td>{formatRatio(item.ratio ?? item.torrentRatio ?? 0)}</td>
-                  <td>{item.lastActionAt ? formatAgo(item.lastActionAt) : "-"}</td>
-                  <td>{stateLabel(item.state)}</td>
+                  <td>
+                    {formatRatioTarget(
+                      item.ratio ?? item.torrentRatio,
+                      requiredRatioFor(item.pluginId),
+                    )}
+                  </td>
+                  <td>
+                    {item.lastActionAt ? formatAgo(item.lastActionAt) : "-"}
+                  </td>
+                  <td>
+                    <span className={stateBadgeClass(item.state)}>
+                      {stateLabel(item.state)}
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       ) : (
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))",
-            gap: "1rem",
-          }}
-        >
+        <div className="hnr-card-grid">
           {items.map((item) => (
             <button
               key={item.id}
               type="button"
-              className="card"
-              onClick={() => item.torrentId && navigate(`/torrents/${item.torrentId}`)}
-              style={{
-                padding: 0,
-                overflow: "hidden",
-                textAlign: "left",
-                color: "inherit",
-                cursor: item.torrentId ? "pointer" : "default",
-              }}
+              className="card hnr-card"
+              onClick={() =>
+                item.torrentId && navigate(`/torrents?select=${item.torrentId}`)
+              }
+              style={{ cursor: item.torrentId ? "pointer" : "default" }}
             >
               <MediaArtwork
                 src={item.posterUrl}
@@ -295,9 +328,9 @@ export default function HnrQueue() {
                 category={item.category || item.source || undefined}
                 aspectRatio="2 / 3"
               />
-              <div style={{ padding: "0.85rem" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
-                  <QueueMeta item={item} />
+              <div className="hnr-card-body">
+                <div className="hnr-card-title">
+                  <QueueMeta item={item} compact />
                   <HnrFavicon
                     pluginId={item.pluginId}
                     displayName={item.pluginDisplayName || item.pluginId}
@@ -306,22 +339,19 @@ export default function HnrQueue() {
                   />
                 </div>
                 {item.overview ? (
-                  <p
-                    style={{
-                      fontSize: "0.8rem",
-                      color: "var(--text-muted, #888)",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {item.overview}
-                  </p>
+                  <p className="hnr-card-overview">{item.overview}</p>
                 ) : null}
                 <RemainingBar item={item} />
-                <div style={{ marginTop: "0.5rem", fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>
-                  {stateLabel(item.state)} · last action{" "}
+                <div className="hnr-card-meta">
+                  <span className={stateBadgeClass(item.state)}>
+                    {stateLabel(item.state)}
+                  </span>
+                  {" · "}
+                  {formatRatioTarget(
+                    item.ratio ?? item.torrentRatio,
+                    requiredRatioFor(item.pluginId),
+                  )}
+                  {" · last action "}
                   {item.lastActionAt ? formatAgo(item.lastActionAt) : "unknown"}
                 </div>
               </div>

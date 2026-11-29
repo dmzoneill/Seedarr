@@ -75,6 +75,8 @@ public class TokenBucketRateLimiter
 public class TmdbMetadataProvider : ITmdbMetadataProvider
 {
     private const string BaseUrl = "https://api.themoviedb.org/3";
+    private static readonly string[] MovieTitleProperties = { "title", "original_title" };
+    private static readonly string[] TvTitleProperties = { "name", "original_name", "title" };
     private readonly IConfigService _configService;
     private readonly HttpClient _explicitClient;
     private readonly Logger _logger;
@@ -124,7 +126,11 @@ public class TmdbMetadataProvider : ITmdbMetadataProvider
                 return null;
             }
 
-            var first = results[0];
+            if (!TryGetAlignedResult(results, cleanTitle, MovieTitleProperties, out var first))
+            {
+                return null;
+            }
+
             if (first.TryGetProperty("id", out var idProp) && idProp.TryGetInt32(out var id))
             {
                 var details = await GetMovieDetailsAsync(id, cancellationToken).ConfigureAwait(false);
@@ -172,7 +178,11 @@ public class TmdbMetadataProvider : ITmdbMetadataProvider
                 return null;
             }
 
-            var first = results[0];
+            if (!TryGetAlignedResult(results, cleanTitle, TvTitleProperties, out var first))
+            {
+                return null;
+            }
+
             if (first.TryGetProperty("id", out var idProp) && idProp.TryGetInt32(out var id))
             {
                 var details = await GetTvDetailsAsync(id, cancellationToken).ConfigureAwait(false);
@@ -361,6 +371,34 @@ public class TmdbMetadataProvider : ITmdbMetadataProvider
 
             return await SearchTvAsync(title, year, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+    private static bool TryGetAlignedResult(JsonElement results, string query, string[] titleProperties, out JsonElement match)
+    {
+        match = default;
+        if (results.ValueKind != JsonValueKind.Array || titleProperties == null)
+        {
+            return false;
+        }
+
+        foreach (var item in results.EnumerateArray())
+        {
+            foreach (var prop in titleProperties)
+            {
+                if (!item.TryGetProperty(prop, out var titleEl))
+                {
+                    continue;
+                }
+
+                if (TorrentMediaTitle.Matches(query, titleEl.GetString()))
+                {
+                    match = item;
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private static TorrentMediaMetadata ParseMovieMetadata(JsonElement root)

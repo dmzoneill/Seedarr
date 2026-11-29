@@ -2,7 +2,10 @@ import type { HnrPluginCatalogItem, HnrPluginStats } from "../../api/hnr";
 
 export type HnrViewMode = "list" | "card";
 
-export function readHnrView(key: string, fallback: HnrViewMode = "card"): HnrViewMode {
+export function readHnrView(
+  key: string,
+  fallback: HnrViewMode = "card",
+): HnrViewMode {
   try {
     const value = localStorage.getItem(key);
     if (value === "list" || value === "card") {
@@ -71,7 +74,11 @@ export function healthTone(health?: string | null): string {
   if (value.includes("ok") || value.includes("success")) {
     return "#4ade80";
   }
-  if (value.includes("fail") || value.includes("error") || value.includes("expired")) {
+  if (
+    value.includes("fail") ||
+    value.includes("error") ||
+    value.includes("expired")
+  ) {
     return "#f87171";
   }
   return "#fbbf24";
@@ -84,6 +91,55 @@ export function clearanceLabel(stats: HnrPluginStats): string {
       ? `${Math.round(stats.requiredSeedSeconds / 3600)}h`
       : null;
   const ratio =
-    stats.requiredRatio && stats.requiredRatio > 0 ? `${stats.requiredRatio.toFixed(1)} ratio` : null;
+    stats.requiredRatio && stats.requiredRatio > 0
+      ? `${stats.requiredRatio.toFixed(1)} ratio`
+      : null;
   return [mode, hours, ratio].filter(Boolean).join(" · ");
+}
+
+export function formatRatioTarget(
+  current?: number | null,
+  required?: number | null,
+): string {
+  const left = Number.isFinite(current)
+    ? (current as number).toFixed(2)
+    : "0.00";
+  if (required && required > 0) {
+    return `${left} / ${required.toFixed(2)}`;
+  }
+  return left;
+}
+
+export function remainingPercent(
+  progress?: number | null,
+  remaining = 0,
+  required = 0,
+): number {
+  if (progress != null && Number.isFinite(progress)) {
+    return Math.max(0, Math.min(100, Math.round(progress * 100)));
+  }
+  if (required > 0) {
+    return Math.max(
+      0,
+      Math.min(100, Math.round(((required - remaining) / required) * 100)),
+    );
+  }
+  return 0;
+}
+
+export function stateBadgeClass(state: string): string {
+  const value = (state || "").toLowerCase().replace(/[\s_]+/g, "");
+  if (value === "obligated" || value === "seedinglock") {
+    return "hnr-state-badge lock";
+  }
+  if (value === "missing") {
+    return "hnr-state-badge missing";
+  }
+  if (value === "filesmissing") {
+    return "hnr-state-badge files";
+  }
+  if (value === "needsreview") {
+    return "hnr-state-badge review";
+  }
+  return "hnr-state-badge";
 }

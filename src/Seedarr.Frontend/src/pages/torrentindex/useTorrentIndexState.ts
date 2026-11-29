@@ -192,6 +192,13 @@ export function useTorrentIndexState() {
     setSelectedState((current) =>
       current !== "All" && target.status !== current ? "All" : current,
     );
+    setSelectedPrivacy((current) => {
+      if (current === "All") return current;
+      const priv = isPrivateSwarm(target);
+      if (current === "Private" && priv) return current;
+      if (current === "Public" && !priv) return current;
+      return "All";
+    });
     setSelectedTracker((current) => {
       if (current === "All") return current;
       return getTorrentTrackerDomains(target).includes(current)
@@ -318,6 +325,7 @@ export function useTorrentIndexState() {
     const all = torrents ?? [];
     const counts: Record<string, number> = {
       All: all.length,
+      Downloading: 0,
       Seeding: 0,
       Stopped: 0,
       Queued: 0,

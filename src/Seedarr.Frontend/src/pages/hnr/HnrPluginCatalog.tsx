@@ -18,7 +18,13 @@ const VIEW_KEY = "seedarr.hnr.pluginView";
 function Stat({ label, value }: { label: string; value: string | number }) {
   return (
     <div>
-      <div style={{ fontSize: "0.7rem", color: "var(--text-muted, #888)", textTransform: "uppercase" }}>
+      <div
+        style={{
+          fontSize: "0.7rem",
+          color: "var(--text-muted, #888)",
+          textTransform: "uppercase",
+        }}
+      >
         {label}
       </div>
       <div style={{ fontWeight: 600 }}>{value}</div>
@@ -57,7 +63,7 @@ function PluginActions({
 }) {
   const refresh = useRefreshHnrPlugin(plugin.id);
   return (
-    <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+    <div className="hnr-plugin-cell">
       <button type="button" className="btn btn-secondary" onClick={onOpen}>
         Settings
       </button>
@@ -82,7 +88,9 @@ export function HnrPluginCatalog({
   plugins: HnrPluginCatalogItem[];
   onOpen: (id: string) => void;
 }) {
-  const [view, setView] = useState<HnrViewMode>(() => readHnrView(VIEW_KEY, "card"));
+  const [view, setView] = useState<HnrViewMode>(() =>
+    readHnrView(VIEW_KEY, "card"),
+  );
   const enabled = plugins.filter((plugin) => plugin.enabled);
 
   const setMode = (mode: HnrViewMode) => {
@@ -104,9 +112,12 @@ export function HnrPluginCatalog({
       >
         <div>
           <h2 style={{ margin: 0 }}>Hit and Run plugins</h2>
-          <p style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}>
-            Enable a plugin when that tracker is in use. The plugin is the decider while a torrent is
-            on the tracker HnR list. Inbuilt ratio and seed-time rules remain the fallback.
+          <p
+            style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
+          >
+            Enable a plugin when that tracker is in use. The plugin is the
+            decider while a torrent is on the tracker HnR list. Inbuilt ratio
+            and seed-time rules remain the fallback.
           </p>
         </div>
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
@@ -141,13 +152,14 @@ export function HnrPluginCatalog({
       {plugins.length === 0 ? (
         <div className="card">
           <p>
-            No concrete tracker plugins are installed yet. The generic engine is ready: each tracker
-            will appear here with its own settings, parsed HnR list, and debug output.
+            No concrete tracker plugins are installed yet. The generic engine is
+            ready: each tracker will appear here with its own settings, parsed
+            HnR list, and debug output.
           </p>
         </div>
       ) : view === "list" ? (
-        <div className="card" style={{ overflowX: "auto" }}>
-          <table className="table" style={{ width: "100%" }}>
+        <div className="card hnr-table-wrap">
+          <table className="hnr-table">
             <thead>
               <tr>
                 <th>Plugin</th>
@@ -166,17 +178,19 @@ export function HnrPluginCatalog({
                 const stats = pluginStats(plugin);
                 return (
                   <tr key={plugin.id}>
-                    <td>
-                      <div style={{ display: "flex", gap: "0.6rem", alignItems: "center" }}>
+                    <td className="hnr-table-title">
+                      <div className="hnr-plugin-cell">
                         <HnrFavicon
                           pluginId={plugin.id}
                           displayName={plugin.displayName}
                           faviconUrl={plugin.faviconUrl}
                           size={22}
                         />
-                        <div>
-                          <strong>{plugin.displayName}</strong>
-                          <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>
+                        <div className="hnr-title-text">
+                          <div className="hnr-title-primary">
+                            {plugin.displayName}
+                          </div>
+                          <div className="hnr-title-secondary">
                             {plugin.hosts.slice(0, 2).join(", ")}
                           </div>
                         </div>
@@ -192,7 +206,10 @@ export function HnrPluginCatalog({
                     <td>{stats.missingCount}</td>
                     <td>{clearanceLabel(stats)}</td>
                     <td>
-                      <PluginActions plugin={plugin} onOpen={() => onOpen(plugin.id)} />
+                      <PluginActions
+                        plugin={plugin}
+                        onOpen={() => onOpen(plugin.id)}
+                      />
                     </td>
                   </tr>
                 );
@@ -211,8 +228,18 @@ export function HnrPluginCatalog({
           {plugins.map((plugin) => {
             const stats = pluginStats(plugin);
             return (
-              <div key={plugin.id} className="card" style={{ border: "1px solid var(--border, #333)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem" }}>
+              <div
+                key={plugin.id}
+                className="card"
+                style={{ border: "1px solid var(--border, #333)" }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                  }}
+                >
                   <button
                     type="button"
                     onClick={() => onOpen(plugin.id)}
@@ -236,22 +263,43 @@ export function HnrPluginCatalog({
                     />
                     <div>
                       <strong>{plugin.displayName}</strong>
-                      <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>
+                      <div
+                        style={{
+                          fontSize: "0.8rem",
+                          color: "var(--text-muted, #888)",
+                        }}
+                      >
                         {plugin.siteUrl || plugin.hosts[0]}
                       </div>
                     </div>
                   </button>
-                  <span style={{ color: plugin.enabled ? "#4ade80" : "var(--text-muted, #888)" }}>
+                  <span
+                    style={{
+                      color: plugin.enabled
+                        ? "#4ade80"
+                        : "var(--text-muted, #888)",
+                    }}
+                  >
                     {plugin.enabled ? "Enabled" : "Disabled"}
                   </span>
                 </div>
-                <div style={{ marginTop: "0.5rem", color: healthTone(stats.lastHealth), fontSize: "0.85rem" }}>
-                  {stats.lastHealth || "never scraped"} · scraped {formatAgo(stats.lastScrapedAt)}
+                <div
+                  style={{
+                    marginTop: "0.5rem",
+                    color: healthTone(stats.lastHealth),
+                    fontSize: "0.85rem",
+                  }}
+                >
+                  {stats.lastHealth || "never scraped"} · scraped{" "}
+                  {formatAgo(stats.lastScrapedAt)}
                   {stats.lastError ? ` · ${stats.lastError}` : ""}
                 </div>
                 <PluginStatsRow plugin={plugin} />
                 <div style={{ marginTop: "0.9rem" }}>
-                  <PluginActions plugin={plugin} onOpen={() => onOpen(plugin.id)} />
+                  <PluginActions
+                    plugin={plugin}
+                    onOpen={() => onOpen(plugin.id)}
+                  />
                 </div>
               </div>
             );

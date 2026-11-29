@@ -10,6 +10,7 @@ import {
 } from "../../api/hnr";
 import { HnrPluginCatalog } from "../hnr/HnrPluginCatalog";
 import { HnrFavicon } from "../hnr/HnrFavicon";
+import { stateBadgeClass } from "../hnr/hnrViewUtils";
 
 export function HnrTab() {
   const { data: plugins, isLoading, isError, error, refetch } = useHnrPlugins();
@@ -24,8 +25,15 @@ export function HnrTab() {
     return (
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Hit and Run plugins</h2>
-        <p>Could not load tracker plugins: {error instanceof Error ? error.message : "unknown error"}.</p>
-        <button type="button" className="btn btn-secondary" onClick={() => refetch()}>
+        <p>
+          Could not load tracker plugins:{" "}
+          {error instanceof Error ? error.message : "unknown error"}.
+        </p>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={() => refetch()}
+        >
           Retry
         </button>
       </div>
@@ -34,10 +42,7 @@ export function HnrTab() {
 
   if (selectedId) {
     return (
-      <HnrPluginPage
-        pluginId={selectedId}
-        onBack={() => setSelectedId(null)}
-      />
+      <HnrPluginPage pluginId={selectedId} onBack={() => setSelectedId(null)} />
     );
   }
 
@@ -111,7 +116,12 @@ function HnrPluginPage({
           />
           <div>
             <h2 style={{ margin: 0 }}>{data.displayName}</h2>
-            <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted, #888)" }}>
+            <p
+              style={{
+                margin: "0.25rem 0 0",
+                color: "var(--text-muted, #888)",
+              }}
+            >
               {health}
               {data.lastScrapedAt ? ` · last scrape ${data.lastScrapedAt}` : ""}
             </p>
@@ -170,7 +180,11 @@ function HnrPluginPage({
             onChange={(e) => update({ cookie: e.target.value })}
             rows={3}
             style={{ width: "100%" }}
-            placeholder={data.cookiePresent ? "Cookie present. Paste to replace." : "uid=...; pass=..."}
+            placeholder={
+              data.cookiePresent
+                ? "Cookie present. Paste to replace."
+                : "uid=...; pass=..."
+            }
           />
         </label>
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -234,10 +248,13 @@ function HnrPluginPage({
           Payload size cap (GB)
           <input
             type="number"
-            value={Math.round((settings.sizeCapBytes || 0) / (1024 * 1024 * 1024))}
+            value={Math.round(
+              (settings.sizeCapBytes || 0) / (1024 * 1024 * 1024),
+            )}
             onChange={(e) =>
               update({
-                sizeCapBytes: Math.max(0, Number(e.target.value) || 0) * 1024 * 1024 * 1024,
+                sizeCapBytes:
+                  Math.max(0, Number(e.target.value) || 0) * 1024 * 1024 * 1024,
               })
             }
             style={{ width: "100%" }}
@@ -252,7 +269,10 @@ function HnrPluginPage({
           Include HTML in debug
         </label>
         {extraSchema.map((field) => (
-          <label key={field.key} style={{ display: "block", marginBottom: "0.75rem" }}>
+          <label
+            key={field.key}
+            style={{ display: "block", marginBottom: "0.75rem" }}
+          >
             {field.label}
             {field.type === "boolean" ? (
               <input
@@ -269,7 +289,13 @@ function HnrPluginPage({
               />
             ) : (
               <input
-                type={field.secret ? "password" : field.type === "number" ? "number" : "text"}
+                type={
+                  field.secret
+                    ? "password"
+                    : field.type === "number"
+                      ? "number"
+                      : "text"
+                }
                 value={settings.extra[field.key] ?? field.defaultValue ?? ""}
                 onChange={(e) =>
                   update({
@@ -280,7 +306,9 @@ function HnrPluginPage({
               />
             )}
             {field.helpText ? (
-              <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>
+              <div
+                style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}
+              >
                 {field.helpText}
               </div>
             ) : null}
@@ -293,8 +321,8 @@ function HnrPluginPage({
         {rows.length === 0 ? (
           <p>Run Test to parse the tracker page without adding torrents.</p>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table className="table" style={{ width: "100%" }}>
+          <div className="hnr-table-wrap">
+            <table className="hnr-table">
               <thead>
                 <tr>
                   {columns.map((column) => (
@@ -306,12 +334,32 @@ function HnrPluginPage({
               <tbody>
                 {rows.map((row) => (
                   <tr key={`${row.externalId}-${row.name}`}>
-                    {columns.map((column) => (
-                      <td key={column.key}>
-                        {cellValue(row as unknown as Record<string, unknown>, column.field || column.key)}
-                      </td>
-                    ))}
-                    <td>{row.seedarrState || "-"}</td>
+                    {columns.map((column) => {
+                      const value = cellValue(
+                        row as unknown as Record<string, unknown>,
+                        column.field || column.key,
+                      );
+                      const isName =
+                        column.key === "name" || column.field === "name";
+                      return (
+                        <td
+                          key={column.key}
+                          className={isName ? "hnr-table-title" : undefined}
+                          title={value}
+                        >
+                          {isName ? (
+                            <div className="hnr-title-primary">{value}</div>
+                          ) : (
+                            value
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td>
+                      <span className={stateBadgeClass(row.seedarrState || "")}>
+                        {row.seedarrState || "-"}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -327,8 +375,10 @@ function HnrPluginPage({
         ) : (
           <>
             <p>
-              HTTP {poll.trace.http?.at(-1)?.status ?? "-"} · {poll.trace.parse?.rowsEmitted ?? 0} rows ·{" "}
-              {poll.trace.match?.matched ?? 0} matched · {poll.trace.match?.missing ?? 0} missing
+              HTTP {poll.trace.http?.at(-1)?.status ?? "-"} ·{" "}
+              {poll.trace.parse?.rowsEmitted ?? 0} rows ·{" "}
+              {poll.trace.match?.matched ?? 0} matched ·{" "}
+              {poll.trace.match?.missing ?? 0} missing
             </p>
             <pre
               style={{
@@ -346,7 +396,13 @@ function HnrPluginPage({
             {poll.trace.htmlPreview ? (
               <details>
                 <summary>Raw HTML preview</summary>
-                <pre style={{ maxHeight: 240, overflow: "auto", fontSize: "0.75rem" }}>
+                <pre
+                  style={{
+                    maxHeight: 240,
+                    overflow: "auto",
+                    fontSize: "0.75rem",
+                  }}
+                >
                   {poll.trace.htmlPreview}
                 </pre>
               </details>

@@ -379,13 +379,8 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
 
     private static IElement FindHnrTable(IDocument document)
     {
-        var named = document.QuerySelector("table#torrents") ?? document.QuerySelector("table.torrents");
-        if (named != null)
-        {
-            return named;
-        }
-
-        foreach (var table in document.QuerySelectorAll("table"))
+        IElement fallback = null;
+        foreach (var table in document.QuerySelectorAll("table.t1, table#torrents, table.torrents, table"))
         {
             if (LooksLikeDisclaimerRow(table))
             {
@@ -401,14 +396,21 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             var hasTorrent = headers.Any(h =>
                 h.Contains("Torrent", StringComparison.OrdinalIgnoreCase) ||
                 h.Equals("Name", StringComparison.OrdinalIgnoreCase));
-            var hasSeed = headers.Any(h => h.Contains("Seed", StringComparison.OrdinalIgnoreCase));
-            if (hasTorrent && hasSeed)
+            var hasSeedingTime = headers.Any(h =>
+                h.Contains("Seeding Time", StringComparison.OrdinalIgnoreCase) ||
+                h.Contains("Seed Time", StringComparison.OrdinalIgnoreCase));
+            if (hasTorrent && hasSeedingTime)
             {
                 return table;
             }
+
+            if (fallback == null && hasTorrent && table.ClassList.Contains("t1"))
+            {
+                fallback = table;
+            }
         }
 
-        return null;
+        return fallback;
     }
 
     private static List<string> ReadHeaderTexts(IElement table)

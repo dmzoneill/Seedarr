@@ -2250,5 +2250,134 @@ public class TrackerAnnounceServiceTest
 
         Assert.That(stopped.Result.FailureReason, Is.Not.EqualTo("Already announcing"));
         Assert.That(events.ToArray(), Is.EqualTo(new[] { AnnounceEvent.Started, AnnounceEvent.Stopped }));
+    
+    [Test]
+    public void AnnounceTorrent_force_re_enables_failure_disabled_trackers()
+    {
+        var torrent = new Torrent
+        {
+            Id = 573,
+            Name = "Fullmetal Alchemist",
+            InfoHash = "4ebef3dcd8e69e22f10dcaf7dc1caaa59762b3e7",
+            Status = TorrentStatus.Seeding,
+            Progress = 1,
+            IsPrivate = true
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 6191,
+            TorrentId = 573,
+            Url = "https://ssl.empirehost.me/passkey/announce",
+            Tier = 1,
+            Enabled = false,
+            Status = TrackerStatus.Disabled,
+            ConsecutiveFailures = 5,
+            TotalAnnounces = 5,
+            SuccessfulAnnounces = 0,
+            LastErrorTime = DateTime.UtcNow.AddDays(-3),
+            ErrorMessage = "The circuit is now open and is not allowing calls."
+        };
+
+        _trackerEntryService.GetByTorrentId(573).Returns(new List<TrackerEntry> { tracker });
+        _configService.FailoverMaxConsecutiveFailures.Returns(5);
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(new TrackerAnnounceResponse
+            {
+                Success = true,
+                Complete = 8,
+                Incomplete = 1,
+                Interval = 1800,
+                TrackerResponses = new List<TrackerAnnounceResponse>
+                {
+                    new() { TrackerUrl = tracker.Url, Success = true, Complete = 8, Incomplete = 1, Interval = 1800 }
+                }
+            });
+
+        var results = _service.AnnounceTorrent(torrent, force: true);
+
+        Assert.That(tracker.Enabled, Is.True);
+        Assert.That(results.Count, Is.EqualTo(1));
+        Assert.That(results[0].Success, Is.True);
+        Assert.That(tracker.Status, Is.EqualTo(TrackerStatus.Working));
     }
+
+    [Test]
+    public void AnnounceTorrent_does_not_count_http_circuit_open_toward_disable()
+    {
+        var torrent = new Torrent
+        {
+            Id = 80,
+            Name = "CircuitOpen",
+            InfoHash = "1234567890123456789012345678901234567890",
+            Status = TorrentStatus.Seeding
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 1,
+            TorrentId = 80,
+            Url = "https://ssl.empirehost.me/passkey/announce",
+            Enabled = true,
+            ConsecutiveFailures = 4
+        };
+
+        _trackerEntryService.GetByTorrentId(80).Returns(new List<TrackerEntry> { tracker });
+        _configService.FailoverMaxConsecutiveFailures.Returns(5);
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(new TrackerAnnounceResponse
+            {
+                Success = false,
+                FailureReason = "The circuit is now open and is not allowing calls.",
+                TrackerResponses = new List<TrackerAnnounceResponse>
+                {
+                    new()
+                    {
+                        TrackerUrl = tracker.Url,
+                        Success = false,
+                        FailureReason = "The circuit is now open and is not allowing calls."
+                    }
+                }
+            });
+
+        var results = _service.AnnounceTorrent(torrent, force: true);
+
+        Assert.That(results[0].Success, Is.False);
+        Assert.That(tracker.Enabled, Is.True);
+        Assert.That(tracker.Status, Is.EqualTo(TrackerStatus.Failed));
+        Assert.That(tracker.ConsecutiveFailures, Is.EqualTo(4));
+    }
+
+    [Test]
+    public void AnnounceTorrent_without_force_skips_recently_disabled_trackers()
+    {
+        var torrent = new Torrent
+        {
+            Id = 81,
+            Name = "StillCoolingDown",
+            InfoHash = "1234567890123456789012345678901234567891",
+            Status = TorrentStatus.Seeding
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 2,
+            TorrentId = 81,
+            Url = "https://routing.bgp.technology/passkey/announce",
+            Enabled = false,
+            Status = TrackerStatus.Disabled,
+            ConsecutiveFailures = 5,
+            LastErrorTime = DateTime.UtcNow.AddMinutes(-5)
+        };
+
+        _trackerEntryService.GetByTorrentId(81).Returns(new List<TrackerEntry> { tracker });
+        _configService.FailoverMaxConsecutiveFailures.Returns(5);
+        _configService.FailoverMaxBackoffSeconds.Returns(3600);
+
+        var results = _service.AnnounceTorrent(torrent, force: false);
+
+        Assert.That(results, Is.Empty);
+        Assert.That(tracker.Enabled, Is.False);
+    }
+}
 }

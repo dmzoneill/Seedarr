@@ -5416,3 +5416,191 @@ html[dir="rtl"] .topbar-getting-started {
   font-size: 0.75rem;
   color: var(--text-dim, #7a7264);
 }
+
+.hnr-table-wrap {
+  overflow-x: auto;
+}
+
+.hnr-table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 0.85rem;
+}
+
+.hnr-table th,
+.hnr-table td {
+  padding: 0.55rem 0.75rem;
+  vertical-align: middle;
+  text-align: left;
+  border-bottom: 1px solid var(--border-light);
+  white-space: nowrap;
+}
+
+.hnr-table th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+}
+
+.hnr-table tr:hover td {
+  background-color: var(--table-row-hover);
+}
+
+.hnr-table-poster {
+  width: 44px;
+  padding-right: 0;
+}
+
+.hnr-table-title {
+  width: 32%;
+  min-width: 220px;
+  max-width: 420px;
+}
+
+.hnr-title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.hnr-title-text {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.hnr-title-primary,
+.hnr-title-secondary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hnr-title-primary {
+  font-weight: 700;
+}
+
+.hnr-title-secondary {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.hnr-title-meta {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.hnr-plugin-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.hnr-remaining {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 168px;
+}
+
+.hnr-remaining-bar {
+  width: 88px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 8%);
+  overflow: hidden;
+}
+
+.hnr-remaining-fill {
+  height: 100%;
+  background: #60a5fa;
+}
+
+.hnr-remaining-fill.complete {
+  background: #4ade80;
+}
+
+.hnr-remaining-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.hnr-state-badge {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hnr-state-badge.lock {
+  background: rgb(74 222 128 / 16%);
+  color: #4ade80;
+}
+
+.hnr-state-badge.missing {
+  background: rgb(248 113 113 / 16%);
+  color: #f87171;
+}
+
+.hnr-state-badge.files {
+  background: rgb(251 191 36 / 16%);
+  color: #fbbf24;
+}
+
+.hnr-state-badge.review {
+  background: rgb(96 165 250 / 16%);
+  color: #60a5fa;
+}
+
+.hnr-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.hnr-card {
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: inherit;
+  width: 100%;
+}
+
+.hnr-card-body {
+  padding: 0.85rem;
+}
+
+.hnr-card-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.hnr-card-overview {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hnr-card-meta {
+  margin-top: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

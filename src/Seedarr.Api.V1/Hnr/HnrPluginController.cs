@@ -286,6 +286,11 @@ public class HnrPluginController : ControllerBase
 
         var media = obligation.TorrentId.HasValue ? _media?.GetMetadata(obligation.TorrentId.Value) : null;
         var mapped = media == null ? null : Seedarr.Api.V1.MediaCover.MediaMetadataResourceMapper.ToResource(media, _config?.UrlBase);
+        if (mapped != null &&
+            !TorrentMediaTitle.Matches(torrent?.Name ?? obligation.Name, mapped.Title))
+        {
+            mapped = null;
+        }
         var required = obligation.RequiredSeedSeconds;
         var remaining = obligation.RemainingSeedSeconds;
         double? seedProgress = required > 0

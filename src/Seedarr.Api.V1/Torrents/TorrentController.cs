@@ -365,6 +365,12 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
             return;
         }
 
+        if (!string.IsNullOrEmpty(mediaMetadata.Title) &&
+            !TorrentMediaTitle.Matches(resource.Name, mediaMetadata.Title))
+        {
+            return;
+        }
+
         if (!string.IsNullOrEmpty(mediaMetadata.Title))
         {
             resource.MediaTitle = mediaMetadata.Title;
@@ -443,7 +449,8 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
             resource.BannerUrl = metadata.BannerUrl;
         }
 
-        if (string.IsNullOrEmpty(resource.MediaTitle))
+        if (string.IsNullOrEmpty(resource.MediaTitle) &&
+            TorrentMediaTitle.Matches(resource.Name, metadata.Title))
         {
             resource.MediaTitle = metadata.Title;
         }

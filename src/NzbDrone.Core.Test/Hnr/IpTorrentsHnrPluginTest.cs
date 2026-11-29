@@ -283,6 +283,42 @@ public class IpTorrentsHnrPluginTest
     }
 
     [Test]
+    public void ignores_browse_table_with_seeders_when_hnr_table_is_present()
+    {
+        var html = """
+            <html>
+              <a href="/lout.php">Logout</a>
+              <table id="torrents">
+                <tr><th>Name</th><th>Seeders</th></tr>
+                <tr>
+                  <td><a href="/t/573">Fullmetal Alchemist 2003 S01E02 MULTI 1080p WEB-DL H264-2B1C</a></td>
+                  <td>12</td>
+                </tr>
+              </table>
+              <table class=t1>
+                <tr>
+                  <th>Torrent</th>
+                  <th>Uploaded</th>
+                  <th>Downloaded</th>
+                  <th>Seeding Time</th>
+                </tr>
+                <tr id="line7883571">
+                  <td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264-DUDU</a></td>
+                  <td>0.00 kB</td>
+                  <td>3.70 GB</td>
+                  <td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td>
+                </tr>
+              </table>
+            </html>
+            """;
+
+        var rows = new ExposedIpTorrentsPlugin().Parse(html);
+        Assert.That(rows.Count, Is.EqualTo(1));
+        Assert.That(rows[0].Name, Does.Contain("Clayface"));
+        Assert.That(rows[0].ExternalId, Is.EqualTo("7883571"));
+    }
+
+    [Test]
     public void registry_includes_iptorrents_plugin()
     {
         var registry = new HnrPluginRegistry(new IHnrPlugin[] { new BtnHnrPlugin(), new IpTorrentsHnrPlugin() });

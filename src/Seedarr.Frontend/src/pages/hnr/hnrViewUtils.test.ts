@@ -1,6 +1,14 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { clearanceLabel, pluginStats, type HnrViewMode, readHnrView } from "./hnrViewUtils";
+import {
+  clearanceLabel,
+  formatRatioTarget,
+  pluginStats,
+  readHnrView,
+  remainingPercent,
+  stateBadgeClass,
+  type HnrViewMode,
+} from "./hnrViewUtils";
 import type { HnrPluginCatalogItem } from "../../api/hnr";
 
 void describe("hnrViewUtils", () => {
@@ -48,5 +56,21 @@ void describe("hnrViewUtils", () => {
   void it("only accepts list or card view modes", () => {
     const mode: HnrViewMode = readHnrView("seedarr.hnr.missing", "card");
     assert.equal(mode, "card");
+  });
+
+  void it("formats ratio against a tracker target without wrapping text", () => {
+    assert.equal(formatRatioTarget(0, 1), "0.00 / 1.00");
+    assert.equal(formatRatioTarget(1.234, null), "1.23");
+  });
+
+  void it("converts seed progress into a compact percent", () => {
+    assert.equal(remainingPercent(0.14, 0, 0), 14);
+    assert.equal(remainingPercent(null, 7 * 86400, 14 * 86400), 50);
+  });
+
+  void it("maps queue and parsed states onto badge classes", () => {
+    assert.equal(stateBadgeClass("FilesMissing"), "hnr-state-badge files");
+    assert.equal(stateBadgeClass("files missing"), "hnr-state-badge files");
+    assert.equal(stateBadgeClass("missing"), "hnr-state-badge missing");
   });
 });

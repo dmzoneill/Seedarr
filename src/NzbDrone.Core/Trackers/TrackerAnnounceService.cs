@@ -244,6 +244,126 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
         _sessionStarted.TryRemove(SessionStartKey(entry.TorrentId, entry.Url), out _);
     }
 
+    private int MaxConsecutiveFailures =>
+        _configService?.FailoverMaxConsecutiveFailures > 0
+            ? _configService.FailoverMaxConsecutiveFailures
+            : 5;
+
+    private int MaxBackoffSeconds =>
+        _configService?.FailoverMaxBackoffSeconds > 0
+            ? _configService.FailoverMaxBackoffSeconds
+            : 3600;
+
+    internal static bool IsTransientHttpCircuitOpen(string failureReason)
+    {
+        return !string.IsNullOrWhiteSpace(failureReason) &&
+               failureReason.Contains("circuit is now open", StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool IsFailureDisabled(TrackerEntry entry, int maxFailures)
+    {
+        return entry != null &&
+               !entry.Enabled &&
+               entry.Status == TrackerStatus.Disabled &&
+               entry.ConsecutiveFailures >= maxFailures &&
+               string.IsNullOrWhiteSpace(entry.WarningMessage);
+    }
+
+    private void ReviveFailureDisabledTrackers(IEnumerable<TrackerEntry> entries, bool force)
+    {
+        if (entries == null)
+        {
+            return;
+        }
+
+        foreach (var entry in entries)
+        {
+            TryReviveFailureDisabled(entry, force);
+        }
+    }
+
+    private bool TryReviveFailureDisabled(TrackerEntry entry, bool force)
+    {
+        if (!IsFailureDisabled(entry, MaxConsecutiveFailures))
+        {
+            return false;
+        }
+
+        if (!force)
+        {
+            if (!entry.LastErrorTime.HasValue)
+            {
+                return false;
+            }
+
+            if (DateTime.UtcNow - entry.LastErrorTime.Value < TimeSpan.FromSeconds(MaxBackoffSeconds))
+            {
+                return false;
+            }
+        }
+
+        entry.Enabled = true;
+        entry.Status = TrackerStatus.Unknown;
+        entry.ConsecutiveFailures = 0;
+        entry.NextAnnounce = null;
+        entry.ErrorMessage = null;
+        _trackerEntryService.Update(entry);
+        _logger.Info(
+            "Re-enabled auto-disabled tracker {0} after {1}",
+            entry.Url,
+            force ? "force announce" : "failover cooldown");
+        return true;
+    }
+
+    private void RecordAnnounceFailure(Torrent torrent, TrackerEntry entry, string failureReason)
+    {
+        if (IsTransientHttpCircuitOpen(failureReason))
+        {
+            entry.ErrorMessage = failureReason;
+            entry.LastErrorTime = DateTime.UtcNow;
+            entry.Status = TrackerStatus.Failed;
+            entry.NextAnnounce = DateTime.UtcNow.AddSeconds(30);
+            _trackerEntryService.Update(entry);
+            _eventLogService.Warn(
+                torrent.Id,
+                "Tracker",
+                $"Tracker announce deferred: {entry.Url} -> {failureReason} (HTTP circuit open, retry in 30s)");
+            _eventAggregator?.PublishEvent(new TrackerUnreachableEvent(torrent, entry.Url, failureReason ?? "Unreachable"));
+            _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(torrent, entry, TrackerStatus.Announcing, entry.Status));
+            return;
+        }
+
+        entry.ConsecutiveFailures++;
+        entry.ErrorMessage = failureReason;
+        entry.LastErrorTime = DateTime.UtcNow;
+
+        if (entry.ConsecutiveFailures >= MaxConsecutiveFailures)
+        {
+            entry.Status = TrackerStatus.Disabled;
+            entry.Enabled = false;
+            _logger.Warn("Tracker {0} auto-disabled after {1} consecutive failures", entry.Url, entry.ConsecutiveFailures);
+        }
+        else
+        {
+            entry.Status = TrackerStatus.Failed;
+        }
+
+        var baseSeconds = _configService?.FailoverBackoffBaseSeconds > 0
+            ? _configService.FailoverBackoffBaseSeconds
+            : 60;
+        var exponent = Math.Min(Math.Max(0, entry.ConsecutiveFailures - 1), 10);
+        var backoffSeconds = Math.Min(baseSeconds * Math.Pow(2, exponent), MaxBackoffSeconds);
+        entry.NextAnnounce = DateTime.UtcNow.AddSeconds(backoffSeconds);
+        _trackerEntryService.Update(entry);
+
+        _eventLogService.Warn(
+            torrent.Id,
+            "Tracker",
+            $"Tracker announce failed: {entry.Url} -> {failureReason ?? "Unreachable"} (failure #{entry.ConsecutiveFailures}, next retry in {(int)backoffSeconds}s)");
+        _eventAggregator?.PublishEvent(new TrackerUnreachableEvent(torrent, entry.Url, failureReason ?? "Unreachable"));
+        _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(torrent, entry, TrackerStatus.Announcing, entry.Status));
+    }
+
     public List<TrackerAnnounceResult> AnnounceTorrent(Torrent torrent, bool force = false, AnnounceEvent eventType = AnnounceEvent.None)
     {
         return AnnounceTorrentAsync(torrent, force, eventType).GetAwaiter().GetResult();
@@ -297,6 +417,8 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
 
             trackerEntries = new List<TrackerEntry> { entry };
         }
+
+        ReviveFailureDisabledTrackers(trackerEntries, force);
 
         var enabledTrackers = trackerEntries.Where(t => t.Enabled && !string.IsNullOrWhiteSpace(t.Url)).ToList();
         if (enabledTrackers.Count == 0)
@@ -684,44 +806,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             }
             else
             {
-                entry.ConsecutiveFailures++;
-                entry.ErrorMessage = tr.FailureReason;
-                entry.LastErrorTime = DateTime.UtcNow;
-
-                var maxFailures = _configService?.FailoverMaxConsecutiveFailures > 0
-                    ? _configService.FailoverMaxConsecutiveFailures
-                    : 5;
-
-                if (entry.ConsecutiveFailures >= maxFailures)
-                {
-                    entry.Status = TrackerStatus.Disabled;
-                    entry.Enabled = false;
-                    _logger.Warn("Tracker {0} auto-disabled after {1} consecutive failures", entry.Url, entry.ConsecutiveFailures);
-                }
-                else
-                {
-                    entry.Status = TrackerStatus.Failed;
-                }
-
-                var baseSeconds = _configService?.FailoverBackoffBaseSeconds > 0
-                    ? _configService.FailoverBackoffBaseSeconds
-                    : 60;
-                var maxBackoff = _configService?.FailoverMaxBackoffSeconds > 0
-                    ? _configService.FailoverMaxBackoffSeconds
-                    : 3600;
-                var exponent = Math.Min(Math.Max(0, entry.ConsecutiveFailures - 1), 10);
-                var backoffSeconds = Math.Min(baseSeconds * Math.Pow(2, exponent), maxBackoff);
-                entry.NextAnnounce = DateTime.UtcNow.AddSeconds(backoffSeconds);
-                _trackerEntryService.Update(entry);
-
-                _eventLogService.Warn(
-                    torrent.Id,
-                    "Tracker",
-                    $"Tracker announce failed: {entry.Url} -> {tr.FailureReason ?? "Unreachable"} (failure #{entry.ConsecutiveFailures}, next retry in {(int)backoffSeconds}s)");
-
-                _eventAggregator?.PublishEvent(new TrackerUnreachableEvent(torrent, entry.Url, tr.FailureReason ?? "Unreachable"));
-                _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(torrent, entry, TrackerStatus.Announcing, entry.Status));
-
+                RecordAnnounceFailure(torrent, entry, tr.FailureReason);
                 results.Add(result);
             }
 
@@ -788,9 +873,12 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             return new TrackerAnnounceResult { Success = false, FailureReason = "VPN outage: announce deferred" };
         }
 
-        if (!force && !entry.Enabled)
+        if (!entry.Enabled)
         {
-            return new TrackerAnnounceResult { Success = false, FailureReason = "Tracker is disabled" };
+            if (!force || !TryReviveFailureDisabled(entry, force))
+            {
+                return new TrackerAnnounceResult { Success = false, FailureReason = "Tracker is disabled" };
+            }
         }
 
         if (!force && torrent.Status == TorrentStatus.Paused && eventType != AnnounceEvent.Stopped)
@@ -1115,43 +1203,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
         }
         else
         {
-            entry.ConsecutiveFailures++;
-            entry.ErrorMessage = response.FailureReason;
-            entry.LastErrorTime = DateTime.UtcNow;
-
-            var maxFailures = _configService?.FailoverMaxConsecutiveFailures > 0
-                ? _configService.FailoverMaxConsecutiveFailures
-                : 5;
-
-            if (entry.ConsecutiveFailures >= maxFailures)
-            {
-                entry.Status = TrackerStatus.Disabled;
-                entry.Enabled = false;
-                _logger.Warn("Tracker {0} auto-disabled after {1} consecutive failures", entry.Url, entry.ConsecutiveFailures);
-            }
-            else
-            {
-                entry.Status = TrackerStatus.Failed;
-            }
-
-            var baseSeconds = _configService?.FailoverBackoffBaseSeconds > 0
-                ? _configService.FailoverBackoffBaseSeconds
-                : 60;
-            var maxBackoff = _configService?.FailoverMaxBackoffSeconds > 0
-                ? _configService.FailoverMaxBackoffSeconds
-                : 3600;
-            var exponent = Math.Min(Math.Max(0, entry.ConsecutiveFailures - 1), 10);
-            var backoffSeconds = Math.Min(baseSeconds * Math.Pow(2, exponent), maxBackoff);
-            entry.NextAnnounce = DateTime.UtcNow.AddSeconds(backoffSeconds);
-            _trackerEntryService.Update(entry);
-
-            _eventLogService.Warn(
-                torrent.Id,
-                "Tracker",
-                $"Tracker announce failed: {entry.Url} -> {response.FailureReason ?? "Unreachable"} (failure #{entry.ConsecutiveFailures}, next retry in {(int)backoffSeconds}s)");
-
-            _eventAggregator?.PublishEvent(new TrackerUnreachableEvent(torrent, entry.Url, response.FailureReason ?? "Unreachable"));
-            _eventAggregator?.PublishEvent(new TrackerStatusChangedEvent(torrent, entry, TrackerStatus.Announcing, entry.Status));
+            RecordAnnounceFailure(torrent, entry, response.FailureReason);
         }
 
         _eventAggregator?.PublishEvent(new TrackerAnnounceEvent(torrent, entry.Url, response.Complete, response.Incomplete, response.Peers?.Count ?? 0, sw.ElapsedMilliseconds, response.Success, response.FailureReason, entry.Id, entry.Status));

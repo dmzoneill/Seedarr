@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using NUnit.Framework;
@@ -10,6 +11,7 @@ using NzbDrone.Core.MediaEnrichment;
 using NzbDrone.Core.Seeding;
 using NzbDrone.Core.Tags;
 using NzbDrone.Core.Torrents;
+using NzbDrone.Core.Trackers;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Configuration;
 using Seedarr.Api.V1.Hnr;
@@ -447,6 +449,43 @@ public class HnrCoordinatorTest
         coordinator.Refresh("fake");
 
         obligations.Received().Update(Arg.Is<HnrObligation>(o => o.StateEnum == HnrObligationState.Released));
+    }
+
+    [Test]
+    public void refresh_force_announces_seeding_obligated_torrent()
+    {
+        var plugin = new FakePlugin();
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("fake").Returns(new List<HnrObligation>());
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent>
+        {
+            new() { Id = 5, InfoHash = "AAA", Name = "One", Status = TorrentStatus.Seeding, Progress = 1 }
+        });
+        var announce = Substitute.For<ITrackerAnnounceService>();
+        announce.AnnounceTorrent(Arg.Any<Torrent>(), Arg.Any<bool>(), Arg.Any<AnnounceEvent>())
+            .Returns(new List<TrackerAnnounceResult>
+            {
+                new() { Success = true, Url = "https://ssl.empirehost.me/announce" }
+            });
+
+        var coordinator = new HnrCoordinator(
+            registry,
+            instances,
+            obligations,
+            new HnrMatcher(),
+            torrents,
+            trackerAnnounceService: announce);
+        coordinator.Refresh("fake");
+
+        announce.Received().AnnounceTorrent(
+            Arg.Is<Torrent>(t => t.Id == 5),
+            true,
+            Arg.Any<AnnounceEvent>());
+        Assert.That(coordinator.GetLastTrace("fake").Log.Any(l => l.Message.Contains("Forced tracker announce")), Is.True);
     }
 }
 
