@@ -154,6 +154,20 @@ graph TD
 | DELETE | `/indexers/{id}`      | Delete indexer                               |
 | POST   | `/indexers/{id}/test` | Test connection (Prowlarr, Torznab, Newznab) |
 
+### Hit and Run (`/api/v1/hnr`)
+
+| Method | Path                         | Description                                                                 |
+| ------ | ---------------------------- | --------------------------------------------------------------------------- |
+| GET    | `/hnr/plugins`               | Catalog of concrete HnR plugins (enabled, health, last scrape, row count)   |
+| GET    | `/hnr/plugins/{id}`          | Plugin settings schema, extra fields, list columns, and masked credentials  |
+| PUT    | `/hnr/plugins/{id}`          | Save plugin settings (cookie/login, indexer, auto-add, payload cap)         |
+| POST   | `/hnr/plugins/{id}/test`     | Fetch and parse the tracker HnR page without adding torrents or taking locks |
+| POST   | `/hnr/plugins/{id}/refresh`  | Poll, match, lock, re-add missing `.torrent` files, and release cleared rows |
+| GET    | `/hnr/plugins/{id}/debug`    | Last redacted scrape trace (session, HTTP, parse, match)                    |
+| GET    | `/hnr/queue`                 | Active HnR obligations across plugins                                       |
+
+While a torrent is on a plugin HnR list, pause/stop/delete are blocked unless `overrideHnr=true`.
+
 ### Tracker Server (`/api/v1/trackerserver`)
 
 | Method | Path                                       | Description                                                    |

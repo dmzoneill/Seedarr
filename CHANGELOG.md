@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [Unreleased]
+
+### Added
+- feat(hnr): generic Hit and Run plugin engine, must-seed lock above inbuilt ratio/time, per-plugin settings/list/debug page, and torrent HnR columns
+
 ## [v3.0.22](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.22) - 2026-11-05
 
 ### 🔧 Maintenance & Improvements

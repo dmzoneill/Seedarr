@@ -208,6 +208,29 @@ graph TD
     end
 ```
 
+## Hit and Run plugins
+
+Private-tracker HnR handling is a plugin layer on top of the existing ratio and seed-time stack. An active concrete plugin is the decider while a torrent is on that tracker list. When the plugin is off, or the row is gone, inbuilt `RatioLimit` / `SeedingTimeLimit` / tags / category / global rules run unchanged.
+
+```mermaid
+flowchart TD
+  action["Stop / pause / auto-remove"] --> force{Force Start?}
+  force -->|yes| keep[Keep seeding]
+  force -->|no| plugin{HnR plugin active for this tracker?}
+  plugin -->|no| builtin[Inbuilt ratio / time / tags / category]
+  plugin -->|yes| onList{Torrent on that plugin HnR list?}
+  onList -->|yes| keep
+  onList -->|no| builtin
+```
+
+| Layer | Responsibility |
+| --- | --- |
+| `HnrCoordinator` | Poll, match, add via `AddTorrentCommand`, lock, release |
+| `HnrPluginBase` | Cookie/session, HTTP, pagination, `.torrent` download, debug |
+| Concrete `IHnrPlugin` | One class per tracker website: `ParseRows`, hosts, clearance rule |
+| `HnrPolicyGate` | Blocks stop/pause/delete for obligated torrents |
+| Settings > Hit and Run | Per-plugin settings, parsed list, debug, and the HnR queue |
+
 ## Code Analysis
 
 - **StyleCop.Analyzers** enforced on all projects (`TreatWarningsAsErrors=true`)

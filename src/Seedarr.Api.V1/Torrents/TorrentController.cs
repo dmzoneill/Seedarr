@@ -17,6 +17,7 @@ using NzbDrone.Core.Categories;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Exceptions;
+using NzbDrone.Core.Hnr;
 using NzbDrone.Core.MediaEnrichment;
 using NzbDrone.Core.Peers;
 using NzbDrone.Core.Subtitles;
@@ -62,6 +63,8 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
     private readonly ITorrentRecheckService _torrentRecheckService;
     private readonly ITorrentExporter _torrentExporter;
     private readonly ITorrentBroadcastEnrichmentCache _broadcastEnrichmentCache;
+    private readonly IHnrCoordinator _hnrCoordinator;
+    private readonly IHnrPolicyGate _hnrPolicyGate;
 
     public TorrentController(
         ITorrentService torrentService,
@@ -91,7 +94,9 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         ITorrentRecheckService torrentRecheckService = null,
         ITorrentExporter torrentExporter = null,
         IConfigFileProvider configFileProvider = null,
-        ITorrentBroadcastEnrichmentCache broadcastEnrichmentCache = null)
+        ITorrentBroadcastEnrichmentCache broadcastEnrichmentCache = null,
+        IHnrCoordinator hnrCoordinator = null,
+        IHnrPolicyGate hnrPolicyGate = null)
         : base(signalRBroadcaster, null, coalesceWindow)
     {
         _torrentService = torrentService;
@@ -118,6 +123,8 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         _torrentRecheckService = torrentRecheckService;
         _torrentExporter = torrentExporter ?? new TorrentExporter(_torrentFileService, _trackerEntryService);
         _broadcastEnrichmentCache = broadcastEnrichmentCache ?? new TorrentBroadcastEnrichmentCache();
+        _hnrCoordinator = hnrCoordinator;
+        _hnrPolicyGate = hnrPolicyGate;
         _logger = LogManager.GetCurrentClassLogger();
 
         SharedValidator = torrentResourceValidator;
@@ -129,6 +136,16 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         return MapTorrentToResource(torrent, trackers);
     }
 
+    private void ApplyHnrPluginName(TorrentResource resource)
+    {
+        if (resource == null || string.IsNullOrWhiteSpace(resource.HnrPluginId))
+        {
+            return;
+        }
+
+        resource.HnrPluginName = _hnrCoordinator?.GetPluginDisplayName(resource.HnrPluginId);
+    }
+
     private TorrentResource MapTorrentToResource(
         Torrent torrent,
         List<TrackerEntry> trackers,
@@ -136,7 +153,9 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         Dictionary<int, TorrentMediaMetadata> mediaMetas = null)
     {
         var torrentTrackers = trackers.Where(t => t.TorrentId == torrent.Id).ToList();
-        var resource = TorrentResourceMapper.ToResource(torrent, torrentTrackers.Select(t => t.Url));
+        var obligation = _hnrCoordinator?.GetObligationForTorrent(torrent.Id);
+        var resource = TorrentResourceMapper.ToResource(torrent, torrentTrackers.Select(t => t.Url), obligation);
+        ApplyHnrPluginName(resource);
 
         if (torrentTrackers.Count > 0)
         {
@@ -241,7 +260,9 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         var (history, historyParsedMeta) = GetBroadcastHistoryMetadata(torrent.InfoHash);
 
         var torrentTrackers = trackers.Where(t => t.TorrentId == torrent.Id).ToList();
-        var resource = TorrentResourceMapper.ToResource(torrent, torrentTrackers.Select(t => t.Url));
+        var obligation = _hnrCoordinator?.GetObligationForTorrent(torrent.Id);
+        var resource = TorrentResourceMapper.ToResource(torrent, torrentTrackers.Select(t => t.Url), obligation);
+        ApplyHnrPluginName(resource);
 
         if (torrentTrackers.Count > 0)
         {
@@ -1817,7 +1838,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
 
     [HttpDelete("{id:int}")]
     [Authorize(Policy = Policies.Operator)]
-    public ActionResult Delete(int id, [FromQuery] bool deleteFiles = false)
+    public ActionResult Delete(int id, [FromQuery] bool deleteFiles = false, [FromQuery] bool overrideHnr = false)
     {
         var torrent = _torrentService.Get(id);
         if (torrent == null)
@@ -1825,7 +1846,15 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
             return NotFound();
         }
 
-        _torrentService.Delete(id, deleteFiles);
+        try
+        {
+            _torrentService.Delete(id, deleteFiles, overrideHnr);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+
         InvalidateBroadcastCache(id, torrent.InfoHash);
         return Ok();
     }
@@ -1876,6 +1905,26 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
                 existingIds.Add(id);
             }
 
+            if (_hnrPolicyGate != null && !resource.OverrideHnr)
+            {
+                var unlocked = new List<int>();
+                foreach (var id in existingIds)
+                {
+                    if (_hnrPolicyGate.CanDelete(id))
+                    {
+                        unlocked.Add(id);
+                        continue;
+                    }
+
+                    const string locked = "Torrent is locked by an HnR plugin until the tracker H&R list is cleared.";
+                    result.FailedIds[id] = locked;
+                    result.FailedCount++;
+                    result.Errors.Add($"Torrent {id}: {locked}");
+                }
+
+                existingIds = unlocked;
+            }
+
             if (existingIds.Count == 0)
             {
                 return Ok(result);
@@ -1888,7 +1937,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
 
             try
             {
-                _torrentService.DeleteMany(existingIds, resource.DeleteFiles);
+                _torrentService.DeleteMany(existingIds, resource.DeleteFiles, resource.OverrideHnr);
                 foreach (var id in existingIds)
                 {
                     result.SucceededIds.Add(id);
@@ -1985,7 +2034,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
                         throw new KeyNotFoundException($"Torrent {id} not found");
                     }
 
-                    _torrentService.Pause(id);
+                    _torrentService.Pause(id, overrideHnr: resource.OverrideHnr);
                     _eventLogService?.Info(id, "Bulk", "Stopped torrent");
                     break;
                 }
@@ -2000,7 +2049,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
                     }
 
                     _eventLogService?.Info(id, "Bulk", $"Deleted torrent (deleteFiles={resource.DeleteFiles})");
-                    _torrentService.Delete(id, resource.DeleteFiles);
+                    _torrentService.Delete(id, resource.DeleteFiles, resource.OverrideHnr);
                     break;
                 }
 

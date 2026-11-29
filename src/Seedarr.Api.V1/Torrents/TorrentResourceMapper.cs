@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using NzbDrone.Core.Hnr;
 using NzbDrone.Core.Peers;
 using NzbDrone.Core.Torrents;
 
@@ -8,7 +9,7 @@ namespace Seedarr.Api.V1.Torrents;
 
 public static class TorrentResourceMapper
 {
-    public static TorrentResource ToResource(Torrent model, IEnumerable<string> trackers = null)
+    public static TorrentResource ToResource(Torrent model, IEnumerable<string> trackers = null, HnrObligation obligation = null)
     {
         var resource = new TorrentResource
         {
@@ -60,7 +61,13 @@ public static class TorrentResourceMapper
             RatioLimit = model.RatioLimit,
             SeedingTimeLimit = model.SeedingTimeLimit,
             IsVpnPaused = model.IsVpnPaused,
-            TagIds = model.TagIds != null ? new List<int>(model.TagIds) : new List<int>()
+            TagIds = model.TagIds != null ? new List<int>(model.TagIds) : new List<int>(),
+            HnrPluginId = obligation?.PluginId,
+            HnrLocked = obligation?.IsLocked == true,
+            HnrRemainingSeconds = obligation?.IsLocked == true ? obligation.RemainingSeedSeconds : null,
+            HnrRemainingLabel = obligation?.IsLocked == true
+                ? HnrDurationParser.FormatRemaining(obligation.RemainingSeedSeconds)
+                : null
         };
 
         if (trackers != null)

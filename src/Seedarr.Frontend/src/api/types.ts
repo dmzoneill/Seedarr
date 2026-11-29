@@ -64,6 +64,11 @@ export interface Torrent {
   videoCodec?: string | null;
   audioCodec?: string | null;
   audioChannels?: string | null;
+  hnrPluginId?: string | null;
+  hnrPluginName?: string | null;
+  hnrRemainingSeconds?: number | null;
+  hnrRemainingLabel?: string | null;
+  hnrLocked?: boolean;
 }
 
 export interface TrackerMetric {

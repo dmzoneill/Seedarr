@@ -7,6 +7,7 @@ public class BulkTorrentActionResource
     public List<int> TorrentIds { get; set; } = new();
     public string Action { get; set; } = string.Empty; // "start", "stop", "delete", "recheck", "announce", "setCategory", "addTags", "removeTags", "setPriority", "setSpeedLimits"
     public bool DeleteFiles { get; set; }
+    public bool OverrideHnr { get; set; }
     public int? CategoryId { get; set; }
     public string Category { get; set; }
     public List<int> TagIds { get; set; }

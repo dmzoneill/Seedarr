@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Hnr;
 using NzbDrone.Core.Tags;
 using NzbDrone.Core.Torrents;
 
@@ -13,12 +14,14 @@ public class StopPolicy : IStopPolicy
     private readonly IConfigService _configService;
     private readonly IRandomNumberGenerator _random;
     private readonly ITagService _tagService;
+    private readonly IHnrPolicyGate _hnrPolicyGate;
 
-    public StopPolicy(IConfigService configService, IRandomNumberGenerator random = null, ITagService tagService = null)
+    public StopPolicy(IConfigService configService, IRandomNumberGenerator random = null, ITagService tagService = null, IHnrPolicyGate hnrPolicyGate = null)
     {
         _configService = configService;
         _random = random ?? new RandomNumberGenerator();
         _tagService = tagService;
+        _hnrPolicyGate = hnrPolicyGate;
     }
 
     public HashSet<int> SelectStoppedTorrents(List<Torrent> torrents)
@@ -48,7 +51,7 @@ public class StopPolicy : IStopPolicy
         var eligibleIndices = new List<int>();
         for (var i = 0; i < torrentCount; i++)
         {
-            if (!torrents[i].ForceStart)
+            if (!torrents[i].ForceStart && (_hnrPolicyGate == null || _hnrPolicyGate.CanStop(torrents[i])))
             {
                 eligibleIndices.Add(i);
             }
@@ -86,7 +89,7 @@ public class StopPolicy : IStopPolicy
 
     public bool ShouldStop(Torrent torrent, List<Tag> tags = null, double? globalRatioLimit = null, int? globalTimeLimitSeconds = null)
     {
-        if (torrent == null || torrent.ForceStart)
+        if (torrent == null || torrent.ForceStart || (_hnrPolicyGate != null && !_hnrPolicyGate.CanStop(torrent)))
         {
             return false;
         }

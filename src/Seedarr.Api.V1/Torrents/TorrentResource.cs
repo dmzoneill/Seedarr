@@ -71,4 +71,9 @@ public class TorrentResource : RestResource
     public List<string> Trackers { get; set; } = new();
     public List<int> TagIds { get; set; } = new();
     public string Source { get; set; }
+    public string HnrPluginId { get; set; }
+    public string HnrPluginName { get; set; }
+    public long? HnrRemainingSeconds { get; set; }
+    public string HnrRemainingLabel { get; set; }
+    public bool HnrLocked { get; set; }
 }

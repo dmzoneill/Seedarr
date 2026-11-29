@@ -7,6 +7,7 @@ using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Events;
 using NzbDrone.Core.DiskSpace;
 using NzbDrone.Core.Exceptions;
+using NzbDrone.Core.Hnr;
 using NzbDrone.Core.MediaEnrichment;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Network.Vpn;
@@ -33,13 +34,13 @@ public interface ITorrentService
     void UpdateSuperSeeding(int torrentId, bool superSeeding);
     Torrent UpdateUserFields(int id, Torrent updates);
     Torrent UpdateUserFields(Torrent torrent);
-    void Delete(int id, bool deleteFiles = false);
-    void DeleteMany(List<int> torrentIds, bool deleteFiles = false);
+    void Delete(int id, bool deleteFiles = false, bool overrideHnr = false);
+    void DeleteMany(List<int> torrentIds, bool deleteFiles = false, bool overrideHnr = false);
     Torrent Recheck(int id);
     void MoveQueue(int id, string position);
     void BatchMoveQueue(IEnumerable<int> ids, string position);
     Torrent Start(int id);
-    Torrent Pause(int id, string reason = null);
+    Torrent Pause(int id, string reason = null, bool overrideHnr = false);
 }
 
 public class TorrentService : ITorrentService,
@@ -62,6 +63,7 @@ public class TorrentService : ITorrentService,
     private readonly ITorrentEventLogService _torrentEventLogService;
     private readonly Lazy<IConnectionManager> _connectionManager;
     private readonly Lazy<IFastResumeService> _fastResumeService;
+    private readonly IHnrPolicyGate _hnrPolicyGate;
     private readonly object _sortOrderLock = new();
     private readonly Logger _logger;
 
@@ -124,7 +126,8 @@ public class TorrentService : ITorrentService,
         ITorrentMediaMetadataRepository torrentMediaMetadataRepository = null,
         ITorrentEventLogService torrentEventLogService = null,
         Lazy<IConnectionManager> connectionManager = null,
-        Lazy<IFastResumeService> fastResumeService = null)
+        Lazy<IFastResumeService> fastResumeService = null,
+        IHnrPolicyGate hnrPolicyGate = null)
     {
         _repository = repository;
         _torrentFileService = torrentFileService;
@@ -138,6 +141,7 @@ public class TorrentService : ITorrentService,
         _torrentEventLogService = torrentEventLogService;
         _connectionManager = connectionManager;
         _fastResumeService = fastResumeService;
+        _hnrPolicyGate = hnrPolicyGate;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -383,8 +387,14 @@ public class TorrentService : ITorrentService,
         return UpdateUserFields(torrent.Id, torrent);
     }
 
-    public void Delete(int id, bool deleteFiles = false)
+    public void Delete(int id, bool deleteFiles = false, bool overrideHnr = false)
     {
+        if (_hnrPolicyGate != null && !_hnrPolicyGate.CanDelete(id, overrideHnr))
+        {
+            _logger.Warn("Refusing to delete torrent {0}: locked by an HnR plugin", id);
+            throw new InvalidOperationException("Torrent is locked by an HnR plugin until the tracker H&R list is cleared.");
+        }
+
         _logger.Info("Deleting torrent {0} (deleteFiles={1})", id, deleteFiles);
 
         var torrent = _repository.Get(id);
@@ -416,7 +426,7 @@ public class TorrentService : ITorrentService,
         }
     }
 
-    public void DeleteMany(List<int> torrentIds, bool deleteFiles = false)
+    public void DeleteMany(List<int> torrentIds, bool deleteFiles = false, bool overrideHnr = false)
     {
         if (torrentIds == null || torrentIds.Count == 0)
         {
@@ -424,6 +434,11 @@ public class TorrentService : ITorrentService,
         }
 
         var ids = torrentIds.Distinct().ToList();
+        if (_hnrPolicyGate != null && !overrideHnr)
+        {
+            ids = ids.Where(id => _hnrPolicyGate.CanDelete(id)).ToList();
+        }
+
         if (ids.Count == 0)
         {
             return;
@@ -992,12 +1007,18 @@ public class TorrentService : ITorrentService,
         return updated;
     }
 
-    public Torrent Pause(int id, string reason = null)
+    public Torrent Pause(int id, string reason = null, bool overrideHnr = false)
     {
         var torrent = _repository.Get(id);
         if (torrent == null)
         {
             return null;
+        }
+
+        if (!overrideHnr && _hnrPolicyGate != null && !_hnrPolicyGate.CanPause(torrent))
+        {
+            _logger.Warn("Refusing to pause torrent {0}: locked by an HnR plugin", id);
+            throw new InvalidOperationException("Torrent is locked by an HnR plugin until the tracker H&R list is cleared.");
         }
 
         var oldStatus = torrent.Status;

@@ -1,0 +1,345 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Mvc;
+using NSubstitute;
+using NUnit.Framework;
+using NzbDrone.Core.Hnr;
+using NzbDrone.Core.Seeding;
+using NzbDrone.Core.Tags;
+using NzbDrone.Core.Torrents;
+using NzbDrone.Common.EnvironmentInfo;
+using NzbDrone.Core.Configuration;
+using Seedarr.Api.V1.Hnr;
+
+namespace NzbDrone.Core.Test.Hnr;
+
+[TestFixture]
+public class HnrDurationParserTest
+{
+    [Test]
+    public void parses_current_required_hours()
+    {
+        Assert.That(HnrDurationParser.TryParseCurrentRequired("119 / 120 hours", out var current, out var required), Is.True);
+        Assert.That(current, Is.EqualTo(119 * 3600));
+        Assert.That(required, Is.EqualTo(120 * 3600));
+    }
+
+    [Test]
+    public void parses_remaining_weeks_and_days()
+    {
+        Assert.That(HnrDurationParser.TryParseDuration("8 weeks, 5 days, 4 hours", out var seconds), Is.True);
+        Assert.That(seconds, Is.EqualTo((8 * 7 * 24 * 3600) + (5 * 24 * 3600) + (4 * 3600)));
+    }
+
+    [Test]
+    public void parses_last_action_ago()
+    {
+        Assert.That(HnrDurationParser.TryParseLastAction("1 day 16 hours ago", out var at), Is.True);
+        Assert.That((DateTime.UtcNow - at).TotalHours, Is.GreaterThan(39).And.LessThan(42));
+    }
+}
+
+[TestFixture]
+public class HnrHostMatcherTest
+{
+    [Test]
+    public void matches_announce_url_host()
+    {
+        Assert.That(HnrHostMatcher.Matches("https://tracker.broadcasthe.net/announce", new[] { "broadcasthe.net" }), Is.True);
+    }
+
+    [Test]
+    public void rejects_unrelated_host()
+    {
+        Assert.That(HnrHostMatcher.Matches("https://example.com/announce", new[] { "broadcasthe.net" }), Is.False);
+    }
+}
+
+[TestFixture]
+public class HnrClearanceRuleTest
+{
+    [Test]
+    public void time_rule_is_not_satisfied_while_remaining()
+    {
+        var rule = HnrClearanceRule.Time(120 * 3600);
+        Assert.That(rule.IsSatisfied(3600, 2.0), Is.False);
+        Assert.That(rule.IsSatisfied(0, 0), Is.True);
+    }
+
+    [Test]
+    public void until_absent_never_clears_from_numbers()
+    {
+        Assert.That(HnrClearanceRule.UntilAbsent().IsSatisfied(0, 10), Is.False);
+    }
+
+    [Test]
+    public void time_or_ratio_clears_on_either_condition()
+    {
+        var rule = new HnrClearanceRule { Mode = HnrClearanceMode.TimeOrRatio, RequiredRatio = 1.0 };
+        Assert.That(rule.IsSatisfied(3600, 1.0), Is.True);
+        Assert.That(rule.IsSatisfied(0, 0), Is.True);
+        Assert.That(rule.IsSatisfied(3600, 0.2), Is.False);
+    }
+}
+
+[TestFixture]
+public class HnrMatcherTest
+{
+    private readonly HnrMatcher _subject = new();
+
+    [Test]
+    public void matches_infohash_first()
+    {
+        var torrents = new List<Torrent> { new() { Id = 7, InfoHash = "ABC", Name = "Other" } };
+        var result = _subject.Match(new HnrRow { InfoHash = "abc", Name = "Other" }, "btn", torrents, Array.Empty<HnrObligation>());
+        Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.InfoHash));
+        Assert.That(result.Torrent.Id, Is.EqualTo(7));
+    }
+
+    [Test]
+    public void name_only_is_review_not_auto_add()
+    {
+        var torrents = new List<Torrent> { new() { Id = 3, Name = "Weapons.2025" } };
+        var result = _subject.Match(new HnrRow { Name = "Weapons.2025" }, "movie", torrents, Array.Empty<HnrObligation>());
+        Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.Name));
+        Assert.That(result.Reason, Is.EqualTo("name-only"));
+    }
+
+    [Test]
+    public void missing_row_does_not_match()
+    {
+        var result = _subject.Match(new HnrRow { Name = "Missing", ExternalId = "99" }, "btn", new List<Torrent>(), Array.Empty<HnrObligation>());
+        Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.None));
+    }
+}
+
+[TestFixture]
+public class HnrPolicyGateTest
+{
+    [Test]
+    public void obligated_torrent_cannot_stop_or_delete()
+    {
+        var repo = Substitute.For<IHnrObligationRepository>();
+        repo.GetLockedTorrentIds().Returns(new List<int> { 42 });
+        var gate = new HnrPolicyGate(repo);
+
+        Assert.That(gate.IsObligated(42), Is.True);
+        Assert.That(gate.CanStop(new Torrent { Id = 42 }), Is.False);
+        Assert.That(gate.CanDelete(42), Is.False);
+        Assert.That(gate.CanDelete(42, overrideHnr: true), Is.True);
+        Assert.That(gate.CanStop(new Torrent { Id = 1 }), Is.True);
+    }
+}
+
+[TestFixture]
+public class HnrStopPolicyIntegrationTest
+{
+    [Test]
+    public void should_stop_skips_obligated_torrent_even_when_ratio_met()
+    {
+        var config = Substitute.For<IConfigService>();
+        var gate = Substitute.For<IHnrPolicyGate>();
+        gate.CanStop(Arg.Any<Torrent>()).Returns(false);
+        var policy = new StopPolicy(config, new RandomNumberGenerator(1), Substitute.For<ITagService>(), gate);
+
+        var torrent = new Torrent { Id = 9, Ratio = 5, RatioLimit = 1.0 };
+        Assert.That(policy.ShouldStop(torrent), Is.False);
+    }
+
+    [Test]
+    public void select_stopped_skips_obligated_like_force_start()
+    {
+        var config = Substitute.For<IConfigService>();
+        config.UploadStoppedMinPercentage.Returns(100);
+        config.UploadStoppedMaxPercentage.Returns(100);
+        var gate = Substitute.For<IHnrPolicyGate>();
+        gate.CanStop(Arg.Is<Torrent>(t => t.Id == 1)).Returns(false);
+        gate.CanStop(Arg.Is<Torrent>(t => t.Id != 1)).Returns(true);
+
+        var policy = new StopPolicy(config, new RandomNumberGenerator(1), null, gate);
+        var stopped = policy.SelectStoppedTorrents(new List<Torrent>
+        {
+            new() { Id = 1 },
+            new() { Id = 2 },
+            new() { Id = 3 }
+        });
+
+        Assert.That(stopped.Contains(0), Is.False);
+    }
+}
+
+[TestFixture]
+public class HtmlTableMapperTest
+{
+    [Test]
+    public void maps_named_columns_from_html_table()
+    {
+        const string html = """
+            <table>
+              <thead><tr><th>Name</th><th>Seed Time</th><th>Ratio</th></tr></thead>
+              <tbody>
+                <tr><td><a href="/torrents.php?id=11">The Paper S01E01</a></td><td>119 / 120 hours</td><td>0.00</td></tr>
+              </tbody>
+            </table>
+            """;
+
+        var mapper = new HtmlTableMapper
+        {
+            Columns =
+            {
+                new HtmlTableColumnMap { Field = "name", HeaderContains = "Name" },
+                new HtmlTableColumnMap { Field = "seedTime", HeaderContains = "Seed" },
+                new HtmlTableColumnMap { Field = "ratio", HeaderContains = "Ratio" }
+            }
+        };
+
+        var rows = mapper.Map(html);
+        Assert.That(rows.Count, Is.EqualTo(1));
+        Assert.That(rows[0]["name"], Does.Contain("The Paper"));
+        Assert.That(rows[0]["seedTime"], Does.Contain("119"));
+        Assert.That(rows[0]["nameUrl"], Does.Contain("id=11"));
+    }
+}
+
+[TestFixture]
+public class HnrCookieParserTest
+{
+    [Test]
+    public void parses_document_cookie_pairs()
+    {
+        var cookies = HnrCookieParser.Parse("uid=123; pass=secret; path=/", "broadcasthe.net");
+        Assert.That(cookies.Count, Is.EqualTo(2));
+        Assert.That(cookies[0].Name, Is.EqualTo("uid"));
+        Assert.That(cookies[1].Name, Is.EqualTo("pass"));
+    }
+}
+
+[TestFixture]
+public class HnrPluginControllerTest
+{
+    [Test]
+    public void GetAll_returns_empty_catalog_when_no_plugins()
+    {
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.GetAll().Returns(Array.Empty<IHnrPlugin>());
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.All().Returns(Array.Empty<HnrPluginInstance>());
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        var controller = new HnrPluginController(registry, instances, coordinator);
+
+        var result = controller.GetAll();
+        var ok = result.Result as OkObjectResult;
+        Assert.That(ok, Is.Not.Null);
+        var list = ok.Value as List<HnrPluginCatalogResource>;
+        Assert.That(list, Is.Empty);
+    }
+}
+
+[TestFixture]
+public class HnrCoordinatorTest
+{
+    private class FakePlugin : IHnrPlugin
+    {
+        public string Id => "fake";
+        public string DisplayName => "Fake";
+        public IReadOnlyList<string> Hosts => new[] { "fake.example" };
+        public string DefaultHnrUrl => "https://example.com/hnr";
+        public HnrClearanceRule DefaultClearanceRule => HnrClearanceRule.Time(3600);
+        public IReadOnlyList<HnrSettingsField> ExtraSettingsSchema => Array.Empty<HnrSettingsField>();
+        public IReadOnlyList<HnrListColumn> ListColumns => new[] { HnrListColumn.From("name", "Name") };
+        public bool MatchesHost(string announceHostOrUrl) => true;
+        public HnrSessionResult EnsureSession(HnrPluginInstance settings, HnrDebugTrace trace) => new() { Success = true };
+        public List<HnrRow> Rows { get; } =
+        [
+            new() { ExternalId = "1", Name = "One", InfoHash = "AAA", RemainingSeedSeconds = 60 }
+        ];
+
+        public HnrListResult FetchList(HnrPluginInstance settings, HnrDebugTrace trace)
+        {
+            return new HnrListResult
+            {
+                Success = true,
+                Rows = Rows,
+                DefaultClearanceRule = DefaultClearanceRule
+            };
+        }
+
+        public byte[] DownloadTorrent(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace) => null;
+    }
+
+    [Test]
+    public void test_does_not_write_obligations()
+    {
+        var plugin = new FakePlugin();
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("fake").Returns(new List<HnrObligation>());
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent> { new() { Id = 5, InfoHash = "AAA", Name = "One" } });
+
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrents);
+        var result = coordinator.Test("fake");
+
+        Assert.That(result.Applied, Is.False);
+        Assert.That(result.Rows.Count, Is.EqualTo(1));
+        obligations.DidNotReceive().Insert(Arg.Any<HnrObligation>());
+    }
+
+    [Test]
+    public void refresh_locks_matched_torrent()
+    {
+        var plugin = new FakePlugin();
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("fake").Returns(new List<HnrObligation>());
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent> { new() { Id = 5, InfoHash = "AAA", Name = "One", Status = TorrentStatus.Seeding } });
+
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrents);
+        var result = coordinator.Refresh("fake");
+
+        Assert.That(result.Applied, Is.True);
+        obligations.Received().Insert(Arg.Is<HnrObligation>(o => o.TorrentId == 5 && o.StateEnum == HnrObligationState.Obligated));
+    }
+
+    [Test]
+    public void refresh_releases_rows_absent_from_successful_scrape()
+    {
+        var plugin = new FakePlugin();
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        HnrObligation stored = null;
+        obligations.Insert(Arg.Do<HnrObligation>(o => stored = o));
+        obligations.GetByPluginAndExternalId("fake", "1").Returns(_ => stored);
+        obligations.GetByPluginId("fake").Returns(_ => stored == null ? new List<HnrObligation>() : new List<HnrObligation> { stored });
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent> { new() { Id = 5, InfoHash = "AAA", Name = "One", Status = TorrentStatus.Seeding } });
+
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrents);
+        coordinator.Refresh("fake");
+        plugin.Rows.Clear();
+        coordinator.Refresh("fake");
+
+        obligations.Received().Update(Arg.Is<HnrObligation>(o => o.StateEnum == HnrObligationState.Released));
+    }
+}
+
+[TestFixture]
+public class HnrSecretMaskerTest
+{
+    [Test]
+    public void redacts_assignment_values_without_leaving_the_secret()
+    {
+        var redacted = HnrSecretMasker.Redact("uid=123; pass=secret");
+        Assert.That(redacted, Does.Contain("pass=********"));
+        Assert.That(redacted, Does.Not.Contain("secret"));
+        Assert.That(redacted, Does.Not.Contain("123"));
+    }
+}
+

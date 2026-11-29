@@ -252,6 +252,16 @@ export const SETTINGS_GROUPS: SettingsGroupDefinition[] = [
           "Discord, Telegram, Gotify, Pushover, Email, and Webhook alerts",
         icon: "🔔",
       },
+      {
+        id: "hnr",
+        groupId: "integrations",
+        title: "Hit and Run",
+        shortLabel: "Hit and Run",
+        description:
+          "Private tracker HnR plugins, must-seed locks, and tracker list sync",
+        icon: "📌",
+        keywords: ["hnr", "hit and run", "private tracker", "seed time"],
+      },
     ],
   },
   {

@@ -241,6 +241,8 @@ const en = {
       superSeeding: "Super Seeding",
       sequentialDownload: "Sequential",
       forceStart: "Force Start",
+      hnrPlugin: "HnR Plugin",
+      hnrRemaining: "HnR Remaining",
       availability: "Availability",
       eta: "ETA",
       threshold: "Threshold",

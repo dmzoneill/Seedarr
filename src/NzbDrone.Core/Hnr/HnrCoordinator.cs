@@ -1,0 +1,521 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NLog;
+using NzbDrone.Core.Indexers;
+using NzbDrone.Core.Messaging.Commands;
+using NzbDrone.Core.Torrents;
+
+namespace NzbDrone.Core.Hnr;
+
+public class HnrPollResult
+{
+    public string PluginId { get; set; }
+
+    public bool Applied { get; set; }
+
+    public HnrListResult List { get; set; }
+
+    public HnrDebugTrace Trace { get; set; }
+
+    public List<HnrParsedRowResource> Rows { get; set; } = new();
+}
+
+public class HnrParsedRowResource
+{
+    public HnrRow Row { get; set; }
+
+    public string SeedarrState { get; set; }
+
+    public int? TorrentId { get; set; }
+
+    public string MatchReason { get; set; }
+}
+
+public interface IHnrCoordinator
+{
+    HnrPollResult Test(string pluginId);
+    HnrPollResult Refresh(string pluginId);
+    void PollAll();
+    HnrDebugTrace GetLastTrace(string pluginId);
+    HnrObligation GetObligationForTorrent(int torrentId);
+    List<HnrObligation> GetQueue();
+    string GetPluginDisplayName(string pluginId);
+}
+
+public class HnrCoordinator : IHnrCoordinator
+{
+    private readonly IHnrPluginRegistry _registry;
+    private readonly IHnrPluginInstanceRepository _instanceRepository;
+    private readonly IHnrObligationRepository _obligationRepository;
+    private readonly IHnrMatcher _matcher;
+    private readonly ITorrentService _torrentService;
+    private readonly IIndexerFactory _indexerFactory;
+    private readonly IExecute<AddTorrentCommand> _addTorrent;
+    private readonly IHnrPolicyGate _policyGate;
+    private readonly ConcurrentDictionary<string, HnrDebugTrace> _traces = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Logger _logger;
+
+    public HnrCoordinator(
+        IHnrPluginRegistry registry,
+        IHnrPluginInstanceRepository instanceRepository,
+        IHnrObligationRepository obligationRepository,
+        IHnrMatcher matcher,
+        ITorrentService torrentService = null,
+        IIndexerFactory indexerFactory = null,
+        IExecute<AddTorrentCommand> addTorrent = null,
+        IHnrPolicyGate policyGate = null)
+    {
+        _registry = registry;
+        _instanceRepository = instanceRepository;
+        _obligationRepository = obligationRepository;
+        _matcher = matcher ?? new HnrMatcher();
+        _torrentService = torrentService;
+        _indexerFactory = indexerFactory;
+        _addTorrent = addTorrent;
+        _policyGate = policyGate;
+        _logger = LogManager.GetCurrentClassLogger();
+    }
+
+    public HnrDebugTrace GetLastTrace(string pluginId)
+    {
+        return pluginId != null && _traces.TryGetValue(pluginId, out var trace) ? trace : null;
+    }
+
+    public HnrObligation GetObligationForTorrent(int torrentId)
+    {
+        return _obligationRepository?.GetByTorrentId(torrentId);
+    }
+
+    public List<HnrObligation> GetQueue()
+    {
+        return _obligationRepository?.GetActive() ?? new List<HnrObligation>();
+    }
+
+    public string GetPluginDisplayName(string pluginId)
+    {
+        return _registry?.Get(pluginId)?.DisplayName;
+    }
+
+    public void PollAll()
+    {
+        foreach (var plugin in _registry.GetAll())
+        {
+            var instance = _instanceRepository.GetByPluginId(plugin.Id);
+            if (instance == null || !instance.Enabled)
+            {
+                continue;
+            }
+
+            try
+            {
+                Refresh(plugin.Id);
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "HnR poll failed for plugin {0}", plugin.Id);
+            }
+        }
+    }
+
+    public HnrPollResult Test(string pluginId)
+    {
+        return Poll(pluginId, apply: false);
+    }
+
+    public HnrPollResult Refresh(string pluginId)
+    {
+        return Poll(pluginId, apply: true);
+    }
+
+    private HnrPollResult Poll(string pluginId, bool apply)
+    {
+        var plugin = _registry.Get(pluginId);
+        if (plugin == null)
+        {
+            return new HnrPollResult
+            {
+                PluginId = pluginId,
+                Trace = FailedTrace("Plugin not found")
+            };
+        }
+
+        var instance = _instanceRepository.GetByPluginId(plugin.Id) ?? new HnrPluginInstance { PluginId = plugin.Id };
+        var trace = new HnrDebugTrace();
+        var list = plugin.FetchList(instance, trace);
+        var torrents = _torrentService?.GetAll() ?? new List<Torrent>();
+        var existing = _obligationRepository.GetByPluginId(plugin.Id);
+        var parsed = new List<HnrParsedRowResource>();
+
+        if (!list.Success)
+        {
+            trace.Complete(false, list.Error);
+            PersistHealth(instance, trace, list, success: false);
+            _traces[plugin.Id] = trace;
+            return new HnrPollResult { PluginId = plugin.Id, List = list, Trace = trace, Rows = parsed };
+        }
+
+        var seenExternalIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in list.Rows)
+        {
+            var match = _matcher.Match(row, plugin.Id, torrents, existing);
+            var resource = new HnrParsedRowResource { Row = row, MatchReason = match.Reason, TorrentId = match.Torrent?.Id };
+            var state = MapState(match);
+
+            if (match.Kind == HnrMatchKind.Name)
+            {
+                state = "needs review";
+                trace.Match.NeedsReview++;
+            }
+            else if (match.Kind is HnrMatchKind.InfoHash or HnrMatchKind.ExternalId)
+            {
+                trace.Match.Matched++;
+                state = DescribeTorrentState(match.Torrent);
+            }
+            else
+            {
+                trace.Match.Missing++;
+                state = "missing";
+            }
+
+            trace.Match.Reasons.Add($"{row.Name}: {match.Reason}");
+
+            if (apply)
+            {
+                if (match.Kind == HnrMatchKind.None && instance.AutoAddTorrent)
+                {
+                    var added = TryAddTorrent(plugin, instance, row, trace);
+                    if (added != null)
+                    {
+                        if (IsPayloadMissing(added) && !AllowPayloadDownload(instance, row, added))
+                        {
+                            if (_torrentService != null)
+                            {
+                                added = _torrentService.Pause(added.Id, "HnR add: payload download disabled", overrideHnr: true) ?? added;
+                            }
+
+                            state = "files missing";
+                        }
+                        else
+                        {
+                            state = DescribeTorrentState(added);
+                        }
+
+                        match = new HnrMatchResult { Kind = HnrMatchKind.InfoHash, Torrent = added, Reason = "auto-add" };
+                        resource.TorrentId = added.Id;
+                        resource.MatchReason = "auto-add";
+                        torrents.Add(added);
+                    }
+                }
+
+                if (match.Kind == HnrMatchKind.Name)
+                {
+                    UpsertObligation(plugin, instance, row, match.Torrent, HnrObligationState.NeedsReview);
+                }
+                else if (match.Torrent != null)
+                {
+                    var obligatedState = IsPayloadMissing(match.Torrent) && !AllowPayloadDownload(instance, row, match.Torrent)
+                        ? HnrObligationState.FilesMissing
+                        : HnrObligationState.Obligated;
+                    if (obligatedState == HnrObligationState.FilesMissing)
+                    {
+                        state = "files missing";
+                    }
+
+                    UpsertObligation(plugin, instance, row, match.Torrent, obligatedState);
+                    ResumeIfNeeded(match.Torrent, instance, row, trace);
+                }
+                else
+                {
+                    UpsertObligation(plugin, instance, row, null, HnrObligationState.Missing);
+                }
+            }
+
+            resource.SeedarrState = state;
+            parsed.Add(resource);
+            if (!string.IsNullOrWhiteSpace(row.ExternalId))
+            {
+                seenExternalIds.Add(row.ExternalId);
+            }
+        }
+
+        if (apply)
+        {
+            ReleaseAbsent(plugin.Id, existing, seenExternalIds, list.Success);
+            _policyGate?.InvalidateCache();
+        }
+
+        trace.Complete(true);
+        PersistHealth(instance, trace, list, success: true);
+        _traces[plugin.Id] = trace;
+        return new HnrPollResult
+        {
+            PluginId = plugin.Id,
+            Applied = apply,
+            List = list,
+            Trace = trace,
+            Rows = parsed
+        };
+    }
+
+    private Torrent TryAddTorrent(IHnrPlugin plugin, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)
+    {
+        var bytes = TryObtainTorrentBytes(plugin, instance, row, trace);
+        if (bytes == null || bytes.Length == 0)
+        {
+            return null;
+        }
+
+        if (_addTorrent == null)
+        {
+            trace.Line("AddTorrentCommand executor is not available");
+            return null;
+        }
+
+        var path = Path.Combine(Path.GetTempPath(), $"seedarr-hnr-{Guid.NewGuid():N}.torrent");
+        try
+        {
+            File.WriteAllBytes(path, bytes);
+            _addTorrent.Execute(new AddTorrentCommand { FilePath = path });
+            var added = !string.IsNullOrWhiteSpace(row.InfoHash)
+                ? _torrentService?.GetByInfoHash(row.InfoHash)
+                : _torrentService?.GetAll().OrderByDescending(t => t.Id).FirstOrDefault();
+            if (added != null)
+            {
+                trace.Line($"Added torrent {added.Name} ({added.InfoHash})");
+            }
+
+            return added;
+        }
+        catch (Exception ex)
+        {
+            trace.Line("Add torrent failed: " + ex.Message);
+            _logger.Warn(ex, "Failed to add HnR torrent for plugin {0}", plugin.Id);
+            return null;
+        }
+        finally
+        {
+            try
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+            catch
+            {
+                // Best-effort temp cleanup.
+            }
+        }
+    }
+
+    private byte[] TryObtainTorrentBytes(IHnrPlugin plugin, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)
+    {
+        if (instance.LinkedIndexerId.HasValue && _indexerFactory != null && !string.IsNullOrWhiteSpace(row.InfoHash))
+        {
+            try
+            {
+                var definition = _indexerFactory.Get(instance.LinkedIndexerId.Value);
+                if (definition != null)
+                {
+                    var indexer = _indexerFactory.GetAvailableProviders()
+                        .FirstOrDefault(p => p.GetType().Name.Equals(definition.Implementation, StringComparison.OrdinalIgnoreCase));
+                    var downloaded = indexer?.FetchTorrentByHash(definition, row.InfoHash);
+                    if (downloaded is { Length: > 0 })
+                    {
+                        trace.Line("Downloaded .torrent via linked indexer");
+                        return downloaded;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                trace.Line("Indexer download failed: " + ex.Message);
+            }
+        }
+
+        var fromPage = plugin.DownloadTorrent(instance, row, trace);
+        if (fromPage is { Length: > 0 })
+        {
+            trace.Line("Downloaded .torrent via HnR page link");
+        }
+
+        return fromPage;
+    }
+
+    private void UpsertObligation(IHnrPlugin plugin, HnrPluginInstance instance, HnrRow row, Torrent torrent, HnrObligationState state)
+    {
+        var existing = !string.IsNullOrWhiteSpace(row.ExternalId)
+            ? _obligationRepository.GetByPluginAndExternalId(plugin.Id, row.ExternalId)
+            : null;
+        if (existing == null && torrent != null)
+        {
+            existing = _obligationRepository.GetByTorrentId(torrent.Id);
+        }
+
+        var rule = row.ClearanceRule ?? plugin.DefaultClearanceRule;
+        var remaining = row.RemainingSeedSeconds ?? 0;
+        var required = row.RequiredSeedSeconds ?? rule?.RequiredSeedSeconds ?? 0;
+        var current = row.CurrentSeedSeconds ?? Math.Max(0, required - remaining);
+
+        var obligation = existing ?? new HnrObligation { PluginId = plugin.Id };
+        obligation.TorrentId = torrent?.Id;
+        obligation.PluginId = plugin.Id;
+        obligation.TrackerHost = plugin.Hosts is { Count: > 0 } ? plugin.Hosts[0] : null;
+        obligation.ExternalId = row.ExternalId;
+        obligation.Name = row.Name;
+        obligation.InfoHash = row.InfoHash ?? torrent?.InfoHash;
+        obligation.DownloadUrl = row.DownloadUrl;
+        obligation.RequiredSeedSeconds = required;
+        obligation.RemainingSeedSeconds = remaining;
+        obligation.CurrentSeedSeconds = current;
+        obligation.RequiredRatio = rule?.RequiredRatio;
+        obligation.Ratio = row.Ratio ?? torrent?.Ratio;
+        obligation.SizeBytes = row.SizeBytes ?? torrent?.TotalSize;
+        obligation.ClearanceModeEnum = rule?.Mode ?? HnrClearanceMode.Time;
+        obligation.LastActionAt = row.LastActionAt;
+        obligation.LastSyncedAt = DateTime.UtcNow;
+        obligation.StateEnum = state;
+
+        if (existing == null)
+        {
+            _obligationRepository.Insert(obligation);
+        }
+        else
+        {
+            _obligationRepository.Update(obligation);
+        }
+    }
+
+    private void ReleaseAbsent(string pluginId, List<HnrObligation> existing, HashSet<string> seenExternalIds, bool scrapeSucceeded)
+    {
+        if (!scrapeSucceeded)
+        {
+            return;
+        }
+
+        foreach (var obligation in existing)
+        {
+            if (obligation.Ignored || obligation.StateEnum == HnrObligationState.Released)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(obligation.ExternalId) && seenExternalIds.Contains(obligation.ExternalId))
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(obligation.ExternalId))
+            {
+                continue;
+            }
+
+            obligation.StateEnum = HnrObligationState.Released;
+            obligation.RemainingSeedSeconds = 0;
+            obligation.LastSyncedAt = DateTime.UtcNow;
+            _obligationRepository.Update(obligation);
+        }
+    }
+
+    private void ResumeIfNeeded(Torrent torrent, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)
+    {
+        if (torrent == null || _torrentService == null)
+        {
+            return;
+        }
+
+        if (torrent.Status is not (TorrentStatus.Paused or TorrentStatus.Stopped))
+        {
+            return;
+        }
+
+        if (IsPayloadMissing(torrent) && !AllowPayloadDownload(instance, row, torrent))
+        {
+            trace.Line($"Left {torrent.Name} paused: payload download is disabled or over the size cap");
+            return;
+        }
+
+        _torrentService.Start(torrent.Id);
+        trace.Line($"Resumed obligated torrent {torrent.Name}");
+    }
+
+    private static bool IsPayloadMissing(Torrent torrent)
+    {
+        if (torrent == null)
+        {
+            return true;
+        }
+
+        if (torrent.ForceCompleted || torrent.Progress >= 1.0 || torrent.Status == TorrentStatus.Seeding)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool AllowPayloadDownload(HnrPluginInstance instance, HnrRow row, Torrent torrent)
+    {
+        if (instance == null || !instance.AutoDownloadPayload)
+        {
+            return false;
+        }
+
+        var size = row?.SizeBytes ?? torrent?.TotalSize ?? 0;
+        return instance.SizeCapBytes <= 0 || size <= instance.SizeCapBytes;
+    }
+
+    private void PersistHealth(HnrPluginInstance instance, HnrDebugTrace trace, HnrListResult list, bool success)
+    {
+        if (instance.Id <= 0 && string.IsNullOrWhiteSpace(instance.PluginId))
+        {
+            return;
+        }
+
+        instance.LastScrapedAt = DateTime.UtcNow;
+        instance.LastHealth = success ? "ok" : "error";
+        instance.LastError = success ? null : list?.Error ?? trace.Error;
+        instance.LastHttpStatus = trace.Http.LastOrDefault()?.Status;
+        instance.LastRowCount = list?.Rows?.Count ?? 0;
+        if (instance.Id > 0)
+        {
+            _instanceRepository.Update(instance);
+        }
+    }
+
+    private static string MapState(HnrMatchResult match)
+    {
+        return match.Kind switch
+        {
+            HnrMatchKind.InfoHash or HnrMatchKind.ExternalId => "seeding",
+            HnrMatchKind.Name => "needs review",
+            _ => "missing"
+        };
+    }
+
+    private static string DescribeTorrentState(Torrent torrent)
+    {
+        if (torrent == null)
+        {
+            return "missing";
+        }
+
+        if (torrent.Status == TorrentStatus.Paused || torrent.Status == TorrentStatus.Stopped)
+        {
+            return "paused";
+        }
+
+        return "seeding";
+    }
+
+    private static HnrDebugTrace FailedTrace(string error)
+    {
+        var trace = new HnrDebugTrace();
+        trace.Line(error);
+        trace.Complete(false, error);
+        return trace;
+    }
+}

@@ -41,6 +41,20 @@ export function calculateHnrStatus(
   torrent: Torrent,
   requiredHours: number = 72,
 ): HnrStatus {
+  if (torrent.hnrLocked) {
+    const remaining = Math.max(0, torrent.hnrRemainingSeconds || 0);
+    const required = Math.max(remaining, requiredHours * 3600);
+    const seeded = Math.max(0, required - remaining);
+    return {
+      isCleared: remaining <= 0,
+      requiredSeconds: required,
+      seededSeconds: seeded,
+      progressPercent: required > 0 ? Math.min(99.9, (seeded / required) * 100) : 100,
+      remainingSeconds: remaining,
+      label: torrent.hnrRemainingLabel || `${torrent.hnrPluginId || "HnR"} remaining`,
+    };
+  }
+
   if (!torrent.isPrivate) {
     return {
       isCleared: true,

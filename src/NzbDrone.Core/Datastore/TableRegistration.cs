@@ -4,6 +4,7 @@ using NzbDrone.Core.Automation;
 using NzbDrone.Core.Categories;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DownloadClients;
+using NzbDrone.Core.Hnr;
 using NzbDrone.Core.Indexers;
 using NzbDrone.Core.Jobs;
 using NzbDrone.Core.MediaEnrichment;
@@ -52,5 +53,7 @@ public static class TableRegistration
         TableMapping.Register<ScheduledTaskHistory>("ScheduledTaskHistory");
         TableMapping.Register<RssSeenRelease>("RssSeenReleases");
         TableMapping.Register<RssGrabHistory>("RssGrabHistory");
+        TableMapping.Register<HnrPluginInstance>("HnrPluginInstances");
+        TableMapping.Register<HnrObligation>("HnrObligations");
     }
 }

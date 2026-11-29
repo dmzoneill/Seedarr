@@ -1,0 +1,187 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "./client";
+
+export interface HnrSettingsField {
+  key: string;
+  label: string;
+  type: string;
+  helpText?: string | null;
+  defaultValue?: string | null;
+  secret?: boolean;
+}
+
+export interface HnrListColumn {
+  key: string;
+  label: string;
+  field?: string;
+}
+
+export interface HnrPluginSettings {
+  enabled: boolean;
+  cookie?: string | null;
+  username?: string | null;
+  password?: string | null;
+  linkedIndexerId?: number | null;
+  pollIntervalMinutes: number;
+  autoAddTorrent: boolean;
+  autoDownloadPayload: boolean;
+  sizeCapBytes: number;
+  includeHtmlInDebug: boolean;
+  extra: Record<string, string>;
+}
+
+export interface HnrPluginCatalogItem {
+  id: string;
+  displayName: string;
+  hosts: string[];
+  defaultHnrUrl: string;
+  enabled: boolean;
+  lastHealth?: string | null;
+  lastScrapedAt?: string | null;
+  lastRowCount: number;
+  lastError?: string | null;
+  cookiePresent: boolean;
+  hasPassword: boolean;
+}
+
+export interface HnrPluginDetail extends HnrPluginCatalogItem {
+  extraSettingsSchema: HnrSettingsField[];
+  listColumns: HnrListColumn[];
+  settings: HnrPluginSettings;
+  clearanceMode?: string | null;
+  requiredSeedSeconds?: number | null;
+  requiredRatio?: number | null;
+}
+
+export interface HnrParsedRow {
+  externalId?: string | null;
+  name?: string | null;
+  infoHash?: string | null;
+  downloadUrl?: string | null;
+  currentSeedSeconds?: number | null;
+  requiredSeedSeconds?: number | null;
+  remainingSeedSeconds?: number | null;
+  remainingLabel?: string | null;
+  ratio?: number | null;
+  lastActionAt?: string | null;
+  seedarrState?: string | null;
+  torrentId?: number | null;
+  matchReason?: string | null;
+}
+
+export interface HnrDebugLogLine {
+  timestamp: string;
+  message: string;
+}
+
+export interface HnrDebugTrace {
+  startedAt: string;
+  finishedAt?: string | null;
+  durationMs: number;
+  ok: boolean;
+  error?: string | null;
+  session?: {
+    mode?: string;
+    cookiePresent?: boolean;
+    loginUrl?: string | null;
+    httpStatus?: number | null;
+    redirectedTo?: string | null;
+    error?: string | null;
+  };
+  http?: Array<{
+    method: string;
+    url: string;
+    status: number;
+    bytes: number;
+    elapsedMs: number;
+  }>;
+  parse?: {
+    rowSelector?: string;
+    rowsFound: number;
+    rowsEmitted: number;
+    unmappedColumns: string[];
+    warnings: string[];
+  };
+  match?: {
+    matched: number;
+    missing: number;
+    needsReview: number;
+    ignored: number;
+    reasons: string[];
+  };
+  log?: HnrDebugLogLine[];
+  htmlPreview?: string | null;
+}
+
+export interface HnrPollResponse {
+  pluginId: string;
+  applied: boolean;
+  success: boolean;
+  error?: string | null;
+  rows: HnrParsedRow[];
+  trace: HnrDebugTrace;
+}
+
+export interface HnrQueueItem {
+  id: number;
+  pluginId: string;
+  name: string;
+  torrentId?: number | null;
+  state: string;
+  remainingSeedSeconds: number;
+  remainingLabel: string;
+  requiredSeedSeconds: number;
+  ratio?: number | null;
+  lastActionAt?: string | null;
+}
+
+export function useHnrPlugins() {
+  return useQuery({
+    queryKey: ["hnr", "plugins"],
+    queryFn: () => apiClient.get<HnrPluginCatalogItem[]>("/api/v1/hnr/plugins"),
+  });
+}
+
+export function useHnrPlugin(id: string | null) {
+  return useQuery({
+    queryKey: ["hnr", "plugins", id],
+    queryFn: () => apiClient.get<HnrPluginDetail>(`/api/v1/hnr/plugins/${id}`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useSaveHnrPlugin(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (settings: HnrPluginSettings) =>
+      apiClient.put<HnrPluginDetail>(`/api/v1/hnr/plugins/${id}`, settings),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hnr"] });
+    },
+  });
+}
+
+export function useTestHnrPlugin(id: string) {
+  return useMutation({
+    mutationFn: () =>
+      apiClient.post<HnrPollResponse>(`/api/v1/hnr/plugins/${id}/test`, {}),
+  });
+}
+
+export function useRefreshHnrPlugin(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiClient.post<HnrPollResponse>(`/api/v1/hnr/plugins/${id}/refresh`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["hnr"] });
+    },
+  });
+}
+
+export function useHnrQueue() {
+  return useQuery({
+    queryKey: ["hnr", "queue"],
+    queryFn: () => apiClient.get<HnrQueueItem[]>("/api/v1/hnr/queue"),
+  });
+}

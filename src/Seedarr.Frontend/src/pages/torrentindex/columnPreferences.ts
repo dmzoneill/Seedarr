@@ -28,6 +28,8 @@ export type ColumnKey =
   | "downloadLimit"
   | "superSeeding"
   | "forceStart"
+  | "hnrPluginId"
+  | "hnrRemainingSeconds"
   | "label"
   | "sequentialDownload"
   | "announceInterval"
@@ -113,6 +115,8 @@ export const COLUMN_I18N_KEYS: Record<ColumnKey, string> = {
   superSeeding: "torrents.table.superSeeding",
   sequentialDownload: "torrents.table.sequentialDownload",
   forceStart: "torrents.table.forceStart",
+  hnrPluginId: "torrents.table.hnrPlugin",
+  hnrRemainingSeconds: "torrents.table.hnrRemaining",
   availability: "torrents.table.availability",
   eta: "torrents.table.eta",
   threshold: "torrents.table.threshold",
@@ -235,6 +239,18 @@ export const ALL_COLUMNS: ColumnDef[] = [
     category: "activity",
   },
   {
+    key: "hnrPluginId",
+    label: "HnR Plugin",
+    sortable: true,
+    category: "activity",
+  },
+  {
+    key: "hnrRemainingSeconds",
+    label: "HnR Remaining",
+    sortable: true,
+    category: "activity",
+  },
+  {
     key: "threshold",
     label: "Threshold",
     sortable: true,
@@ -302,6 +318,8 @@ export const DEFAULT_VISIBLE: ReadonlySet<string> = new Set([
   "downloadSpeed",
   "seeders",
   "leechers",
+  "hnrPluginId",
+  "hnrRemainingSeconds",
 ]);
 
 export const COMPACT_VISIBLE: ReadonlySet<string> = new Set([

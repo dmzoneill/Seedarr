@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using NLog;
 using NzbDrone.Core.Categories;
+using NzbDrone.Core.Hnr;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Torrents;
 
@@ -13,6 +14,7 @@ public class TorrentStateMachine : ITorrentStateMachine
     private readonly IEventAggregator _eventAggregator;
     private readonly Lazy<ITorrentService> _torrentService;
     private readonly ICategoryService _categoryService;
+    private readonly IHnrPolicyGate _hnrPolicyGate;
     private readonly HashSet<int> _seedingTimeReachedTorrentIds;
     private readonly Logger _logger;
 
@@ -21,13 +23,15 @@ public class TorrentStateMachine : ITorrentStateMachine
         IEventAggregator eventAggregator = null,
         Lazy<ITorrentService> torrentService = null,
         ICategoryService categoryService = null,
-        HashSet<int> seedingTimeReachedTorrentIds = null)
+        HashSet<int> seedingTimeReachedTorrentIds = null,
+        IHnrPolicyGate hnrPolicyGate = null)
     {
         _eventLogService = eventLogService;
         _eventAggregator = eventAggregator;
         _torrentService = torrentService;
         _categoryService = categoryService;
         _seedingTimeReachedTorrentIds = seedingTimeReachedTorrentIds ?? new HashSet<int>();
+        _hnrPolicyGate = hnrPolicyGate;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -91,6 +95,10 @@ public class TorrentStateMachine : ITorrentStateMachine
         for (var i = seedingTorrents.Count - 1; i >= 0; i--)
         {
             var torrent = seedingTorrents[i];
+            if (_hnrPolicyGate != null && !_hnrPolicyGate.CanStop(torrent))
+            {
+                continue;
+            }
 
             Category category = null;
             if (_categoryService != null && !string.IsNullOrWhiteSpace(torrent.Category))

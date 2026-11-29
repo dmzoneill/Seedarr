@@ -104,6 +104,7 @@ const STRING_COLUMNS: ReadonlySet<ColumnKey> = new Set([
   "comment",
   "label",
   "infoHash",
+  "hnrPluginId",
 ]);
 
 interface ContextMenuState {
@@ -144,6 +145,10 @@ function getSortValue(
       return t.sequentialDownload ? 1 : 0;
     case "forceStart":
       return t.forceStart ? 1 : 0;
+    case "hnrPluginId":
+      return t.hnrPluginId ?? "";
+    case "hnrRemainingSeconds":
+      return t.hnrRemainingSeconds ?? 0;
     case "active":
       return t.active ? 1 : 0;
     default:
@@ -811,6 +816,12 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
 
       case "forceStart":
         return <span>{t.forceStart ? "Yes" : "No"}</span>;
+
+      case "hnrPluginId":
+        return <span>{t.hnrPluginName || t.hnrPluginId || "-"}</span>;
+
+      case "hnrRemainingSeconds":
+        return <span>{t.hnrLocked ? t.hnrRemainingLabel || "-" : "-"}</span>;
 
       case "label":
         return <span>{t.label ?? "-"}</span>;
