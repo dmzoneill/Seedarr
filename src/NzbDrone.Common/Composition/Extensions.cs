@@ -57,6 +57,14 @@ public static class ContainerExtensions
 
             if (interfaces.Length > 0)
             {
+                // Keep dropped every later implementation of a shared contract, so only one
+                // IScheduledTask (and one IHandle<>) was ever constructed. Skip a type that is
+                // already registered so a second scan does not duplicate it, and append the rest.
+                if (container.IsRegistered(type))
+                {
+                    continue;
+                }
+
                 container.RegisterMany(
                     new[] { type },
                     reuse,

@@ -329,7 +329,7 @@ public class MediaCoverController : RestController<MediaMetadataResource>
 
         if (Response != null)
         {
-            Response.Headers["Cache-Control"] = "public, max-age=2592000, immutable";
+            Response.Headers["Cache-Control"] = "no-cache";
             Response.Headers["X-Content-Type-Options"] = "nosniff";
             Response.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
         }

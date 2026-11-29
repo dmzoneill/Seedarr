@@ -1,6 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Security;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using NLog;
 using NzbDrone.Core.Http;
 using Polly;
 
@@ -10,6 +15,7 @@ public static class ArrConnectionResources
 {
     // Declared before the clients so the static initializers below see it.
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+    public const int MaxHistoryPages = 20;
 
     public static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
@@ -177,5 +183,167 @@ public static class ArrConnectionResources
         }
 
         return trimmed;
+    }
+
+    public static bool TryParseImageProxyUrl(string url, out int connectionId, out string path)
+    {
+        connectionId = 0;
+        path = null;
+        if (string.IsNullOrWhiteSpace(url) ||
+            !url.StartsWith("/api/v1/arr/image-proxy", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var queryIndex = url.IndexOf('?');
+        if (queryIndex < 0 || queryIndex >= url.Length - 1)
+        {
+            return false;
+        }
+
+        foreach (var part in url[(queryIndex + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var separator = part.IndexOf('=');
+            if (separator <= 0)
+            {
+                continue;
+            }
+
+            var key = Uri.UnescapeDataString(part[..separator]);
+            var value = Uri.UnescapeDataString(part[(separator + 1)..]);
+            if (key.Equals("connectionId", StringComparison.OrdinalIgnoreCase))
+            {
+                if (int.TryParse(value, out var parsedId))
+                {
+                    connectionId = parsedId;
+                }
+            }
+            else if (key.Equals("path", StringComparison.OrdinalIgnoreCase))
+            {
+                path = value;
+            }
+        }
+
+        return connectionId > 0 && !string.IsNullOrWhiteSpace(path);
+    }
+
+    public static async Task<List<string>> FetchHistoryPagesAsync(
+        HttpClient client,
+        ResiliencePipeline policy,
+        string baseUrl,
+        string historyPath,
+        string apiKey,
+        int pageSize,
+        Logger logger,
+        string appName,
+        CancellationToken cancellationToken)
+    {
+        var pages = new List<string>();
+        if (client == null || policy == null || string.IsNullOrWhiteSpace(baseUrl) || string.IsNullOrWhiteSpace(historyPath))
+        {
+            return pages;
+        }
+
+        var effectivePageSize = Math.Max(1, pageSize);
+        for (var page = 1; page <= MaxHistoryPages; page++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var pageNumber = page;
+            var json = await policy.ExecuteAsync<string>(
+                async ct =>
+                {
+                    var requestUrl = $"{baseUrl.TrimEnd('/')}{historyPath}?page={pageNumber}&pageSize={effectivePageSize}&sortKey=date&sortDirection=descending";
+                    using var request = new HttpRequestMessage(HttpMethod.Get, requestUrl);
+                    request.Headers.Add("X-Api-Key", apiKey ?? "");
+                    using var response = await client.SendAsync(request, ct).ConfigureAwait(false);
+                    if (!response.IsSuccessStatusCode)
+                    {
+                        logger?.Warn("{0} API returned {1}", appName, response.StatusCode);
+                        return null;
+                    }
+
+                    return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                },
+                cancellationToken).ConfigureAwait(false);
+
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                break;
+            }
+
+            pages.Add(json);
+            if (!HistoryPageHasMore(json, page, effectivePageSize))
+            {
+                break;
+            }
+        }
+
+        return pages;
+    }
+
+    public static List<ArrDownloadRecord> CollectHistoryRecords(
+        IEnumerable<string> pages,
+        Func<string, List<ArrDownloadRecord>> parse)
+    {
+        var records = new List<ArrDownloadRecord>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (pages == null || parse == null)
+        {
+            return records;
+        }
+
+        foreach (var page in pages)
+        {
+            var parsed = parse(page);
+            if (parsed == null)
+            {
+                continue;
+            }
+
+            foreach (var record in parsed)
+            {
+                if (record != null && !string.IsNullOrEmpty(record.InfoHash) && seen.Add(record.InfoHash))
+                {
+                    records.Add(record);
+                }
+            }
+        }
+
+        return records;
+    }
+
+    public static bool HistoryPageHasMore(string json, int page, int pageSize)
+    {
+        if (string.IsNullOrWhiteSpace(json) || pageSize <= 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+            var recordCount = 0;
+            if (root.TryGetProperty("records", out var records) && records.ValueKind == JsonValueKind.Array)
+            {
+                recordCount = records.GetArrayLength();
+            }
+
+            if (recordCount == 0 || recordCount < pageSize)
+            {
+                return false;
+            }
+
+            if (root.TryGetProperty("totalRecords", out var total) && total.TryGetInt32(out var totalRecords))
+            {
+                return page * pageSize < totalRecords;
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }

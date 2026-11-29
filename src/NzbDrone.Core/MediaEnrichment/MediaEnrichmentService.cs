@@ -648,6 +648,12 @@ public class MediaEnrichmentService : IMediaEnrichmentService, IHandle<TorrentDe
 
         try
         {
+            var resolvedUrl = ResolveArtworkFetchUrl(url);
+            if (!string.IsNullOrEmpty(resolvedUrl))
+            {
+                url = resolvedUrl;
+            }
+
             var folderKey = torrentId > 0
                 ? torrentId.ToString()
                 : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(url)))[..16].ToLowerInvariant();
@@ -1179,6 +1185,27 @@ public class MediaEnrichmentService : IMediaEnrichmentService, IHandle<TorrentDe
         }
 
         return null;
+    }
+
+    private string ResolveArtworkFetchUrl(string url)
+    {
+        if (!ArrConnectionResources.TryParseImageProxyUrl(url, out var connectionId, out var path) ||
+            !ArrConnectionResources.TryValidateImageProxyPath(path, out var normalizedPath, out _))
+        {
+            return null;
+        }
+
+        var definitions = _arrRepository?.All() ?? _connectionFactory?.All();
+        var definition = definitions?.FirstOrDefault(item =>
+            item != null &&
+            item.Id == connectionId &&
+            !string.IsNullOrWhiteSpace(item.Url));
+        if (definition == null)
+        {
+            return null;
+        }
+
+        return definition.Url.TrimEnd('/') + normalizedPath;
     }
 
     private HttpClient GetImageHttpClient(string url)

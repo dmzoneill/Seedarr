@@ -79,7 +79,7 @@ public class SeriesPosterPropagatorTest
 
         Assert.That(ArrMetadataEnricherService.ShouldRetryPosterLookup(null, missedAt), Is.True);
         Assert.That(
-            ArrMetadataEnricherService.ShouldRetryPosterLookup(missedAt, missedAt.AddMinutes(19)),
+            ArrMetadataEnricherService.ShouldRetryPosterLookup(missedAt, missedAt.AddMinutes(4)),
             Is.False);
         Assert.That(
             ArrMetadataEnricherService.ShouldRetryPosterLookup(

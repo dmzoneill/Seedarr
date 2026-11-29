@@ -460,11 +460,12 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
 });
 
 void describe("TorrentNameCell", () => {
-  void it("renders the torrent name instead of the matched media title", () => {
+  void it("renders the cleaned name above the raw torrent name", () => {
     const torrent = createMockTorrent({
       id: 7,
       name: "The.Matrix.1999.1080p.BluRay.x264-GROUP",
-      mediaTitle: "The Matrix",
+      mediaTitle: "The.Matrix.1999.1080p.BluRay.x264-GROUP",
+      isPrivate: true,
     });
     const historyMatch = {
       id: 1,
@@ -481,14 +482,25 @@ void describe("TorrentNameCell", () => {
       }),
     );
 
+    const cleanedMarker = html.indexOf('data-torrent-name-line="cleaned"');
+    const rawMarker = html.indexOf('data-torrent-name-line="raw"');
+    assert.ok(cleanedMarker >= 0, "Name column must mark the cleaned title as the first line");
+    assert.ok(rawMarker >= 0, "Name column must mark the raw torrent name as the second line");
     assert.ok(
-      html.includes("The.Matrix.1999.1080p.BluRay.x264-GROUP"),
-      "Name column must show the torrent name",
+      cleanedMarker < rawMarker,
+      "Cleaned title must appear above the raw torrent name",
     );
-    assert.equal(
-      html.includes(">The Matrix (1999)<") || html.includes(">The Matrix <"),
-      false,
-      "Name column must not replace the torrent name with the sanitized media title",
+    const cleanedTextAt = html.indexOf(">The Matrix (1999)<");
+    const rawTextAt = html.indexOf(">The.Matrix.1999.1080p.BluRay.x264-GROUP<");
+    assert.ok(cleanedTextAt >= 0, "Name column must show the cleaned title");
+    assert.ok(rawTextAt >= 0, "Name column must show the raw torrent name");
+    assert.ok(
+      cleanedTextAt < rawTextAt,
+      "Visible cleaned title must come before the visible raw torrent name",
+    );
+    assert.ok(
+      html.includes("Private (BEP 27)"),
+      "Name column must show the private swarm badge",
     );
   });
 });

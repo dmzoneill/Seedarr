@@ -29,6 +29,10 @@ public class ContainerExtensionsTest
         }
     }
 
+    public class OtherCustomService : ICustomService
+    {
+    }
+
     public class AsyncDisposableService : ICustomService, IAsyncDisposable
     {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -98,6 +102,18 @@ public class ContainerExtensionsTest
 
         var services = container.Resolve<IEnumerable<ICustomService>>();
         Assert.That(services.Count(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void AutoAddServices_registers_each_implementation_of_a_shared_interface()
+    {
+        var container = new Container(rules => rules.WithNzbDroneRules());
+
+        container.AutoAddServices(new[] { typeof(DisposableService), typeof(OtherCustomService) });
+        container.AutoAddServices(new[] { typeof(DisposableService), typeof(OtherCustomService) });
+
+        var services = container.Resolve<IEnumerable<ICustomService>>().Select(service => service.GetType()).ToList();
+        Assert.That(services, Is.EquivalentTo(new[] { typeof(DisposableService), typeof(OtherCustomService) }));
     }
 
     [Test]

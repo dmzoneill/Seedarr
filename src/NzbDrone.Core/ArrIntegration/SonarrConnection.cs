@@ -52,30 +52,17 @@ public class SonarrConnection : IArrConnection
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            var effectivePageSize = Math.Max(1, pageSize);
-            var result = await _policy.ExecuteAsync<string>(
-                async ct =>
-                {
-                    using var request = new HttpRequestMessage(HttpMethod.Get, $"{Url.TrimEnd('/')}/api/v3/history?pageSize={effectivePageSize}&sortKey=date&sortDirection=descending");
-                    request.Headers.Add("X-Api-Key", ApiKey ?? "");
-
-                    using var response = await Client.SendAsync(request, ct).ConfigureAwait(false);
-                    if (!response.IsSuccessStatusCode)
-                    {
-                        _logger.Warn("Sonarr API returned {0}", response.StatusCode);
-                        return null;
-                    }
-
-                    return await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-                },
+            var pages = await ArrConnectionResources.FetchHistoryPagesAsync(
+                Client,
+                _policy,
+                Url,
+                "/api/v3/history",
+                ApiKey,
+                pageSize,
+                _logger,
+                "Sonarr",
                 cancellationToken).ConfigureAwait(false);
-
-            if (result == null)
-            {
-                return new List<ArrDownloadRecord>();
-            }
-
-            return ParseDownloadHistory(result);
+            return ArrConnectionResources.CollectHistoryRecords(pages, ParseDownloadHistory);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

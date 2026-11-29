@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { apiClient } from "../api/client";
 import {
   useDownloadHistory,
@@ -24,6 +24,10 @@ import {
 import { useToast } from "../context/ToastContext";
 import AddTorrentModal from "../components/AddTorrentModal";
 import type { DownloadHistoryEntry } from "../api/types";
+import {
+  buildSeriesPosterIndex,
+  resolveTorrentPoster,
+} from "../utils/seriesPoster";
 
 function sanitizeCsvField(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '""';
@@ -74,6 +78,18 @@ export default function DownloadHistory() {
     page,
     pageSize,
   });
+
+  const seriesPosters = useMemo(
+    () => buildSeriesPosterIndex(history),
+    [history],
+  );
+
+  const posterFor = (item: DownloadHistoryEntry) =>
+    resolveTorrentPoster(
+      { name: item.title, posterUrl: item.metadata?.posterUrl },
+      item.metadata?.posterUrl,
+      seriesPosters,
+    );
 
   const reAddMutation = useReAddHistoryTorrent();
   const deleteMutation = useDeleteHistoryTorrent();
@@ -468,7 +484,8 @@ export default function DownloadHistory() {
           {history?.map((item) => {
             const meta = item.metadata;
             const displayTitle = meta?.title || item.title;
-            const hasPoster = Boolean(meta?.posterUrl);
+            const posterUrl = posterFor(item);
+            const hasPoster = Boolean(posterUrl);
             const arrLink = getMediaDeepLink(item, arrConnections);
 
             return (
@@ -515,7 +532,7 @@ export default function DownloadHistory() {
                 >
                   {hasPoster ? (
                     <img
-                      src={meta?.posterUrl || ""}
+                      src={posterUrl || ""}
                       alt={displayTitle}
                       style={{
                         position: "absolute",
@@ -961,6 +978,7 @@ export default function DownloadHistory() {
                 {history?.map((item) => {
                   const meta = item.metadata;
                   const displayTitle = meta?.title || item.title;
+                  const posterUrl = posterFor(item);
                   const arrLink = getMediaDeepLink(item, arrConnections);
 
                   return (
@@ -979,9 +997,9 @@ export default function DownloadHistory() {
                             alignItems: "center",
                           }}
                         >
-                          {meta?.posterUrl ? (
+                          {posterUrl ? (
                             <img
-                              src={meta.posterUrl}
+                              src={posterUrl}
                               alt=""
                               style={{
                                 width: "38px",
@@ -1474,9 +1492,9 @@ export default function DownloadHistory() {
                   width: "100%",
                 }}
               >
-                {selectedDetailItem.metadata?.posterUrl && (
+                {posterFor(selectedDetailItem) && (
                   <img
-                    src={selectedDetailItem.metadata.posterUrl}
+                    src={posterFor(selectedDetailItem)}
                     alt=""
                     style={{
                       width: "110px",

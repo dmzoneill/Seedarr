@@ -21,9 +21,12 @@ public class DownloadHistoryController : Controller
     private const int DefaultOffsetLimit = 500;
     private const int MaxPageSize = 500;
     private const int DefaultPageSize = 50;
+    private static readonly TimeSpan PosterPropagationInterval = TimeSpan.FromSeconds(30);
+    private static readonly object PosterPropagationGate = new();
 
     private static readonly JsonSerializerOptions CaseInsensitiveJsonOptions = new() { PropertyNameCaseInsensitive = true };
     private static readonly Logger _logger = LogManager.GetCurrentClassLogger();
+    private static DateTime _nextPosterPropagationUtc = DateTime.MinValue;
     private readonly IDownloadHistoryService _historyService;
     private readonly IArrMetadataEnricherService _metadataEnricherService;
 
@@ -44,6 +47,8 @@ public class DownloadHistoryController : Controller
         [FromQuery] int? page = null,
         [FromQuery] int? pageSize = null)
     {
+        PropagateSeriesPostersIfDue();
+
         var effectiveLimit = limit;
         var effectiveOffset = offset;
         if (page.HasValue && page.Value > 0)
@@ -80,6 +85,34 @@ public class DownloadHistoryController : Controller
         Response.Headers["X-Page-Count"] = pageCount.ToString();
 
         return Ok(records.Select(ToResource).ToList());
+    }
+
+    private void PropagateSeriesPostersIfDue()
+    {
+        if (_metadataEnricherService == null)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        lock (PosterPropagationGate)
+        {
+            if (now < _nextPosterPropagationUtc)
+            {
+                return;
+            }
+
+            _nextPosterPropagationUtc = now.Add(PosterPropagationInterval);
+        }
+
+        try
+        {
+            _metadataEnricherService.PropagateSeriesPosters();
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug(ex, "Series poster propagation during history listing failed");
+        }
     }
 
     [HttpGet("export")]
