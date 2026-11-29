@@ -4,7 +4,10 @@ using System.Linq;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Core.Authentication;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Hnr;
+using NzbDrone.Core.MediaEnrichment;
+using NzbDrone.Core.Torrents;
 using Seedarr.Http;
 
 namespace Seedarr.Api.V1.Hnr;
@@ -15,15 +18,27 @@ public class HnrPluginController : ControllerBase
     private readonly IHnrPluginRegistry _registry;
     private readonly IHnrPluginInstanceRepository _instances;
     private readonly IHnrCoordinator _coordinator;
+    private readonly IHnrFaviconService _favicons;
+    private readonly ITorrentService _torrents;
+    private readonly IMediaEnrichmentService _media;
+    private readonly IConfigService _config;
 
     public HnrPluginController(
         IHnrPluginRegistry registry,
         IHnrPluginInstanceRepository instances,
-        IHnrCoordinator coordinator)
+        IHnrCoordinator coordinator,
+        IHnrFaviconService favicons = null,
+        ITorrentService torrents = null,
+        IMediaEnrichmentService media = null,
+        IConfigService config = null)
     {
         _registry = registry;
         _instances = instances;
         _coordinator = coordinator;
+        _favicons = favicons;
+        _torrents = torrents;
+        _media = media;
+        _config = config;
     }
 
     [HttpGet("plugins")]
@@ -31,12 +46,37 @@ public class HnrPluginController : ControllerBase
     public ActionResult<List<HnrPluginCatalogResource>> GetAll()
     {
         var stored = _instances.All().ToDictionary(i => i.PluginId, StringComparer.OrdinalIgnoreCase);
+        var queue = _coordinator.GetQueue() ?? new List<HnrObligation>();
         var resources = _registry.GetAll().Select(plugin =>
         {
             stored.TryGetValue(plugin.Id, out var instance);
-            return ToCatalog(plugin, instance);
+            return ToCatalog(plugin, instance, queue);
         }).ToList();
         return Ok(resources);
+    }
+
+    [HttpGet("plugins/{id}/favicon")]
+    [AllowAnonymous]
+    public IActionResult Favicon(string id)
+    {
+        if (_registry.Get(id) == null)
+        {
+            return NotFound();
+        }
+
+        var result = _favicons?.GetOrFetch(id);
+        if (result?.Bytes == null || result.Bytes.Length == 0)
+        {
+            return NotFound();
+        }
+
+        if (Response != null)
+        {
+            Response.Headers["Cache-Control"] = "public, max-age=86400";
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+        }
+
+        return File(result.Bytes, result.ContentType ?? "image/x-icon");
     }
 
     [HttpGet("plugins/{id}")]
@@ -175,24 +215,20 @@ public class HnrPluginController : ControllerBase
     [Authorize(Policy = Policies.Reader)]
     public ActionResult<List<HnrQueueItemResource>> Queue()
     {
-        var items = _coordinator.GetQueue().Select(o => new HnrQueueItemResource
-        {
-            Id = o.Id,
-            PluginId = o.PluginId,
-            Name = o.Name,
-            TorrentId = o.TorrentId,
-            State = o.StateEnum.ToString(),
-            RemainingSeedSeconds = o.RemainingSeedSeconds,
-            RemainingLabel = HnrDurationParser.FormatRemaining(o.RemainingSeedSeconds),
-            RequiredSeedSeconds = o.RequiredSeedSeconds,
-            Ratio = o.Ratio,
-            LastActionAt = o.LastActionAt
-        }).ToList();
+        var items = (_coordinator.GetQueue() ?? new List<HnrObligation>())
+            .Select(ToQueueItem)
+            .ToList();
         return Ok(items);
     }
 
-    private static HnrPluginCatalogResource ToCatalog(IHnrPlugin plugin, HnrPluginInstance instance)
+    private HnrPluginCatalogResource ToCatalog(IHnrPlugin plugin, HnrPluginInstance instance, IReadOnlyList<HnrObligation> queue = null)
     {
+        var cookiePresent = !string.IsNullOrWhiteSpace(instance?.Cookie);
+        var pluginQueue = (queue ?? _coordinator.GetQueue() ?? new List<HnrObligation>())
+            .Where(o => string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var poll = _coordinator.GetLastPoll(plugin.Id);
+        var urlBase = _config?.UrlBase;
         return new HnrPluginCatalogResource
         {
             Id = plugin.Id,
@@ -204,12 +240,96 @@ public class HnrPluginController : ControllerBase
             LastScrapedAt = instance?.LastScrapedAt,
             LastRowCount = instance?.LastRowCount ?? 0,
             LastError = instance?.LastError,
-            CookiePresent = !string.IsNullOrWhiteSpace(instance?.Cookie),
-            HasPassword = !string.IsNullOrWhiteSpace(instance?.Password)
+            CookiePresent = cookiePresent,
+            HasPassword = !string.IsNullOrWhiteSpace(instance?.Password),
+            SiteUrl = HnrSiteUrl.Resolve(plugin),
+            FaviconUrl = HnrSiteUrl.FaviconApiPath(plugin.Id, urlBase),
+            PollIntervalMinutes = instance?.PollIntervalMinutes ?? 45,
+            Stats = new HnrPluginStatsResource
+            {
+                LastRowCount = instance?.LastRowCount ?? 0,
+                ObligatedCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.Obligated),
+                MissingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.Missing),
+                FilesMissingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.FilesMissing),
+                NeedsReviewCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.NeedsReview),
+                QueueCount = pluginQueue.Count,
+                LastScrapedAt = instance?.LastScrapedAt,
+                LastHealth = instance?.LastHealth,
+                LastError = instance?.LastError,
+                LastHttpStatus = instance?.LastHttpStatus ?? poll?.Trace?.Http?.LastOrDefault()?.Status,
+                LastDurationMs = poll?.Trace?.DurationMs,
+                PollIntervalMinutes = instance?.PollIntervalMinutes ?? 45,
+                AutoAddTorrent = instance?.AutoAddTorrent ?? true,
+                AutoDownloadPayload = instance?.AutoDownloadPayload ?? false,
+                CookiePresent = cookiePresent,
+                ClearanceMode = plugin.DefaultClearanceRule?.Mode.ToString(),
+                RequiredSeedSeconds = plugin.DefaultClearanceRule?.RequiredSeedSeconds,
+                RequiredRatio = plugin.DefaultClearanceRule?.RequiredRatio
+            }
         };
     }
 
-    private static HnrPluginDetailResource ToDetail(IHnrPlugin plugin, HnrPluginInstance instance, HnrPollResult poll = null)
+    private HnrQueueItemResource ToQueueItem(HnrObligation obligation)
+    {
+        Torrent torrent = null;
+        if (obligation.TorrentId.HasValue)
+        {
+            try
+            {
+                torrent = _torrents?.Get(obligation.TorrentId.Value);
+            }
+            catch
+            {
+                torrent = null;
+            }
+        }
+
+        var media = obligation.TorrentId.HasValue ? _media?.GetMetadata(obligation.TorrentId.Value) : null;
+        var mapped = media == null ? null : Seedarr.Api.V1.MediaCover.MediaMetadataResourceMapper.ToResource(media, _config?.UrlBase);
+        var required = obligation.RequiredSeedSeconds;
+        var remaining = obligation.RemainingSeedSeconds;
+        double? seedProgress = required > 0
+            ? Math.Max(0, Math.Min(1, (required - remaining) / (double)required))
+            : null;
+
+        return new HnrQueueItemResource
+        {
+            Id = obligation.Id,
+            PluginId = obligation.PluginId,
+            Name = obligation.Name,
+            TorrentId = obligation.TorrentId,
+            State = obligation.StateEnum.ToString(),
+            RemainingSeedSeconds = remaining,
+            RemainingLabel = HnrDurationParser.FormatRemaining(remaining),
+            RequiredSeedSeconds = required,
+            Ratio = torrent?.Ratio ?? obligation.Ratio,
+            LastActionAt = obligation.LastActionAt,
+            LastSyncedAt = obligation.LastSyncedAt,
+            PluginDisplayName = _coordinator.GetPluginDisplayName(obligation.PluginId) ?? obligation.PluginId,
+            PluginFaviconUrl = HnrSiteUrl.FaviconApiPath(obligation.PluginId, _config?.UrlBase),
+            TrackerHost = obligation.TrackerHost,
+            ExternalId = obligation.ExternalId,
+            InfoHash = torrent?.InfoHash ?? obligation.InfoHash,
+            TorrentStatus = torrent?.Status.ToString(),
+            Category = torrent?.Category ?? torrent?.Label,
+            SizeBytes = torrent?.TotalSize > 0 ? torrent.TotalSize : obligation.SizeBytes,
+            Uploaded = torrent?.Uploaded,
+            Downloaded = torrent?.Downloaded,
+            TorrentRatio = torrent?.Ratio,
+            SeedingTime = torrent?.SeedingTime,
+            Progress = seedProgress,
+            PosterUrl = mapped?.PosterUrl,
+            FanartUrl = mapped?.BackdropUrl,
+            MediaTitle = mapped?.Title,
+            Year = mapped?.Year > 0 ? mapped.Year : null,
+            Overview = mapped?.Overview,
+            Rating = mapped?.Rating > 0 ? mapped.Rating : null,
+            Genres = mapped?.Genres,
+            Source = mapped?.ArrType
+        };
+    }
+
+    private HnrPluginDetailResource ToDetail(IHnrPlugin plugin, HnrPluginInstance instance, HnrPollResult poll = null)
     {
         var catalog = ToCatalog(plugin, instance);
         return new HnrPluginDetailResource
@@ -225,6 +345,10 @@ public class HnrPluginController : ControllerBase
             LastError = catalog.LastError,
             CookiePresent = catalog.CookiePresent,
             HasPassword = catalog.HasPassword,
+            SiteUrl = catalog.SiteUrl,
+            FaviconUrl = catalog.FaviconUrl,
+            PollIntervalMinutes = catalog.PollIntervalMinutes,
+            Stats = catalog.Stats,
             ExtraSettingsSchema = plugin.ExtraSettingsSchema,
             ListColumns = plugin.ListColumns,
             ClearanceMode = plugin.DefaultClearanceRule?.Mode.ToString(),

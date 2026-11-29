@@ -101,6 +101,7 @@ const bn = {
   nav: {
     dashboard: "ড্যাশবোর্ড",
     torrents: "টরেন্ট",
+    hnr: "Hit and Run",
     history: "ইতিহাস",
     addTorrent: "টরেন্ট যোগ করুন",
     activity: "কার্যকলাপ",

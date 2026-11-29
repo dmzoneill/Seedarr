@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import {
   useHnrPlugin,
   useHnrPlugins,
-  useHnrQueue,
   useRefreshHnrPlugin,
   useSaveHnrPlugin,
   useTestHnrPlugin,
   type HnrPluginSettings,
   type HnrPollResponse,
 } from "../../api/hnr";
+import { HnrPluginCatalog } from "../hnr/HnrPluginCatalog";
+import { HnrFavicon } from "../hnr/HnrFavicon";
 
 export function HnrTab() {
   const { data: plugins, isLoading, isError, error, refetch } = useHnrPlugins();
-  const { data: queue } = useHnrQueue();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const pluginList = Array.isArray(plugins) ? plugins : [];
 
@@ -41,158 +41,7 @@ export function HnrTab() {
     );
   }
 
-  return (
-    <div>
-      <p style={{ color: "var(--text-muted, #888)" }}>
-        Enable a plugin when that tracker is in use. The plugin is the decider
-        while a torrent is on the tracker HnR list. Inbuilt ratio and seed-time
-        rules remain the fallback.
-      </p>
-      <HnrQueueTable items={queue || []} plugins={pluginList} />
-      {pluginList.length === 0 && (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}>Hit and Run plugins</h2>
-          <p>
-            No concrete tracker plugins are installed yet. The generic engine is
-            ready: each tracker will appear here with its own settings, parsed HnR
-            list, and debug output.
-          </p>
-        </div>
-      )}
-      <div style={{ display: "grid", gap: "1rem" }}>
-        {pluginList.map((plugin) => (
-          <HnrPluginCard
-            key={plugin.id}
-            plugin={plugin}
-            onOpen={() => setSelectedId(plugin.id)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function HnrPluginCard({
-  plugin,
-  onOpen,
-}: {
-  plugin: {
-    id: string;
-    displayName: string;
-    hosts: string[];
-    enabled: boolean;
-    lastRowCount: number;
-    lastHealth?: string | null;
-  };
-  onOpen: () => void;
-}) {
-  const refresh = useRefreshHnrPlugin(plugin.id);
-  return (
-    <div
-      className="card"
-      style={{ border: "1px solid var(--border, #333)" }}
-    >
-      <button
-        type="button"
-        onClick={onOpen}
-        style={{
-          textAlign: "left",
-          cursor: "pointer",
-          width: "100%",
-          background: "transparent",
-          border: 0,
-          color: "inherit",
-          padding: 0,
-        }}
-      >
-        <div style={{ display: "flex", justifyContent: "space-between" }}>
-          <strong>{plugin.displayName}</strong>
-          <span>{plugin.enabled ? "Enabled" : "Disabled"}</span>
-        </div>
-        <div style={{ fontSize: "0.85rem", color: "var(--text-muted, #888)" }}>
-          {plugin.hosts.join(", ")} · {plugin.lastRowCount} row(s) ·{" "}
-          {plugin.lastHealth || "never scraped"}
-        </div>
-      </button>
-      {plugin.enabled ? (
-        <div style={{ marginTop: "0.75rem" }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => refresh.mutate()}
-            disabled={refresh.isPending}
-          >
-            {refresh.isPending ? "Refreshing..." : "Refresh now"}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function HnrQueueTable({
-  items,
-  plugins,
-}: {
-  items: Array<{
-    id: number;
-    pluginId: string;
-    name: string;
-    state: string;
-    remainingLabel: string;
-    ratio?: number | null;
-    lastActionAt?: string | null;
-  }>;
-  plugins: Array<{
-    displayName: string;
-    enabled: boolean;
-    lastRowCount: number;
-  }>;
-}) {
-  const enabled = plugins.filter((plugin) => plugin.enabled);
-  const found = enabled.filter((plugin) => plugin.lastRowCount > 0);
-  const emptyMessage =
-    found.length > 0
-      ? `${found.map((plugin) => plugin.displayName).join(", ")} found ${found.reduce((sum, plugin) => sum + plugin.lastRowCount, 0)} HnR torrent(s). Click Refresh now to add them to this queue.`
-      : enabled.length > 0
-        ? "Enabled plugins have not been refreshed yet. Open the plugin, paste a cookie if needed, then click Refresh now."
-        : "No obligated torrents yet. Enable a plugin, paste a site cookie, Save, then Refresh now.";
-
-  return (
-    <div className="card" style={{ marginBottom: "1.5rem" }}>
-      <h2 style={{ marginTop: 0 }}>HnR queue</h2>
-      {items.length === 0 ? (
-        <p>{emptyMessage}</p>
-      ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table className="table" style={{ width: "100%" }}>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Plugin</th>
-                <th>Remaining</th>
-                <th>Ratio</th>
-                <th>Last action</th>
-                <th>State</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.name}</td>
-                  <td>{item.pluginId}</td>
-                  <td>{item.remainingLabel}</td>
-                  <td>{item.ratio ?? "-"}</td>
-                  <td>{item.lastActionAt || "-"}</td>
-                  <td>{item.state}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
+  return <HnrPluginCatalog plugins={pluginList} onOpen={setSelectedId} />;
 }
 
 function HnrPluginPage({
@@ -253,12 +102,20 @@ function HnrPluginPage({
           margin: "1rem 0",
         }}
       >
-        <div>
-          <h2 style={{ margin: 0 }}>{data.displayName}</h2>
-          <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted, #888)" }}>
-            {health}
-            {data.lastScrapedAt ? ` · last scrape ${data.lastScrapedAt}` : ""}
-          </p>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+          <HnrFavicon
+            pluginId={data.id}
+            displayName={data.displayName}
+            faviconUrl={data.faviconUrl}
+            size={28}
+          />
+          <div>
+            <h2 style={{ margin: 0 }}>{data.displayName}</h2>
+            <p style={{ margin: "0.25rem 0 0", color: "var(--text-muted, #888)" }}>
+              {health}
+              {data.lastScrapedAt ? ` · last scrape ${data.lastScrapedAt}` : ""}
+            </p>
+          </div>
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
           <button

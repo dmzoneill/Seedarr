@@ -19,6 +19,7 @@ import {
 import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../context/ToastContext";
 import { apiClient } from "../api/client";
+import { useHnrPlugins } from "../api/hnr";
 import { formatBytes } from "../utils/formatters";
 import MediaArtwork from "./MediaArtwork";
 import { trackModalOpen } from "../utils/analytics";
@@ -74,6 +75,9 @@ export function CommandPalette({
   const { data: torrents } = useTorrents();
   const { data: history } = useDownloadHistory();
   const { data: generalConfig } = useGeneralConfig();
+  const { data: hnrPlugins } = useHnrPlugins();
+  const hnrEnabled =
+    Array.isArray(hnrPlugins) && hnrPlugins.some((plugin) => plugin.enabled);
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -138,6 +142,16 @@ export function CommandPalette({
         subtitle: "Active torrents, seed list, filtering and management",
         icon: "📦",
       },
+      ...(hnrEnabled
+        ? [
+            {
+              path: "/hnr",
+              title: "Hit and Run",
+              subtitle: "Tracker HnR queue, remaining seed time, and must-seed locks",
+              icon: "📌",
+            },
+          ]
+        : []),
       {
         path: "/activity/history",
         title: "Download History",
@@ -233,6 +247,11 @@ export function CommandPalette({
         path: "/settings/connections",
         title: "Arr Connections",
         subtitle: "Sonarr, Radarr and Lidarr media enrichments",
+      },
+      {
+        path: "/settings/hnr",
+        title: "Hit and Run Plugins",
+        subtitle: "Private tracker HnR cookies, parsed lists, and debug",
       },
       {
         path: "/settings/network",
@@ -555,6 +574,7 @@ export function CommandPalette({
     torrents,
     history,
     generalConfig,
+    hnrEnabled,
     theme,
     toggleTheme,
     navigate,

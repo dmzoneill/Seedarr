@@ -101,6 +101,7 @@ const id = {
   nav: {
     dashboard: "Dasbor",
     torrents: "Torrent",
+    hnr: "Hit and Run",
     history: "Riwayat",
     addTorrent: "Tambah Torrent",
     activity: "Aktivitas",

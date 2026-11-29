@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
+- feat(hnr): list and card layouts with plugin stats and cached tracker favicons, plus a main-menu HnR queue with posters that appears when a plugin is enabled
 - feat(ui): public/private swarm type filter on the torrents page, matching Leecharr
 - feat(hnr): generic Hit and Run plugin engine, must-seed lock above inbuilt ratio/time, per-plugin settings/list/debug page, and torrent HnR columns
 - feat(hnr): BTN Hit and Runs plugin that parses the tracker HnR page into the must-seed queue

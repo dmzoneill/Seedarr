@@ -101,6 +101,7 @@ const ar = {
   nav: {
     dashboard: "لوحة التحكم",
     torrents: "التورنت",
+    hnr: "Hit and Run",
     history: "السجل",
     addTorrent: "إضافة تورنت",
     activity: "النشاط",

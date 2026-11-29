@@ -101,6 +101,7 @@ const ru = {
   nav: {
     dashboard: "Панель",
     torrents: "Торренты",
+    hnr: "Hit and Run",
     history: "История",
     addTorrent: "Добавить торрент",
     activity: "Активность",

@@ -101,6 +101,7 @@ const es = {
   nav: {
     dashboard: "Panel de control",
     torrents: "Torrents",
+    hnr: "Hit and Run",
     history: "Historial",
     addTorrent: "Añadir Torrent",
     activity: "Actividad",

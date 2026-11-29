@@ -101,6 +101,7 @@ const ta = {
   nav: {
     dashboard: "டாஷ்போர்டு",
     torrents: "டொரண்டுகள்",
+    hnr: "Hit and Run",
     history: "வரலாறு",
     addTorrent: "டொரண்ட் சேர்",
     activity: "செயல்பாடு",

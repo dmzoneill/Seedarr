@@ -30,6 +30,27 @@ export interface HnrPluginSettings {
   extra: Record<string, string>;
 }
 
+export interface HnrPluginStats {
+  lastRowCount: number;
+  obligatedCount: number;
+  missingCount: number;
+  filesMissingCount: number;
+  needsReviewCount: number;
+  queueCount: number;
+  lastScrapedAt?: string | null;
+  lastHealth?: string | null;
+  lastError?: string | null;
+  lastHttpStatus?: number | null;
+  lastDurationMs?: number | null;
+  pollIntervalMinutes: number;
+  autoAddTorrent: boolean;
+  autoDownloadPayload: boolean;
+  cookiePresent: boolean;
+  clearanceMode?: string | null;
+  requiredSeedSeconds?: number | null;
+  requiredRatio?: number | null;
+}
+
 export interface HnrPluginCatalogItem {
   id: string;
   displayName: string;
@@ -42,6 +63,10 @@ export interface HnrPluginCatalogItem {
   lastError?: string | null;
   cookiePresent: boolean;
   hasPassword: boolean;
+  siteUrl?: string | null;
+  faviconUrl?: string | null;
+  pollIntervalMinutes?: number;
+  stats?: HnrPluginStats | null;
 }
 
 export interface HnrPluginDetail extends HnrPluginCatalogItem {
@@ -134,6 +159,28 @@ export interface HnrQueueItem {
   requiredSeedSeconds: number;
   ratio?: number | null;
   lastActionAt?: string | null;
+  lastSyncedAt?: string | null;
+  pluginDisplayName?: string | null;
+  pluginFaviconUrl?: string | null;
+  trackerHost?: string | null;
+  externalId?: string | null;
+  infoHash?: string | null;
+  torrentStatus?: string | null;
+  category?: string | null;
+  sizeBytes?: number | null;
+  uploaded?: number | null;
+  downloaded?: number | null;
+  torrentRatio?: number | null;
+  seedingTime?: number | null;
+  progress?: number | null;
+  posterUrl?: string | null;
+  fanartUrl?: string | null;
+  mediaTitle?: string | null;
+  year?: number | null;
+  overview?: string | null;
+  rating?: number | null;
+  genres?: string[] | null;
+  source?: string | null;
 }
 
 export function useHnrPlugins() {

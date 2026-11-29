@@ -49,6 +49,7 @@ import DeveloperIssues from "./pages/DeveloperIssues";
 import ApiDocsPage from "./pages/ApiDocsPage";
 import DownloadClientTorrents from "./pages/DownloadClientTorrents";
 import { AutomationPage } from "./pages/AutomationPage";
+import HnrQueue from "./pages/HnrQueue";
 import LoginPage from "./pages/LoginPage";
 import StatusBar from "./components/StatusBar";
 import ToastContainer from "./components/Toast";
@@ -83,6 +84,7 @@ import {
   DownloadAgentIcon,
   AutomationIcon,
   CodeIcon,
+  HnrIcon,
 } from "./components/icons/NavIcons";
 import {
   ActivityIcon,
@@ -103,6 +105,7 @@ import {
 } from "./components/icons/AppIcons";
 import { useTheme } from "./context/ThemeContext";
 import { useGeneralConfig, useDownloadClients } from "./api/hooks";
+import { useHnrPlugins } from "./api/hnr";
 import {
   useTranslation,
   useI18nStore,
@@ -558,6 +561,10 @@ function App() {
     }
   }, [generalConfig]);
   const { data: downloadClients } = useDownloadClients();
+  const { data: hnrPlugins } = useHnrPlugins();
+  const hnrEnabled =
+    Array.isArray(hnrPlugins) && hnrPlugins.some((plugin) => plugin.enabled);
+  const isHnrRoute = location.pathname === "/hnr" || location.pathname.startsWith("/hnr/");
   const [showApiKey, setShowApiKey] = useState(false);
   const [unmaskedApiKey, setUnmaskedApiKey] = useState<string | null>(null);
 
@@ -858,6 +865,17 @@ function App() {
                 </NavLink>
               )}
             </>
+          )}
+
+          {hnrEnabled && (
+            <NavLink
+              to="/hnr"
+              className={`sidebar-nav-item ${isHnrRoute ? "active" : ""}`}
+              title={t("nav.hnr", undefined, "Hit and Run")}
+            >
+              <HnrIcon />{" "}
+              <span>{t("nav.hnr", undefined, "Hit and Run")}</span>
+            </NavLink>
           )}
 
           {/* Activity Top-Level with Historical Downloads, Download Agents, & Metrics */}
@@ -1658,6 +1676,7 @@ function App() {
                 element={<Navigate to="/torrents/add" replace />}
               />
               <Route path="/torrents/:id" element={<TorrentDetails />} />
+              <Route path="/hnr" element={<HnrQueue />} />
 
               <Route
                 path="/activity"

@@ -24,6 +24,8 @@ public abstract class HnrPluginBase : IHnrPlugin, IDisposable
 
     public abstract string DefaultHnrUrl { get; }
 
+    public virtual string SiteUrl => HnrSiteUrl.FromHnrUrl(DefaultHnrUrl);
+
     public abstract HnrClearanceRule DefaultClearanceRule { get; }
 
     public virtual IReadOnlyList<HnrSettingsField> ExtraSettingsSchema => Array.Empty<HnrSettingsField>();

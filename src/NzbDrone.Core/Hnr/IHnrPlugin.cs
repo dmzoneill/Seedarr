@@ -12,6 +12,8 @@ public interface IHnrPlugin
 
     string DefaultHnrUrl { get; }
 
+    string SiteUrl { get; }
+
     HnrClearanceRule DefaultClearanceRule { get; }
 
     IReadOnlyList<HnrSettingsField> ExtraSettingsSchema { get; }

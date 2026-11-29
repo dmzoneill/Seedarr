@@ -101,6 +101,7 @@ const ko = {
   nav: {
     dashboard: "대시보드",
     torrents: "토렌트",
+    hnr: "Hit and Run",
     history: "히스토리",
     addTorrent: "토렌트 추가",
     activity: "활동",

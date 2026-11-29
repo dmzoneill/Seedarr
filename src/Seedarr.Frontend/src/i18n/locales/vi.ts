@@ -101,6 +101,7 @@ const vi = {
   nav: {
     dashboard: "Bảng điều khiển",
     torrents: "Torrent",
+    hnr: "Hit and Run",
     history: "Lịch sử",
     addTorrent: "Thêm Torrent",
     activity: "Hoạt động",

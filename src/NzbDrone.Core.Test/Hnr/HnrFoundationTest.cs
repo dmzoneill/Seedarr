@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Microsoft.AspNetCore.Mvc;
 using NSubstitute;
 using NUnit.Framework;
 using NzbDrone.Core.Hnr;
+using NzbDrone.Core.Hnr.Plugins;
+using NzbDrone.Core.MediaEnrichment;
 using NzbDrone.Core.Seeding;
 using NzbDrone.Core.Tags;
 using NzbDrone.Core.Torrents;
@@ -339,6 +342,7 @@ public class HnrCoordinatorTest
         public string DisplayName => "Fake";
         public IReadOnlyList<string> Hosts => new[] { "fake.example" };
         public string DefaultHnrUrl => "https://example.com/hnr";
+        public string SiteUrl => "https://example.com";
         public HnrClearanceRule DefaultClearanceRule => HnrClearanceRule.Time(3600);
         public IReadOnlyList<HnrSettingsField> ExtraSettingsSchema => Array.Empty<HnrSettingsField>();
         public IReadOnlyList<HnrListColumn> ListColumns => new[] { HnrListColumn.From("name", "Name") };
@@ -466,6 +470,147 @@ public class HnrSecretMaskerTest
         Assert.That(redacted, Does.Contain("torrent_pass=********"));
         Assert.That(redacted, Does.Not.Contain("secretkey"));
         Assert.That(redacted, Does.Not.Contain("pass123"));
+    }
+}
+
+[TestFixture]
+public class HnrSiteUrlTest
+{
+    [Test]
+    public void btn_and_ipt_expose_site_origins()
+    {
+        Assert.That(new BtnHnrPlugin().SiteUrl, Is.EqualTo("https://broadcasthe.net"));
+        Assert.That(new IpTorrentsHnrPlugin().SiteUrl, Is.EqualTo("https://www.iptorrents.com"));
+        Assert.That(HnrSiteUrl.FaviconApiPath("iptorrents"), Is.EqualTo("/api/v1/hnr/plugins/iptorrents/favicon"));
+    }
+}
+
+[TestFixture]
+public class HnrFaviconServiceTest
+{
+    private sealed class StubDownloader : IHnrFaviconDownloader
+    {
+        public Dictionary<string, (byte[] Bytes, string Type)> Responses { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool TryDownload(Uri url, out byte[] bytes, out string contentType)
+        {
+            if (Responses.TryGetValue(url.ToString(), out var found))
+            {
+                bytes = found.Bytes;
+                contentType = found.Type;
+                return true;
+            }
+
+            bytes = null;
+            contentType = null;
+            return false;
+        }
+    }
+
+    [Test]
+    public void sniffs_png_and_rejects_html()
+    {
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A };
+        Assert.That(HnrFaviconService.TryAccept(png, "application/octet-stream", out var accepted), Is.True);
+        Assert.That(accepted.ContentType, Is.EqualTo("image/png"));
+        Assert.That(HnrFaviconService.TryAccept(System.Text.Encoding.UTF8.GetBytes("<html></html>"), "text/html", out _), Is.False);
+    }
+
+    [Test]
+    public void allows_same_site_and_google_favicon_hosts_only()
+    {
+        var origin = new Uri("https://www.iptorrents.com");
+        Assert.That(HnrFaviconService.IsAllowedFaviconUrl(new Uri("https://www.iptorrents.com/favicon.ico"), origin), Is.True);
+        Assert.That(HnrFaviconService.IsAllowedFaviconUrl(new Uri("https://www.google.com/s2/favicons?domain=iptorrents.com&sz=64"), origin), Is.True);
+        Assert.That(HnrFaviconService.IsAllowedFaviconUrl(new Uri("https://evil.example/favicon.ico"), origin), Is.False);
+    }
+
+    [Test]
+    public void caches_downloaded_favicon_bytes()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "seedarr-hnr-favicon-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        try
+        {
+            var plugin = new IpTorrentsHnrPlugin();
+            var registry = new HnrPluginRegistry(new IHnrPlugin[] { plugin });
+            var folders = Substitute.For<IAppFolderInfo>();
+            folders.AppDataFolder.Returns(temp);
+            var downloader = new StubDownloader();
+            var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00 };
+            downloader.Responses["https://www.iptorrents.com/favicon.ico"] = (png, "image/png");
+            var service = new HnrFaviconService(registry, folders, downloader);
+
+            var first = service.GetOrFetch("iptorrents");
+            Assert.That(first?.ContentType, Is.EqualTo("image/png"));
+            downloader.Responses.Clear();
+            var cached = service.GetOrFetch("iptorrents");
+            Assert.That(cached?.Bytes, Is.EqualTo(png));
+        }
+        finally
+        {
+            Directory.Delete(temp, true);
+        }
+    }
+}
+
+[TestFixture]
+public class HnrQueueResourceTest
+{
+    [Test]
+    public void catalog_includes_stats_and_queue_includes_metadata()
+    {
+        var plugin = Substitute.For<IHnrPlugin>();
+        plugin.Id.Returns("iptorrents");
+        plugin.DisplayName.Returns("IPTorrents");
+        plugin.Hosts.Returns(new[] { "ssl.empirehost.me" });
+        plugin.DefaultHnrUrl.Returns("https://www.iptorrents.com/seeding_required.php");
+        plugin.SiteUrl.Returns("https://www.iptorrents.com");
+        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.TimeOrRatio(336 * 3600, 1.0));
+        plugin.ExtraSettingsSchema.Returns(Array.Empty<HnrSettingsField>());
+        plugin.ListColumns.Returns(Array.Empty<HnrListColumn>());
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.GetAll().Returns(new[] { plugin });
+        registry.Get("iptorrents").Returns(plugin);
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.All().Returns(new[]
+        {
+            new HnrPluginInstance { PluginId = "iptorrents", Enabled = true, LastRowCount = 1, LastHealth = "ok", Cookie = "uid=1" }
+        });
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        coordinator.GetPluginDisplayName("iptorrents").Returns("IPTorrents");
+        coordinator.GetQueue().Returns(new List<HnrObligation>
+        {
+            new()
+            {
+                Id = 9,
+                PluginId = "iptorrents",
+                Name = "Clayface 2026",
+                TorrentId = 4,
+                RemainingSeedSeconds = 3600,
+                RequiredSeedSeconds = 336 * 3600,
+                StateEnum = HnrObligationState.Obligated
+            }
+        });
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.Get(4).Returns(new Torrent { Id = 4, Name = "Clayface 2026", Category = "Movies", TotalSize = 1234, Ratio = 0.2, Status = TorrentStatus.Seeding });
+        var media = Substitute.For<IMediaEnrichmentService>();
+        media.GetMetadata(4).Returns(new TorrentMediaMetadata { TorrentId = 4, Title = "Clayface", Year = 2026, PosterUrl = "https://example.com/poster.jpg", Overview = "A movie." });
+        var controller = new HnrPluginController(registry, instances, coordinator, torrents: torrents, media: media);
+
+        var catalog = (controller.GetAll().Result as OkObjectResult)?.Value as List<HnrPluginCatalogResource>;
+        Assert.That(catalog, Is.Not.Null);
+        Assert.That(catalog[0].FaviconUrl, Does.Contain("/hnr/plugins/iptorrents/favicon"));
+        Assert.That(catalog[0].Stats.ObligatedCount, Is.EqualTo(1));
+        Assert.That(catalog[0].Stats.QueueCount, Is.EqualTo(1));
+
+        var queue = (controller.Queue().Result as OkObjectResult)?.Value as List<HnrQueueItemResource>;
+        Assert.That(queue, Is.Not.Null);
+        Assert.That(queue[0].MediaTitle, Is.EqualTo("Clayface"));
+        Assert.That(queue[0].Year, Is.EqualTo(2026));
+        Assert.That(queue[0].PosterUrl, Is.EqualTo("https://example.com/poster.jpg"));
+        Assert.That(queue[0].Category, Is.EqualTo("Movies"));
+        Assert.That(queue[0].PluginDisplayName, Is.EqualTo("IPTorrents"));
     }
 }
 

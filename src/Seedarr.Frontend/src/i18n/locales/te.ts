@@ -101,6 +101,7 @@ const te = {
   nav: {
     dashboard: "డాష్‌బోర్డ్",
     torrents: "టొరెంట్లు",
+    hnr: "Hit and Run",
     history: "చరిత్ర",
     addTorrent: "టొరెంట్ జోడించు",
     activity: "కార్యాచరణ",

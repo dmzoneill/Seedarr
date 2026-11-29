@@ -27,6 +27,53 @@ public class HnrPluginCatalogResource
     public bool CookiePresent { get; set; }
 
     public bool HasPassword { get; set; }
+
+    public string SiteUrl { get; set; }
+
+    public string FaviconUrl { get; set; }
+
+    public int PollIntervalMinutes { get; set; }
+
+    public HnrPluginStatsResource Stats { get; set; }
+}
+
+public class HnrPluginStatsResource
+{
+    public int LastRowCount { get; set; }
+
+    public int ObligatedCount { get; set; }
+
+    public int MissingCount { get; set; }
+
+    public int FilesMissingCount { get; set; }
+
+    public int NeedsReviewCount { get; set; }
+
+    public int QueueCount { get; set; }
+
+    public DateTime? LastScrapedAt { get; set; }
+
+    public string LastHealth { get; set; }
+
+    public string LastError { get; set; }
+
+    public int? LastHttpStatus { get; set; }
+
+    public long? LastDurationMs { get; set; }
+
+    public int PollIntervalMinutes { get; set; }
+
+    public bool AutoAddTorrent { get; set; }
+
+    public bool AutoDownloadPayload { get; set; }
+
+    public bool CookiePresent { get; set; }
+
+    public string ClearanceMode { get; set; }
+
+    public long? RequiredSeedSeconds { get; set; }
+
+    public double? RequiredRatio { get; set; }
 }
 
 public class HnrPluginDetailResource : HnrPluginCatalogResource
@@ -136,4 +183,48 @@ public class HnrQueueItemResource
     public double? Ratio { get; set; }
 
     public DateTime? LastActionAt { get; set; }
+
+    public DateTime LastSyncedAt { get; set; }
+
+    public string PluginDisplayName { get; set; }
+
+    public string PluginFaviconUrl { get; set; }
+
+    public string TrackerHost { get; set; }
+
+    public string ExternalId { get; set; }
+
+    public string InfoHash { get; set; }
+
+    public string TorrentStatus { get; set; }
+
+    public string Category { get; set; }
+
+    public long? SizeBytes { get; set; }
+
+    public long? Uploaded { get; set; }
+
+    public long? Downloaded { get; set; }
+
+    public double? TorrentRatio { get; set; }
+
+    public long? SeedingTime { get; set; }
+
+    public double? Progress { get; set; }
+
+    public string PosterUrl { get; set; }
+
+    public string FanartUrl { get; set; }
+
+    public string MediaTitle { get; set; }
+
+    public int? Year { get; set; }
+
+    public string Overview { get; set; }
+
+    public double? Rating { get; set; }
+
+    public List<string> Genres { get; set; }
+
+    public string Source { get; set; }
 }

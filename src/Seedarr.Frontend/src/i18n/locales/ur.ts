@@ -101,6 +101,7 @@ const ur = {
   nav: {
     dashboard: "ڈیش بورڈ",
     torrents: "ٹورینٹس",
+    hnr: "Hit and Run",
     history: "تاریخچہ",
     addTorrent: "ٹورینٹ شامل کریں",
     activity: "سرگرمی",

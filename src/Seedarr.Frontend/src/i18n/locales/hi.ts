@@ -101,6 +101,7 @@ const hi = {
   nav: {
     dashboard: "डैशबोर्ड",
     torrents: "टोरेंट",
+    hnr: "Hit and Run",
     history: "इतिहास",
     addTorrent: "टोरेंट जोड़ें",
     activity: "गतिविधि",

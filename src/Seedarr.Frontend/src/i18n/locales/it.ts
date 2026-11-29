@@ -101,6 +101,7 @@ const it = {
   nav: {
     dashboard: "Dashboard",
     torrents: "Torrent",
+    hnr: "Hit and Run",
     history: "Cronologia",
     addTorrent: "Aggiungi Torrent",
     activity: "Attività",

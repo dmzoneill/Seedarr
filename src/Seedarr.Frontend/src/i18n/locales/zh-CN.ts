@@ -101,6 +101,7 @@ const zhCN = {
   nav: {
     dashboard: "仪表盘",
     torrents: "种子",
+    hnr: "Hit and Run",
     history: "历史记录",
     addTorrent: "添加种子",
     activity: "动态",

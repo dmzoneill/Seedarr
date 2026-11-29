@@ -101,6 +101,7 @@ const tr = {
   nav: {
     dashboard: "Kontrol Paneli",
     torrents: "Torrentler",
+    hnr: "Hit and Run",
     history: "Geçmiş",
     addTorrent: "Torrent Ekle",
     activity: "Etkinlik",

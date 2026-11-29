@@ -101,6 +101,7 @@ const ja = {
   nav: {
     dashboard: "ダッシュボード",
     torrents: "トレント",
+    hnr: "Hit and Run",
     history: "履歴",
     addTorrent: "トレント追加",
     activity: "アクティビティ",
