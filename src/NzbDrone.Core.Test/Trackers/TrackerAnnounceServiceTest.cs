@@ -2250,7 +2250,8 @@ public class TrackerAnnounceServiceTest
 
         Assert.That(stopped.Result.FailureReason, Is.Not.EqualTo("Already announcing"));
         Assert.That(events.ToArray(), Is.EqualTo(new[] { AnnounceEvent.Started, AnnounceEvent.Stopped }));
-    
+    }
+
     [Test]
     public void AnnounceTorrent_force_re_enables_failure_disabled_trackers()
     {
@@ -2519,5 +2520,4 @@ public class TrackerAnnounceServiceTest
         Assert.That(result.Success, Is.True);
         _multiTracker.Received(1).Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>());
     }
-}
 }

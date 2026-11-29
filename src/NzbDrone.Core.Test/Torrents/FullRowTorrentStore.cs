@@ -109,7 +109,7 @@ internal sealed class FullRowTorrentStore : ITorrentService
 
     public Torrent UpdateUserFields(Torrent torrent) => throw new NotSupportedException();
 
-    public void Delete(int id, bool deleteFiles = false)
+    public void Delete(int id, bool deleteFiles = false, bool overrideHnr = false)
     {
         lock (_gate)
         {
@@ -117,11 +117,11 @@ internal sealed class FullRowTorrentStore : ITorrentService
         }
     }
 
-    public void DeleteMany(List<int> torrentIds, bool deleteFiles = false)
+    public void DeleteMany(List<int> torrentIds, bool deleteFiles = false, bool overrideHnr = false)
     {
         foreach (var id in torrentIds ?? new List<int>())
         {
-            Delete(id);
+            Delete(id, deleteFiles, overrideHnr);
         }
     }
 
@@ -133,7 +133,7 @@ internal sealed class FullRowTorrentStore : ITorrentService
 
     public Torrent Start(int id) => throw new NotSupportedException();
 
-    public Torrent Pause(int id, string reason = null)
+    public Torrent Pause(int id, string reason = null, bool overrideHnr = false)
     {
         lock (_gate)
         {
