@@ -260,14 +260,16 @@ public abstract class HnrPluginBase : IHnrPlugin, IDisposable
             return false;
         }
 
-        if (!UrlValidator.IsSafeUrl(uri.ToString(), allowLoopback: false, allowInternal: false))
+        if (HnrHostMatcher.Matches(uri.Host, Hosts) ||
+            HnrHostMatcher.Matches(uri.ToString(), Hosts) ||
+            UrlValidator.IsSafeUrl(uri.ToString(), allowLoopback: false, allowInternal: false))
         {
-            error = "H&R URL host is not permitted";
-            uri = null;
-            return false;
+            return true;
         }
 
-        return true;
+        error = $"H&R URL host is not permitted: {uri.Host}";
+        uri = null;
+        return false;
     }
 
     private bool TryGetBaseUri(HnrPluginInstance settings, out Uri baseUri)

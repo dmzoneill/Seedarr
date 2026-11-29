@@ -127,7 +127,7 @@ public class IpTorrentsHnrPluginTest
         Assert.That(clayface.RemainingSeedSeconds, Is.EqualTo((336 * 3600) - (long)(0.3 * 3600)));
         Assert.That(clayface.Ratio, Is.EqualTo(0).Within(0.001));
         Assert.That(clayface.DownloadedBytes, Is.EqualTo((long)(3.70 * 1024 * 1024 * 1024)));
-        Assert.That(clayface.DownloadUrl, Does.Contain("/download.php/7883571/"));
+        Assert.That(clayface.DownloadUrl, Does.Contain("/download.php/7883571"));
         Assert.That(clayface.ClearanceRule.Mode, Is.EqualTo(HnrClearanceMode.TimeOrRatio));
         Assert.That(clayface.ClearanceRule.RequiredRatio, Is.EqualTo(1.0));
         Assert.That(clayface.LastActionAt, Is.Not.Null);
@@ -178,7 +178,7 @@ public class IpTorrentsHnrPluginTest
         Assert.That(movie.RequiredSeedSeconds, Is.EqualTo(336 * 3600));
         Assert.That(movie.RemainingSeedSeconds, Is.EqualTo((336 * 3600) - ((13 * 24 * 3600) + (4 * 3600))));
         Assert.That(movie.Ratio, Is.EqualTo(0.12).Within(0.001));
-        Assert.That(movie.DownloadUrl, Does.Contain("/download.php/111222/"));
+        Assert.That(movie.DownloadUrl, Does.Contain("/download.php/111222"));
 
         var show = rows[1];
         Assert.That(show.Name, Does.Contain("Show.S01E01"));
@@ -186,7 +186,7 @@ public class IpTorrentsHnrPluginTest
         Assert.That(show.CurrentSeedSeconds, Is.EqualTo((2 * 24 * 3600) + (3 * 3600)));
         Assert.That(show.RequiredSeedSeconds, Is.EqualTo(14 * 24 * 3600));
         Assert.That(show.RemainingSeedSeconds, Is.EqualTo((14 * 24 * 3600) - ((2 * 24 * 3600) + (3 * 3600))));
-        Assert.That(show.DownloadUrl, Does.Contain("/download.php/333444/"));
+        Assert.That(show.DownloadUrl, Does.Contain("/download.php/333444"));
     }
 
     [Test]
