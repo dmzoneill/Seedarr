@@ -411,4 +411,28 @@ public class AddTorrentCommandExecutorTest
             f.TorrentId == 108 && f.Path == "folder/file3.txt" &&
             f.PieceOffset == 4 && f.PieceCount == 1));
     }
+
+    [Test]
+    public void Execute_should_set_save_path_from_config_and_honor_autostart_override()
+    {
+        _configService.DefaultSavePath.Returns("/downloads");
+        _configService.AutoStart.Returns(true);
+
+        var command = new AddTorrentCommand { FilePath = "/path/to/hnr.torrent", AutoStart = false };
+        var parsed = new ParsedTorrent
+        {
+            Name = "Clayface",
+            InfoHash = "hnrhash",
+            TotalSize = 1000
+        };
+
+        _parser.Parse("/path/to/hnr.torrent").Returns(parsed);
+        _torrentService.GetByInfoHash("hnrhash").Returns((Torrent)null);
+        _torrentService.Add(Arg.Any<Torrent>()).Returns(new Torrent { Id = 300, Name = "Clayface" });
+
+        _subject.Execute(command);
+
+        _torrentService.Received(1).Add(Arg.Is<Torrent>(t =>
+            t.SavePath == "/downloads" && t.Status == TorrentStatus.Stopped));
+    }
 }

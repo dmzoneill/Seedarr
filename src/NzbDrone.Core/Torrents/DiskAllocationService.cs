@@ -51,6 +51,12 @@ public class DiskAllocationService : IDiskAllocationService
                 ? torrent.SavePath
                 : (_configService?.DefaultSavePath ?? _configService?.TorrentSaveDirectory ?? string.Empty));
 
+        if (string.IsNullOrWhiteSpace(targetDirectory))
+        {
+            _logger.Warn("No save path configured; skipping disk preallocation for torrent '{0}'", torrent.Name);
+            return;
+        }
+
         var fileList = files ?? torrent.Files;
 
         // Check drive free space via IDiskSpaceService

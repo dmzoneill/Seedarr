@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NLog;
 using NzbDrone.Core.Configuration;
@@ -100,13 +101,15 @@ public class AddTorrentCommandExecutor : IExecute<AddTorrentCommand>
             IsPrivate = parsed.IsPrivate,
             TrackerUrl = parsed.AnnounceUrl,
             SourcePath = command.FilePath,
+            SavePath = ResolveSavePath(),
             DateAdded = DateTime.UtcNow,
             Progress = command.Progress ?? 0.0,
             ForceCompleted = command.ForceCompleted ?? false
         };
 
         var initialStatus = TorrentStatus.Stopped;
-        if (_configService.AutoStart)
+        var autoStart = command.AutoStart ?? _configService.AutoStart;
+        if (autoStart)
         {
             initialStatus = (torrent.Progress >= 1.0 || torrent.ForceCompleted)
                 ? TorrentStatus.Seeding
@@ -201,5 +204,44 @@ public class AddTorrentCommandExecutor : IExecute<AddTorrentCommand>
         }
 
         _logger.Info("Added torrent: {0} ({1})", added.Name, added.InfoHash);
+    }
+
+    private string ResolveSavePath()
+    {
+        var savePath = FirstNonEmpty(_configService?.DefaultSavePath, _configService?.TorrentSaveDirectory);
+        if (!string.IsNullOrWhiteSpace(savePath))
+        {
+            return savePath;
+        }
+
+        if (Directory.Exists("/downloads"))
+        {
+            return "/downloads";
+        }
+
+        if (Directory.Exists("/data"))
+        {
+            return "/data";
+        }
+
+        return null;
+    }
+
+    private static string FirstNonEmpty(params string[] values)
+    {
+        if (values == null)
+        {
+            return null;
+        }
+
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value;
+            }
+        }
+
+        return null;
     }
 }

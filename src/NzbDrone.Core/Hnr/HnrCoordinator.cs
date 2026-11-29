@@ -289,7 +289,11 @@ public class HnrCoordinator : IHnrCoordinator
         try
         {
             File.WriteAllBytes(path, bytes);
-            _addTorrent.Execute(new AddTorrentCommand { FilePath = path });
+            _addTorrent.Execute(new AddTorrentCommand
+            {
+                FilePath = path,
+                AutoStart = AllowPayloadDownload(instance, row, null)
+            });
             var added = !string.IsNullOrWhiteSpace(row.InfoHash)
                 ? _torrentService?.GetByInfoHash(row.InfoHash)
                 : _torrentService?.GetAll().OrderByDescending(t => t.Id).FirstOrDefault();
