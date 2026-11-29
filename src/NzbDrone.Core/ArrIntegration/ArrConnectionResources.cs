@@ -13,9 +13,10 @@ namespace NzbDrone.Core.ArrIntegration;
 
 public static class ArrConnectionResources
 {
+    public const int MaxHistoryPages = 20;
+
     // Declared before the clients so the static initializers below see it.
     public static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
-    public const int MaxHistoryPages = 20;
 
     public static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
