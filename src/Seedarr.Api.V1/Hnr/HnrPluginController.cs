@@ -10,7 +10,6 @@ using Seedarr.Http;
 namespace Seedarr.Api.V1.Hnr;
 
 [V1ApiController("hnr")]
-[Route("api/v1/hnr")]
 public class HnrPluginController : ControllerBase
 {
     private readonly IHnrPluginRegistry _registry;
