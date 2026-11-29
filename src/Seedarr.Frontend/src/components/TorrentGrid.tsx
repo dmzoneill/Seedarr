@@ -11,6 +11,7 @@ import {
   useRecheckTorrent,
   useMoveTorrentQueue,
   useArrConnections,
+  useDownloadHistory,
 } from "../api/hooks";
 import {
   formatBytes,
@@ -20,6 +21,10 @@ import {
   formatEta,
 } from "../utils/formatters";
 import { getMediaDeepLink } from "../utils/arrLinks";
+import {
+  buildSeriesPosterIndex,
+  resolveTorrentPoster,
+} from "../utils/seriesPoster";
 import { filterTorrents } from "../utils/filterUtils";
 import { usePermissions } from "../hooks/usePermissions";
 import TorrentContextMenu from "./TorrentContextMenu";
@@ -68,6 +73,7 @@ export interface TorrentGridProps {
   stateFilter?: string;
   trackerFilter?: string;
   categoryFilter?: string;
+  privacyFilter?: string;
   tagFilter?: string;
   selectedTagIds?: number[] | Set<number>;
   tagMatchMode?: "AND" | "OR";
@@ -84,6 +90,7 @@ function TorrentGrid({
   stateFilter,
   trackerFilter,
   categoryFilter,
+  privacyFilter,
   tagFilter,
   selectedTagIds,
   tagMatchMode,
@@ -98,6 +105,8 @@ function TorrentGrid({
   const { data: fetchedTorrents, isLoading, isError } = useTorrents();
   const torrents = propTorrents ?? fetchedTorrents;
   const { data: arrConnections } = useArrConnections();
+  const { data: history } = useDownloadHistory();
+  const seriesPosters = useMemo(() => buildSeriesPosterIndex(history), [history]);
   const startSeeding = useStartSeeding();
   const stopSeeding = useStopSeeding();
   const deleteTorrent = useDeleteTorrent();
@@ -128,6 +137,7 @@ function TorrentGrid({
       stateFilter,
       trackerFilter,
       categoryFilter,
+      privacyFilter,
       tagFilter,
       selectedTagIds,
       tagMatchMode,
@@ -139,6 +149,7 @@ function TorrentGrid({
     stateFilter,
     trackerFilter,
     categoryFilter,
+    privacyFilter,
     tagFilter,
     selectedTagIds,
     tagMatchMode,
@@ -434,7 +445,7 @@ function TorrentGrid({
               }}
             >
               <MediaArtwork
-                src={torrent.posterUrl}
+                src={resolveTorrentPoster(torrent, undefined, seriesPosters)}
                 alt={displayTitle}
                 title={displayTitle}
                 category={torrent.source || undefined}

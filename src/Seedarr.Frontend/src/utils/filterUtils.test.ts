@@ -82,6 +82,7 @@ void describe("filterUtils: filterTorrents", () => {
       trackerUrl: "https://tracker.archlinux.org/announce",
       category: "Arch",
       label: "ISO",
+      isPrivate: true,
     }),
     createMockTorrent({
       id: 4,
@@ -91,6 +92,7 @@ void describe("filterUtils: filterTorrents", () => {
       trackers: [],
       category: null,
       label: null,
+      isPrivate: true,
     }),
   ];
 
@@ -109,6 +111,25 @@ void describe("filterUtils: filterTorrents", () => {
     );
 
     const all = filterTorrents(torrents, { stateFilter: "All" });
+    assert.equal(all.length, 4);
+  });
+
+  void it("should filter by swarm privacy", () => {
+    const priv = filterTorrents(torrents, { privacyFilter: "Private" });
+    assert.equal(priv.length, 2);
+    assert.deepEqual(
+      priv.map((t) => t.id),
+      [3, 4],
+    );
+
+    const pub = filterTorrents(torrents, { privacyFilter: "Public" });
+    assert.equal(pub.length, 2);
+    assert.deepEqual(
+      pub.map((t) => t.id),
+      [1, 2],
+    );
+
+    const all = filterTorrents(torrents, { privacyFilter: "All" });
     assert.equal(all.length, 4);
   });
 

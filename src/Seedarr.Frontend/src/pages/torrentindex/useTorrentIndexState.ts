@@ -77,6 +77,7 @@ export function useTorrentIndexState() {
   const [viewMode, setViewMode] = useState<ViewMode>(getInitialViewMode);
   const [selectedState, setSelectedState] = useState<string>("All");
   const [selectedTracker, setSelectedTracker] = useState<string>("All");
+  const [selectedPrivacy, setSelectedPrivacy] = useState<string>("All");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedTag, setSelectedTag] = useState<string>("All");
   const [selectedTagIds, setSelectedTagIds] = useState<Set<number>>(new Set());
@@ -328,6 +329,21 @@ export function useTorrentIndexState() {
     return counts;
   }, [torrents]);
 
+  const privacyCounts = useMemo(() => {
+    let priv = 0;
+    let pub = 0;
+    const all = torrents ?? [];
+    for (const t of all) {
+      if (t.isPrivate) priv++;
+      else pub++;
+    }
+    return {
+      All: all.length,
+      Private: priv,
+      Public: pub,
+    };
+  }, [torrents]);
+
   const trackerGroups = useMemo(() => {
     const groups: Record<string, number> = {};
     for (const t of torrents ?? []) {
@@ -378,6 +394,7 @@ export function useTorrentIndexState() {
       filter,
       stateFilter: selectedState,
       trackerFilter: selectedTracker,
+      privacyFilter: selectedPrivacy,
       categoryFilter: selectedCategory,
       tagFilter: selectedTag,
       selectedTagIds,
@@ -388,6 +405,7 @@ export function useTorrentIndexState() {
     filter,
     selectedState,
     selectedTracker,
+    selectedPrivacy,
     selectedCategory,
     selectedTag,
     selectedTagIds,
@@ -474,6 +492,9 @@ export function useTorrentIndexState() {
     setSelectedState,
     selectedTracker,
     setSelectedTracker,
+    selectedPrivacy,
+    setSelectedPrivacy,
+    privacyCounts,
     selectedCategory,
     setSelectedCategory,
     selectedTag,

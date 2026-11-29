@@ -41,6 +41,7 @@ import {
   resolveTorrentPoster,
 } from "../utils/seriesPoster";
 import { getTorrentBadges } from "../utils/milestones";
+import { getTorrentNameDisplay } from "../utils/torrentNameDisplay";
 import { filterTorrents } from "../utils/filterUtils";
 import { SkeletonTableRow } from "./Skeleton";
 import TorrentContextMenu from "./TorrentContextMenu";
@@ -533,6 +534,10 @@ export const TorrentNameCell: React.FC<{
     ? getMediaDeepLink(historyMatch, arrConnections)
     : null;
   const badges = getTorrentBadges(torrent);
+  const { cleanedName, rawName } = getTorrentNameDisplay(
+    torrent,
+    historyMatch,
+  );
   const posterSrc: string | undefined =
     resolveTorrentPoster(torrent, meta?.posterUrl, seriesPosters) ||
     ((torrent as unknown as { artworkUrl?: string }).artworkUrl) ||
@@ -551,64 +556,109 @@ export const TorrentNameCell: React.FC<{
       {posterSrc && (
         <MediaArtwork
           src={posterSrc}
-          alt={meta?.title || torrent.name}
-          title={meta?.title || torrent.name}
+          alt={cleanedName}
+          title={cleanedName}
           category={meta?.mediaType || torrent.source || undefined}
-          width="20px"
-          height="28px"
+          width="22px"
+          height="32px"
           aspectRatio="auto"
           borderRadius="2px"
           style={{ flexShrink: 0 }}
         />
       )}
-      <span
+      <div
         style={{
-          fontWeight: 500,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
+          display: "flex",
+          flexDirection: "column",
+          minWidth: 0,
+          flex: 1,
+          gap: "0.1rem",
         }}
-        title={
-          meta?.title && meta.title !== torrent.name
-            ? `${torrent.name} (${meta.title}${meta.year ? ` ${meta.year}` : ""})`
-            : torrent.name
-        }
       >
-        {torrent.name}
-      </span>
-      {badges.map((b, i) => (
-        <span
-          key={i}
-          title={b.title}
+        <div
           style={{
-            fontSize: "0.75rem",
-            cursor: "help",
-            display: "inline-flex",
+            display: "flex",
             alignItems: "center",
+            gap: "0.35rem",
+            minWidth: 0,
           }}
         >
-          {b.icon}
-        </span>
-      ))}
-      {arrLink && (
-        <a
-          href={arrLink.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="badge badge-secondary"
-          style={{
-            fontSize: "0.65rem",
-            padding: "0.05rem 0.35rem",
-            textDecoration: "none",
-            color: "inherit",
-            flexShrink: 0,
-          }}
-          title={arrLink.label}
-          onClick={(e) => { e.stopPropagation(); }}
-        >
-          {arrLink.appName} ↗
-        </a>
-      )}
+          <span
+            style={{
+              fontWeight: 500,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            data-torrent-name-line="cleaned"
+            title={cleanedName}
+          >
+            {cleanedName}
+          </span>
+          {torrent.isPrivate && (
+            <span
+              className="badge badge-secondary"
+              title="BEP 27 Private Swarm: DHT, PEX, and LSD are disabled to protect tracker passkeys"
+              style={{
+                fontSize: "0.65rem",
+                padding: "0.05rem 0.35rem",
+                flexShrink: 0,
+              }}
+            >
+              Private (BEP 27)
+            </span>
+          )}
+          {badges.map((b, i) => (
+            <span
+              key={i}
+              title={b.title}
+              style={{
+                fontSize: "0.75rem",
+                cursor: "help",
+                display: "inline-flex",
+                alignItems: "center",
+                flexShrink: 0,
+              }}
+            >
+              {b.icon}
+            </span>
+          ))}
+          {arrLink && (
+            <a
+              href={arrLink.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="badge badge-secondary"
+              style={{
+                fontSize: "0.65rem",
+                padding: "0.05rem 0.35rem",
+                textDecoration: "none",
+                color: "inherit",
+                flexShrink: 0,
+              }}
+              title={arrLink.label}
+              onClick={(e) => { e.stopPropagation(); }}
+            >
+              {arrLink.appName} ↗
+            </a>
+          )}
+        </div>
+        {rawName && (
+          <span
+            data-torrent-name-line="raw"
+            style={{
+              fontSize: "0.7rem",
+              color: "var(--text-muted, #888)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+            title={rawName}
+          >
+            {rawName}
+          </span>
+        )}
+      </div>
     </div>
   );
 });
@@ -816,10 +866,8 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
 
       case "forceStart":
         return <span>{t.forceStart ? "Yes" : "No"}</span>;
-
       case "hnrPluginId":
         return <span>{t.hnrPluginName || t.hnrPluginId || "-"}</span>;
-
       case "hnrRemainingSeconds":
         return <span>{t.hnrLocked ? t.hnrRemainingLabel || "-" : "-"}</span>;
 
@@ -1001,7 +1049,8 @@ export const TorrentTableRow = React.memo<TorrentTableRowProps>(
             className={col.key === "#" ? "torrent-table-index" : undefined}
             style={{
               padding: "0.55rem 0.75rem",
-              whiteSpace: "nowrap",
+              whiteSpace: col.key === "name" ? "normal" : "nowrap",
+              overflow: col.key === "name" ? "hidden" : undefined,
             }}
           >
             <TorrentCell
@@ -1030,6 +1079,7 @@ export interface TorrentTableProps {
   stateFilter?: string;
   trackerFilter?: string;
   categoryFilter?: string;
+  privacyFilter?: string;
   tagFilter?: string;
   selectedTagIds?: number[] | Set<number>;
   tagMatchMode?: "AND" | "OR";
@@ -1069,6 +1119,7 @@ export function TorrentTable({
   stateFilter,
   trackerFilter,
   categoryFilter,
+  privacyFilter,
   tagFilter,
   selectedTagIds,
   tagMatchMode,
@@ -1269,12 +1320,13 @@ export function TorrentTable({
         stateFilter,
         trackerFilter,
         categoryFilter,
+        privacyFilter,
         tagFilter,
         selectedTagIds,
         tagMatchMode,
       });
 
-  const filterSignature = `${filter || ""}|${stateFilter || ""}|${trackerFilter || ""}|${categoryFilter || ""}|${tagFilter || ""}|${sortKey || ""}|${sortAsc}`;
+  const filterSignature = `${filter || ""}|${stateFilter || ""}|${trackerFilter || ""}|${categoryFilter || ""}|${privacyFilter || ""}|${tagFilter || ""}|${sortKey || ""}|${sortAsc}`;
 
   const sorted = useMemo(() => {
     const isExplicitChange =

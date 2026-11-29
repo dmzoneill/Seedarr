@@ -5,6 +5,7 @@ export interface TorrentFilterCriteria {
   filter?: string;
   stateFilter?: string;
   trackerFilter?: string;
+  privacyFilter?: string;
   categoryFilter?: string;
   tagFilter?: string;
   selectedTagIds?: number[] | Set<number>;
@@ -23,6 +24,7 @@ export function filterTorrents(
     filter,
     stateFilter,
     trackerFilter,
+    privacyFilter,
     categoryFilter,
     tagFilter,
     selectedTagIds,
@@ -49,6 +51,11 @@ export function filterTorrents(
       if (!getTorrentTrackerDomains(t).includes(trackerFilter)) {
         return false;
       }
+    }
+
+    if (privacyFilter && privacyFilter !== "All") {
+      if (privacyFilter === "Private" && !t.isPrivate) return false;
+      if (privacyFilter === "Public" && t.isPrivate) return false;
     }
 
     if (categoryFilter && categoryFilter !== "All") {

@@ -64,6 +64,9 @@ function TorrentIndex() {
     setSelectedTracker,
     selectedCategory,
     setSelectedCategory,
+    selectedPrivacy,
+    setSelectedPrivacy,
+    privacyCounts,
     selectedTag,
     setSelectedTag,
     tags,
@@ -682,6 +685,9 @@ function TorrentIndex() {
           onSelectTracker={setSelectedTracker}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
+          selectedPrivacy={selectedPrivacy}
+          onSelectPrivacy={setSelectedPrivacy}
+          privacyCounts={privacyCounts}
           selectedTag={selectedTag}
           onSelectTag={setSelectedTag}
           selectedTagIds={selectedTagIds}
@@ -708,6 +714,7 @@ function TorrentIndex() {
                   stateFilter={selectedState}
                   trackerFilter={selectedTracker}
                   categoryFilter={selectedCategory}
+                  privacyFilter={selectedPrivacy}
                   tagFilter={selectedTag}
                   selectedTagIds={selectedTagIds}
                   tagMatchMode={tagMatchMode}
@@ -736,6 +743,7 @@ function TorrentIndex() {
                   stateFilter={selectedState}
                   trackerFilter={selectedTracker}
                   categoryFilter={selectedCategory}
+                  privacyFilter={selectedPrivacy}
                   tagFilter={selectedTag}
                   selectedTagIds={selectedTagIds}
                   tagMatchMode={tagMatchMode}
