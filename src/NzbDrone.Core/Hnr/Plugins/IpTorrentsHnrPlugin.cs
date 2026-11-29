@@ -202,7 +202,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
                              NullIfBlank(formId);
             if (string.IsNullOrWhiteSpace(downloadUrl) && !string.IsNullOrWhiteSpace(externalId))
             {
-                downloadUrl = BuildDownloadUrl(externalId);
+                downloadUrl = BuildDownloadUrl(externalId, name);
             }
 
             rows.Add(new HnrRow
@@ -533,9 +533,11 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
     }
 
-    private static string BuildDownloadUrl(string externalId)
+    private static string BuildDownloadUrl(string externalId, string name)
     {
-        return $"/download.php/{externalId}";
+        var file = string.IsNullOrWhiteSpace(name) ? externalId : name.Trim();
+        file = file.Replace('/', '-').Replace('\\', '-');
+        return $"/download.php/{externalId}/{Uri.EscapeDataString(file)}.torrent";
     }
 
     private static bool TryParseSize(string text, out long bytes)
