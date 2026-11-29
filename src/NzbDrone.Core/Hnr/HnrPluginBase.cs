@@ -248,15 +248,25 @@ public abstract class HnrPluginBase : IHnrPlugin, IDisposable
             return false;
         }
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out uri) &&
-            TryGetBaseUri(settings, out var baseUri))
+        var looksRelative = url.StartsWith('/') ||
+                            url.StartsWith("./") ||
+                            url.StartsWith("../") ||
+                            !url.Contains("://", StringComparison.Ordinal);
+        if (looksRelative || !Uri.TryCreate(url, UriKind.Absolute, out uri))
         {
+            if (!TryGetBaseUri(settings, out var baseUri))
+            {
+                error = "H&R URL is not absolute";
+                return false;
+            }
+
             uri = new Uri(baseUri, url);
         }
 
-        if (uri == null || !uri.IsAbsoluteUri)
+        if (uri == null || !uri.IsAbsoluteUri || string.IsNullOrWhiteSpace(uri.Host))
         {
             error = "H&R URL is not absolute";
+            uri = null;
             return false;
         }
 
