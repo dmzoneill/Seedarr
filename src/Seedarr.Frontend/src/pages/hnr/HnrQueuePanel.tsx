@@ -1,20 +1,19 @@
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import { useHnrPlugins, useHnrQueue, type HnrQueueItem } from "../api/hnr";
-import MediaArtwork from "../components/MediaArtwork";
-import { TableIcon, GridIcon } from "../components/icons/UIIcons";
-import { formatBytes } from "../utils/formatters";
-import { HnrFavicon } from "./hnr/HnrFavicon";
+import { useNavigate } from "react-router";
+import { useHnrPlugins, useHnrQueue, type HnrQueueItem } from "../../api/hnr";
+import MediaArtwork from "../../components/MediaArtwork";
+import { TableIcon, GridIcon } from "../../components/icons/UIIcons";
+import { formatBytes } from "../../utils/formatters";
+import { HnrFavicon } from "./HnrFavicon";
 import {
   formatAgo,
   formatRatioTarget,
-  pluginStats,
   readHnrView,
   remainingPercent,
   stateBadgeClass,
   writeHnrView,
   type HnrViewMode,
-} from "./hnr/hnrViewUtils";
+} from "./hnrViewUtils";
 
 const VIEW_KEY = "seedarr.hnr.queueView";
 
@@ -94,16 +93,15 @@ function RemainingBar({ item }: { item: HnrQueueItem }) {
   );
 }
 
-export default function HnrQueue() {
+export function HnrQueuePanel() {
   const navigate = useNavigate();
   const { data: plugins } = useHnrPlugins();
   const { data: queue, isLoading } = useHnrQueue();
   const [view, setView] = useState<HnrViewMode>(() =>
-    readHnrView(VIEW_KEY, "card"),
+    readHnrView(VIEW_KEY, "list"),
   );
   const pluginList = Array.isArray(plugins) ? plugins : [];
   const items = Array.isArray(queue) ? queue : [];
-  const enabled = pluginList.filter((plugin) => plugin.enabled);
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
@@ -127,20 +125,8 @@ export default function HnrQueue() {
     );
   };
 
-  if (enabled.length === 0) {
-    return (
-      <div className="content-area" style={{ padding: "1.5rem" }}>
-        <h1>Hit and Run</h1>
-        <p>Enable a tracker plugin under Settings to populate this queue.</p>
-        <Link to="/settings/hnr" className="btn btn-primary">
-          Open plugin settings
-        </Link>
-      </div>
-    );
-  }
-
   return (
-    <div className="content-area" style={{ padding: "1.5rem" }}>
+    <section style={{ marginTop: "2rem" }}>
       <div
         style={{
           display: "flex",
@@ -148,85 +134,39 @@ export default function HnrQueue() {
           gap: "1rem",
           alignItems: "center",
           flexWrap: "wrap",
-          marginBottom: "1.25rem",
+          marginBottom: "1rem",
         }}
       >
         <div>
-          <h1 style={{ margin: 0 }}>Hit and Run</h1>
+          <h2 style={{ margin: 0 }}>HnR queue</h2>
           <p
             style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
           >
             {totals.queue} obligated · {totals.locked} locked · {totals.missing}{" "}
-            missing. Tracker list is the source of truth until the row
-            disappears.
+            missing. Added torrents stay on the Torrents page. This list is the
+            tracker HnR page until the row disappears.
           </p>
         </div>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <Link to="/settings/hnr" className="btn btn-secondary">
-            Plugin settings
-          </Link>
-          <div className="view-toggle">
-            <button
-              type="button"
-              className={`view-toggle-btn${view === "list" ? " active" : ""}`}
-              onClick={() => setMode("list")}
-              title="List view"
-              aria-pressed={view === "list"}
-            >
-              <TableIcon size={14} />
-            </button>
-            <button
-              type="button"
-              className={`view-toggle-btn${view === "card" ? " active" : ""}`}
-              onClick={() => setMode("card")}
-              title="Card view"
-              aria-pressed={view === "card"}
-            >
-              <GridIcon size={14} />
-            </button>
-          </div>
+        <div className="view-toggle">
+          <button
+            type="button"
+            className={`view-toggle-btn${view === "list" ? " active" : ""}`}
+            onClick={() => setMode("list")}
+            title="List view"
+            aria-pressed={view === "list"}
+          >
+            <TableIcon size={14} />
+          </button>
+          <button
+            type="button"
+            className={`view-toggle-btn${view === "card" ? " active" : ""}`}
+            onClick={() => setMode("card")}
+            title="Card view"
+            aria-pressed={view === "card"}
+          >
+            <GridIcon size={14} />
+          </button>
         </div>
-      </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "0.75rem",
-          marginBottom: "1.25rem",
-        }}
-      >
-        {enabled.map((plugin) => {
-          const stats = pluginStats(plugin);
-          return (
-            <div
-              key={plugin.id}
-              className="card"
-              style={{ padding: "0.85rem" }}
-            >
-              <div className="hnr-plugin-cell">
-                <HnrFavicon
-                  pluginId={plugin.id}
-                  displayName={plugin.displayName}
-                  faviconUrl={plugin.faviconUrl}
-                  size={24}
-                />
-                <strong>{plugin.displayName}</strong>
-              </div>
-              <div
-                style={{
-                  marginTop: "0.55rem",
-                  fontSize: "0.85rem",
-                  color: "var(--text-muted, #888)",
-                }}
-              >
-                {stats.queueCount} on list · {stats.obligatedCount} locked ·{" "}
-                {stats.missingCount} missing · scrape{" "}
-                {formatAgo(stats.lastScrapedAt)}
-              </div>
-            </div>
-          );
-        })}
       </div>
 
       {isLoading ? (
@@ -234,8 +174,9 @@ export default function HnrQueue() {
       ) : items.length === 0 ? (
         <div className="card">
           <p>
-            No obligated torrents yet. Open a plugin, paste a site cookie, Save,
-            then Refresh now.
+            No obligated torrents in the queue. Enable a plugin, paste a site
+            cookie, then Refresh. Torrents the plugin already added are on the
+            Torrents page.
           </p>
         </div>
       ) : view === "list" ? (
@@ -359,6 +300,6 @@ export default function HnrQueue() {
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }

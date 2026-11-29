@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router";
 import { useRefreshHnrPlugin, type HnrPluginCatalogItem } from "../../api/hnr";
 import { TableIcon, GridIcon } from "../../components/icons/UIIcons";
 import { HnrFavicon } from "./HnrFavicon";
@@ -91,7 +90,6 @@ export function HnrPluginCatalog({
   const [view, setView] = useState<HnrViewMode>(() =>
     readHnrView(VIEW_KEY, "card"),
   );
-  const enabled = plugins.filter((plugin) => plugin.enabled);
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
@@ -121,11 +119,6 @@ export function HnrPluginCatalog({
           </p>
         </div>
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          {enabled.length > 0 ? (
-            <Link to="/hnr" className="btn btn-secondary">
-              Open queue
-            </Link>
-          ) : null}
           <div className="view-toggle">
             <button
               type="button"

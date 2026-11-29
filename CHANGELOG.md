@@ -9,13 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### Added
-- feat(hnr): list and card layouts with plugin stats and cached tracker favicons, plus a main-menu HnR queue with posters that appears when a plugin is enabled
+- feat(hnr): list and card layouts with plugin stats and cached tracker favicons, plus an HnR queue with posters on Settings > Hit and Run
 - feat(ui): public/private swarm type filter on the torrents page, matching Leecharr
 - feat(hnr): generic Hit and Run plugin engine, must-seed lock above inbuilt ratio/time, per-plugin settings/list/debug page, and torrent HnR columns
 - feat(hnr): BTN Hit and Runs plugin that parses the tracker HnR page into the must-seed queue
 - feat(hnr): IPTorrents seeding-required plugin that scrapes seeding_required.php with a site cookie
 
 ### Fixed
+- fix(ui): move the HnR queue off the main menu and back onto Settings > Hit and Run
 - fix(announce): Update Tracker from the torrent context menu clears the HTTP circuit breaker, re-enables tripped trackers, and announces immediately. Tracker HnR pages can still lag before showing the new last action.
 - fix(hnr): re-enable failure-disabled trackers and force-announce HnR obligated torrents so IPT seed time starts updating again
 - fix(hnr): keep Hit and Run list columns on one line (ellipsis titles, remaining bar, ratio, status)

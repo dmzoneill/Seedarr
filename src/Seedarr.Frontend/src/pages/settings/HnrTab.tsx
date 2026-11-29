@@ -10,6 +10,7 @@ import {
 } from "../../api/hnr";
 import { HnrPluginCatalog } from "../hnr/HnrPluginCatalog";
 import { HnrFavicon } from "../hnr/HnrFavicon";
+import { HnrQueuePanel } from "../hnr/HnrQueuePanel";
 import { stateBadgeClass } from "../hnr/hnrViewUtils";
 
 export function HnrTab() {
@@ -46,7 +47,12 @@ export function HnrTab() {
     );
   }
 
-  return <HnrPluginCatalog plugins={pluginList} onOpen={setSelectedId} />;
+  return (
+    <div>
+      <HnrPluginCatalog plugins={pluginList} onOpen={setSelectedId} />
+      <HnrQueuePanel />
+    </div>
+  );
 }
 
 function HnrPluginPage({
