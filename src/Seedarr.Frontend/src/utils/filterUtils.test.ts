@@ -133,6 +133,37 @@ void describe("filterUtils: filterTorrents", () => {
     assert.equal(all.length, 4);
   });
 
+  void it("should treat private tracker hosts as private swarms without BEP 27", () => {
+    const library = [
+      createMockTorrent({
+        id: 10,
+        name: "IPT Show S01E01",
+        isPrivate: false,
+        trackerUrl:
+          "https://ssl.empirehost.me/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/announce",
+        trackers: [
+          "https://routing.bgp.technology/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/announce",
+          "https://ssl.empirehost.me/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/announce",
+          "udp://tracker.opentrackr.org:1337/announce",
+        ],
+      }),
+      createMockTorrent({
+        id: 11,
+        name: "Ubuntu 24.04 Desktop",
+        isPrivate: false,
+        trackerUrl: "udp://tracker.opentrackr.org:1337/announce",
+      }),
+    ];
+
+    const priv = filterTorrents(library, { privacyFilter: "Private" });
+    assert.equal(priv.length, 1);
+    assert.equal(priv[0].id, 10);
+
+    const pub = filterTorrents(library, { privacyFilter: "Public" });
+    assert.equal(pub.length, 1);
+    assert.equal(pub[0].id, 11);
+  });
+
   void it("should filter by tracker domain", () => {
     const result = filterTorrents(torrents, {
       trackerFilter: "tracker.ubuntu.com",

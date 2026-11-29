@@ -48,6 +48,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         "routing.bgp.technology",
         "ssl.empirehost.me",
         "localhost.stackoverflow.tec",
+        "localhost.stackoverflow.tech",
         "iptorrents.com"
     };
 

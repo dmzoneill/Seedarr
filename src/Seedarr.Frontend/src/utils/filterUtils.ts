@@ -1,5 +1,5 @@
 import type { Torrent } from "../api/types";
-import { getTorrentTrackerDomains } from "./formatters";
+import { getTorrentTrackerDomains, isPrivateSwarm } from "./formatters";
 
 export interface TorrentFilterCriteria {
   filter?: string;
@@ -54,8 +54,9 @@ export function filterTorrents(
     }
 
     if (privacyFilter && privacyFilter !== "All") {
-      if (privacyFilter === "Private" && !t.isPrivate) return false;
-      if (privacyFilter === "Public" && t.isPrivate) return false;
+      const privateSwarm = isPrivateSwarm(t);
+      if (privacyFilter === "Private" && !privateSwarm) return false;
+      if (privacyFilter === "Public" && privateSwarm) return false;
     }
 
     if (categoryFilter && categoryFilter !== "All") {

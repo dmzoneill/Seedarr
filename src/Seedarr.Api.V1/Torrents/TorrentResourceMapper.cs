@@ -79,6 +79,19 @@ public static class TorrentResourceMapper
             resource.Trackers = new List<string> { model.TrackerUrl };
         }
 
+        var privacyUrls = new List<string>();
+        if (resource.Trackers != null)
+        {
+            privacyUrls.AddRange(resource.Trackers);
+        }
+
+        if (!string.IsNullOrWhiteSpace(model.TrackerUrl))
+        {
+            privacyUrls.Add(model.TrackerUrl);
+        }
+
+        resource.IsPrivate = PrivateSwarmClassifier.IsPrivateSwarm(model.IsPrivate, privacyUrls);
+
         if (!string.IsNullOrWhiteSpace(model.InfoHash))
         {
             try

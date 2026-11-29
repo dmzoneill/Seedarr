@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - feat(hnr): BTN Hit and Runs plugin that parses the tracker HnR page into the must-seed queue
 - feat(hnr): IPTorrents seeding-required plugin that scrapes seeding_required.php with a site cookie
 
+### Fixed
+- fix(ui): treat private tracker hosts such as ssl.empirehost.me as private swarms even when the torrent file has no BEP 27 flag
+
 ## [v3.0.22](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.22) - 2026-11-05
 
 ### 🔧 Maintenance & Improvements

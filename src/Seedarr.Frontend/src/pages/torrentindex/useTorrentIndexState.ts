@@ -11,7 +11,7 @@ import {
   useSeedingConfig,
   useSaveSeedingConfig,
 } from "../../api/hooks";
-import { getTorrentTrackerDomains } from "../../utils/formatters";
+import { getTorrentTrackerDomains, isPrivateSwarm } from "../../utils/formatters";
 import { filterTorrents } from "../../utils/filterUtils";
 import { ViewMode } from "./types";
 import type { Torrent } from "../../api/types";
@@ -334,7 +334,7 @@ export function useTorrentIndexState() {
     let pub = 0;
     const all = torrents ?? [];
     for (const t of all) {
-      if (t.isPrivate) priv++;
+      if (isPrivateSwarm(t)) priv++;
       else pub++;
     }
     return {

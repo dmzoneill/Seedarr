@@ -314,7 +314,7 @@ const pt = {
     filterCategory: "Category",
     filterSwarmType: "Swarm Type",
     filterAllSwarms: "All Swarms",
-    filterPrivateBep27: "Private (BEP 27)",
+    filterPrivateBep27: "Private Swarm",
     filterPublicSwarm: "Public Swarm",
     filterTag: "Tag / Label",
     clearTags: "Clear selected tags",

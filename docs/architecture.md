@@ -229,6 +229,7 @@ flowchart TD
 | `HnrPluginBase` | Cookie/session, HTTP, pagination, `.torrent` download, debug |
 | Concrete `IHnrPlugin` | One class per tracker website: `ParseRows`, hosts, clearance rule |
 | `BtnHnrPlugin` | BroadcastTheNet Hit and Runs page (`119 / 120 hours`, cookie session) |
+| `IpTorrentsHnrPlugin` | IPTorrents `seeding_required.php` (cookie session, 14 days or 1.0 ratio, announce hosts `routing.bgp.technology` / `ssl.empirehost.me` / `localhost.stackoverflow.tec` / `localhost.stackoverflow.tech`) |
 | `HnrPolicyGate` | Blocks stop/pause/delete for obligated torrents |
 | Settings > Hit and Run | Per-plugin settings, parsed list, debug, and the HnR queue |
 

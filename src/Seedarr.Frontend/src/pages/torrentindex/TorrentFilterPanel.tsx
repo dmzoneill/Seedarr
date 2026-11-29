@@ -218,7 +218,7 @@ export function TorrentFilterPanel({
                     {t(
                       "torrents.filterPrivateBep27",
                       undefined,
-                      "Private (BEP 27)",
+                      "Private Swarm",
                     )}
                   </span>
                   <span className="filter-panel-count">

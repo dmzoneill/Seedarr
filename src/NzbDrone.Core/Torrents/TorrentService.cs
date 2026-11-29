@@ -221,6 +221,8 @@ public class TorrentService : ITorrentService,
             torrent.InfoHash = torrent.InfoHash.Trim().ToLowerInvariant();
         }
 
+        PrivateSwarmClassifier.Promote(torrent);
+
         if (torrent.PieceHashes != null && torrent.PieceHashes.Length > 0)
         {
             if (!string.IsNullOrWhiteSpace(torrent.InfoHash))

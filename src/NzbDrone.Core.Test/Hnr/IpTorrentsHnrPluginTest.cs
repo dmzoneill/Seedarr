@@ -196,6 +196,7 @@ public class IpTorrentsHnrPluginTest
         Assert.That(plugin.MatchesHost("https://routing.bgp.technology/announce"), Is.True);
         Assert.That(plugin.MatchesHost("https://ssl.empirehost.me/announce"), Is.True);
         Assert.That(plugin.MatchesHost("https://localhost.stackoverflow.tec/announce"), Is.True);
+        Assert.That(plugin.MatchesHost("https://localhost.stackoverflow.tech/announce"), Is.True);
         Assert.That(plugin.MatchesHost("https://www.iptorrents.com/announce"), Is.True);
         Assert.That(plugin.MatchesHost("https://landof.tv/announce"), Is.False);
     }
@@ -250,5 +251,6 @@ public class IpTorrentsHnrPluginTest
         Assert.That(registry.FindByHost("ssl.empirehost.me").Id, Is.EqualTo("iptorrents"));
         Assert.That(registry.FindByHost("routing.bgp.technology").Id, Is.EqualTo("iptorrents"));
         Assert.That(registry.FindByHost("localhost.stackoverflow.tec").Id, Is.EqualTo("iptorrents"));
+        Assert.That(registry.FindByHost("localhost.stackoverflow.tech").Id, Is.EqualTo("iptorrents"));
     }
 }

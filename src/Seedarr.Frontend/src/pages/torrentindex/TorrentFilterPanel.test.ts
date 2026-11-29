@@ -27,7 +27,7 @@ void describe("TorrentFilterPanel swarm type", () => {
   void it("hides swarm type until privacy handlers are provided", () => {
     const html = renderPanel();
     assert.equal(html.includes("Swarm Type"), false);
-    assert.equal(html.includes("Private (BEP 27)"), false);
+    assert.equal(html.includes("Private Swarm"), false);
     assert.equal(html.includes("Public Swarm"), false);
   });
 
@@ -39,7 +39,7 @@ void describe("TorrentFilterPanel swarm type", () => {
     });
     assert.ok(html.includes("Swarm Type"), "swarm type section header");
     assert.ok(html.includes("All Swarms"), "all swarms option");
-    assert.ok(html.includes("Private (BEP 27)"), "private swarm option");
+    assert.ok(html.includes("Private Swarm"), "private swarm option");
     assert.ok(html.includes("Public Swarm"), "public swarm option");
     assert.ok(
       html.includes('filter-panel-count">1</span>'),
@@ -58,7 +58,7 @@ void describe("TorrentFilterPanel swarm type", () => {
       privacyCounts: { All: 3, Private: 1, Public: 2 },
     });
     assert.ok(
-      html.includes('filter-panel-item active') && html.includes("Private (BEP 27)"),
+      html.includes('filter-panel-item active') && html.includes("Private Swarm"),
       "private option is active",
     );
   });

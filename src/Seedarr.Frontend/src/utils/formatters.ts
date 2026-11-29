@@ -102,3 +102,69 @@ export function getTorrentTrackerDomains(torrent: TrackerSource): string[] {
   }
   return [...domains];
 }
+
+const KNOWN_PRIVATE_TRACKER_HOSTS = new Set([
+  "ssl.empirehost.me",
+  "routing.bgp.technology",
+  "localhost.stackoverflow.tec",
+  "localhost.stackoverflow.tech",
+  "iptorrents.com",
+  "broadcasthe.net",
+  "landof.tv",
+  "tracker.privatehd.to",
+  "privatehd.to",
+]);
+
+const PASSKEY_PATH = /\/(?:[a-fA-F0-9]{16,64})(?:\/|$)/;
+const PASSKEY_QUERY = /(?:^|[?&])(?:passkey|authkey|torrent_pass|uk)=/i;
+
+function hostMatchesKnownPrivate(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/\.$/, "");
+  if (!normalized || normalized === "unknown") {
+    return false;
+  }
+  if (KNOWN_PRIVATE_TRACKER_HOSTS.has(normalized)) {
+    return true;
+  }
+  for (const known of KNOWN_PRIVATE_TRACKER_HOSTS) {
+    if (normalized.endsWith(`.${known}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function isPrivateTrackerUrl(url?: string | null): boolean {
+  if (!url || !url.trim()) {
+    return false;
+  }
+  const host = extractTrackerDomain(url);
+  if (hostMatchesKnownPrivate(host)) {
+    return true;
+  }
+  const trimmed = url.trim();
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("udp:") ||
+    lower.startsWith("ws:") ||
+    lower.startsWith("wss:")
+  ) {
+    return false;
+  }
+  try {
+    const parsed = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+    if (PASSKEY_QUERY.test(parsed.search)) {
+      return true;
+    }
+    return PASSKEY_PATH.test(parsed.pathname);
+  } catch {
+    return PASSKEY_PATH.test(trimmed);
+  }
+}
+
+export function isPrivateSwarm(torrent: TrackerSource & { isPrivate?: boolean }): boolean {
+  if (torrent.isPrivate) {
+    return true;
+  }
+  return getTorrentTrackerUrls(torrent).some((url) => isPrivateTrackerUrl(url));
+}

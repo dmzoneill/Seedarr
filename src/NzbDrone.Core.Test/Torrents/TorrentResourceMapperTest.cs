@@ -164,4 +164,28 @@ public class TorrentResourceMapperTest
         Assert.That(resource.MagnetLink, Does.Contain("&dn=Ubuntu%2022.04"));
         Assert.That(resource.MagnetLink, Does.Contain("&tr=https%3A%2F%2Ftracker.example.com%2Fannounce"));
     }
+
+    [Test]
+    public void ToResource_marks_iptorrents_trackers_private_without_bep27()
+    {
+        var torrent = new Torrent
+        {
+            Id = 151,
+            Name = "Show.S01E01",
+            InfoHash = "0123456789abcdef0123456789abcdef01234567",
+            IsPrivate = false,
+            TrackerUrl = "https://routing.bgp.technology/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/announce"
+        };
+
+        var resource = TorrentResourceMapper.ToResource(
+            torrent,
+            new[]
+            {
+                "https://routing.bgp.technology/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/announce",
+                "https://ssl.empirehost.me/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/announce",
+                "udp://tracker.opentrackr.org:1337/announce"
+            });
+
+        Assert.That(resource.IsPrivate, Is.True);
+    }
 }
