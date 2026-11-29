@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Fixed
 - fix(ui): treat private tracker hosts such as ssl.empirehost.me as private swarms even when the torrent file has no BEP 27 flag
+- fix(hnr): load BTN and IPTorrents on Settings > Hit and Run instead of requesting /api/v1 twice
 
 ## [v3.0.22](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.22) - 2026-11-05
 

@@ -11,12 +11,24 @@ import {
 } from "../../api/hnr";
 
 export function HnrTab() {
-  const { data: plugins, isLoading } = useHnrPlugins();
+  const { data: plugins, isLoading, isError, error, refetch } = useHnrPlugins();
   const { data: queue } = useHnrQueue();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   if (isLoading) {
     return <p>Loading Hit and Run plugins...</p>;
+  }
+
+  if (isError) {
+    return (
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Hit and Run plugins</h2>
+        <p>Could not load tracker plugins: {error instanceof Error ? error.message : "unknown error"}.</p>
+        <button type="button" className="btn btn-secondary" onClick={() => refetch()}>
+          Retry
+        </button>
+      </div>
+    );
   }
 
   if (selectedId) {

@@ -138,14 +138,14 @@ export interface HnrQueueItem {
 export function useHnrPlugins() {
   return useQuery({
     queryKey: ["hnr", "plugins"],
-    queryFn: () => apiClient.get<HnrPluginCatalogItem[]>("/api/v1/hnr/plugins"),
+    queryFn: () => apiClient.get<HnrPluginCatalogItem[]>("/hnr/plugins"),
   });
 }
 
 export function useHnrPlugin(id: string | null) {
   return useQuery({
     queryKey: ["hnr", "plugins", id],
-    queryFn: () => apiClient.get<HnrPluginDetail>(`/api/v1/hnr/plugins/${id}`),
+    queryFn: () => apiClient.get<HnrPluginDetail>(`/hnr/plugins/${id}`),
     enabled: Boolean(id),
   });
 }
@@ -154,7 +154,7 @@ export function useSaveHnrPlugin(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (settings: HnrPluginSettings) =>
-      apiClient.put<HnrPluginDetail>(`/api/v1/hnr/plugins/${id}`, settings),
+      apiClient.put<HnrPluginDetail>(`/hnr/plugins/${id}`, settings),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hnr"] });
     },
@@ -164,7 +164,7 @@ export function useSaveHnrPlugin(id: string) {
 export function useTestHnrPlugin(id: string) {
   return useMutation({
     mutationFn: () =>
-      apiClient.post<HnrPollResponse>(`/api/v1/hnr/plugins/${id}/test`, {}),
+      apiClient.post<HnrPollResponse>(`/hnr/plugins/${id}/test`, {}),
   });
 }
 
@@ -172,7 +172,7 @@ export function useRefreshHnrPlugin(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiClient.post<HnrPollResponse>(`/api/v1/hnr/plugins/${id}/refresh`, {}),
+      apiClient.post<HnrPollResponse>(`/hnr/plugins/${id}/refresh`, {}),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hnr"] });
     },
@@ -182,6 +182,6 @@ export function useRefreshHnrPlugin(id: string) {
 export function useHnrQueue() {
   return useQuery({
     queryKey: ["hnr", "queue"],
-    queryFn: () => apiClient.get<HnrQueueItem[]>("/api/v1/hnr/queue"),
+    queryFn: () => apiClient.get<HnrQueueItem[]>("/hnr/queue"),
   });
 }
