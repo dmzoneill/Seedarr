@@ -107,6 +107,16 @@ public class IpTorrentsHnrPluginTest
         {
             return GetNextPageUrl(html, currentUrl);
         }
+
+        public static string ExtractDownload(string html, string torrentId)
+        {
+            return ExtractDownloadUrlFromTorrentPage(html, torrentId);
+        }
+
+        public static string BuildUrl(string externalId, string name)
+        {
+            return BuildDownloadUrl(externalId, name);
+        }
     }
 
     [Test]
@@ -127,7 +137,9 @@ public class IpTorrentsHnrPluginTest
         Assert.That(clayface.RemainingSeedSeconds, Is.EqualTo((336 * 3600) - (long)(0.3 * 3600)));
         Assert.That(clayface.Ratio, Is.EqualTo(0).Within(0.001));
         Assert.That(clayface.DownloadedBytes, Is.EqualTo((long)(3.70 * 1024 * 1024 * 1024)));
-        Assert.That(clayface.DownloadUrl, Does.Contain("/download.php/7883571"));
+        Assert.That(
+            clayface.DownloadUrl,
+            Is.EqualTo("/download.php/7883571/Clayface%202026%201080p%20REPACK%20WEB-DL%20AAC5%201%20H%20264-DUDU.torrent"));
         Assert.That(clayface.ClearanceRule.Mode, Is.EqualTo(HnrClearanceMode.TimeOrRatio));
         Assert.That(clayface.ClearanceRule.RequiredRatio, Is.EqualTo(1.0));
         Assert.That(clayface.LastActionAt, Is.Not.Null);
@@ -241,6 +253,33 @@ public class IpTorrentsHnrPluginTest
             """;
 
         Assert.That(plugin.Parse(html), Is.Empty);
+    }
+
+    [Test]
+    public void torrent_page_download_url_keeps_filename_and_drops_www()
+    {
+        var html = """
+            <html>
+              <h1>Clayface 2026</h1>
+              <a href="https://iptorrents.com/download.php/7883571/Clayface%202026%201080p%20REPACK%20WEB-DL%20AAC5%201%20H%20264-DUDU.torrent">Download</a>
+            </html>
+            """;
+
+        var url = ExposedIpTorrentsPlugin.ExtractDownload(html, "7883571");
+        Assert.That(
+            url,
+            Is.EqualTo("/download.php/7883571/Clayface%202026%201080p%20REPACK%20WEB-DL%20AAC5%201%20H%20264-DUDU.torrent"));
+    }
+
+    [Test]
+    public void crafted_download_url_strips_parenthetical_tags()
+    {
+        var url = ExposedIpTorrentsPlugin.BuildUrl(
+            "7883571",
+            "Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264 (HC-Korean Subs)-DUDU");
+        Assert.That(
+            url,
+            Is.EqualTo("/download.php/7883571/Clayface%202026%201080p%20REPACK%20WEB-DL%20AAC5%201%20H%20264-DUDU.torrent"));
     }
 
     [Test]

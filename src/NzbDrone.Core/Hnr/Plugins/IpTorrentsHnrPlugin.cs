@@ -34,6 +34,16 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 
+    private static readonly Regex Parenthetical = new(
+        @"\s*\([^)]*\)",
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex NamedDownloadPath = new(
+        @"/download\.php/(?<id>\d+)/(?<file>[^/?#]+\.torrent)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
     private static readonly Regex SizeToken = new(
         @"^(?<value>[\d.]+)\s*(?<unit>bytes?|b|kb|kib|mb|mib|gb|gib|tb|tib)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
@@ -84,6 +94,52 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         HnrListColumn.From("ratio", "Ratio"),
         HnrListColumn.From("lastAction", "Last action")
     };
+
+    public override byte[] DownloadTorrent(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace)
+    {
+        trace ??= new HnrDebugTrace();
+        if (row == null)
+        {
+            trace.Line("No HnR row to download");
+            return null;
+        }
+
+        var session = EnsureSession(settings, trace);
+        if (!session.Success)
+        {
+            return null;
+        }
+
+        var downloadUrl = ResolveNamedDownloadUrl(settings, row, trace);
+        if (string.IsNullOrWhiteSpace(downloadUrl))
+        {
+            trace.Line("Could not resolve an IPTorrents download.php/{id}/{name}.torrent URL");
+            return null;
+        }
+
+        row.DownloadUrl = downloadUrl;
+        if (!TryResolveUrl(downloadUrl, settings, out var uri, out var error))
+        {
+            trace.Line(error);
+            return null;
+        }
+
+        var bytes = GetBytes(uri.ToString(), trace, out var status);
+        if (bytes == null || bytes.Length == 0)
+        {
+            trace.Line($"IPTorrents download returned HTTP {status} with no body");
+            return null;
+        }
+
+        if (!LooksLikeTorrentFile(bytes))
+        {
+            trace.Line("IPTorrents download did not return a .torrent file. The torrent page URL needs the filename, not only the id.");
+            return null;
+        }
+
+        trace.Line($"Downloaded .torrent from {uri.AbsolutePath}");
+        return bytes;
+    }
 
     protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
     {
@@ -203,6 +259,10 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             if (string.IsNullOrWhiteSpace(downloadUrl) && !string.IsNullOrWhiteSpace(externalId))
             {
                 downloadUrl = BuildDownloadUrl(externalId, name);
+            }
+            else
+            {
+                downloadUrl = ToRelativeDownloadUrl(downloadUrl) ?? downloadUrl;
             }
 
             rows.Add(new HnrRow
@@ -533,11 +593,229 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
     }
 
-    private static string BuildDownloadUrl(string externalId, string name)
+    protected string ResolveNamedDownloadUrl(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace)
     {
-        var file = string.IsNullOrWhiteSpace(name) ? externalId : name.Trim();
-        file = file.Replace('/', '-').Replace('\\', '-');
+        var detailsUrl = row.DetailsUrl;
+        if (string.IsNullOrWhiteSpace(detailsUrl) && !string.IsNullOrWhiteSpace(row.ExternalId))
+        {
+            detailsUrl = "/t/" + row.ExternalId;
+        }
+
+        if (!string.IsNullOrWhiteSpace(detailsUrl) &&
+            TryResolveUrl(detailsUrl, settings, out var detailsUri, out _))
+        {
+            var html = GetHtml(detailsUri.ToString(), trace, out var status);
+            if (!string.IsNullOrEmpty(html) && status < 400)
+            {
+                var fromPage = ExtractDownloadUrlFromTorrentPage(html, row.ExternalId);
+                if (!string.IsNullOrWhiteSpace(fromPage))
+                {
+                    trace?.Line($"Resolved download URL from torrent page {row.ExternalId}");
+                    return fromPage;
+                }
+
+                var fileName = ExtractTorrentFileName(html) ?? row.Name;
+                if (!string.IsNullOrWhiteSpace(row.ExternalId))
+                {
+                    var crafted = BuildDownloadUrl(row.ExternalId, fileName);
+                    trace?.Line($"Crafted download URL from torrent page name for {row.ExternalId}");
+                    return crafted;
+                }
+            }
+            else
+            {
+                trace?.Line($"Torrent page HTTP {status} for {row.ExternalId}");
+            }
+        }
+
+        if (HasNamedDownloadPath(row.DownloadUrl))
+        {
+            return ToRelativeDownloadUrl(row.DownloadUrl) ?? row.DownloadUrl;
+        }
+
+        if (!string.IsNullOrWhiteSpace(row.ExternalId))
+        {
+            return BuildDownloadUrl(row.ExternalId, row.Name);
+        }
+
+        return ToRelativeDownloadUrl(row.DownloadUrl) ?? row.DownloadUrl;
+    }
+
+    protected static string ExtractDownloadUrlFromTorrentPage(string html, string torrentId)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return null;
+        }
+
+        var document = HtmlParser.ParseDocument(html);
+        string fallback = null;
+        foreach (var link in document.QuerySelectorAll("a[href*='download.php']"))
+        {
+            var relative = ToRelativeDownloadUrl(link.GetAttribute("href"));
+            if (string.IsNullOrWhiteSpace(relative))
+            {
+                continue;
+            }
+
+            var matchesId = string.IsNullOrWhiteSpace(torrentId) ||
+                            relative.Contains("/download.php/" + torrentId, StringComparison.OrdinalIgnoreCase);
+            if (matchesId && HasNamedDownloadPath(relative))
+            {
+                return relative;
+            }
+
+            fallback ??= relative;
+        }
+
+        try
+        {
+            foreach (Match match in NamedDownloadPath.Matches(html))
+            {
+                if (!string.IsNullOrWhiteSpace(torrentId) &&
+                    !string.Equals(match.Groups["id"].Value, torrentId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                return "/download.php/" + match.Groups["id"].Value + "/" + match.Groups["file"].Value;
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return fallback;
+        }
+
+        return fallback;
+    }
+
+    protected static string BuildDownloadUrl(string externalId, string name)
+    {
+        var file = SanitizeTorrentFileName(name) ?? externalId;
         return $"/download.php/{externalId}/{Uri.EscapeDataString(file)}.torrent";
+    }
+
+    protected static string SanitizeTorrentFileName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return null;
+        }
+
+        var file = name.Trim();
+        if (file.EndsWith(".torrent", StringComparison.OrdinalIgnoreCase))
+        {
+            file = file.Substring(0, file.Length - ".torrent".Length);
+        }
+
+        try
+        {
+            file = Parenthetical.Replace(file, string.Empty);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            // Keep the original name if stripping tags times out.
+        }
+
+        file = file.Replace('/', '-').Replace('\\', '-');
+        try
+        {
+            file = ExtraWhitespace.Replace(file, " ").Trim();
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            file = file.Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(file) ? null : file;
+    }
+
+    private static string ExtractTorrentFileName(string html)
+    {
+        var download = ExtractDownloadUrlFromTorrentPage(html, null);
+        if (HasNamedDownloadPath(download))
+        {
+            try
+            {
+                var match = NamedDownloadPath.Match(download);
+                if (match.Success)
+                {
+                    return Uri.UnescapeDataString(match.Groups["file"].Value);
+                }
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                return null;
+            }
+        }
+
+        return null;
+    }
+
+    private static string ToRelativeDownloadUrl(string href)
+    {
+        if (string.IsNullOrWhiteSpace(href))
+        {
+            return null;
+        }
+
+        var value = href.Trim();
+        if (value.StartsWith("javascript:", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(value, UriKind.Absolute, out var absolute) &&
+            absolute.AbsolutePath.Contains("/download.php", StringComparison.OrdinalIgnoreCase))
+        {
+            return absolute.PathAndQuery;
+        }
+
+        var index = value.IndexOf("/download.php", StringComparison.OrdinalIgnoreCase);
+        if (index >= 0)
+        {
+            return value.Substring(index);
+        }
+
+        if (value.StartsWith("download.php", StringComparison.OrdinalIgnoreCase))
+        {
+            return "/" + value;
+        }
+
+        return value.StartsWith('/') ? value : null;
+    }
+
+    private static bool HasNamedDownloadPath(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        try
+        {
+            return NamedDownloadPath.IsMatch(url);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
+    }
+
+    private static bool LooksLikeTorrentFile(byte[] bytes)
+    {
+        if (bytes == null || bytes.Length < 11)
+        {
+            return false;
+        }
+
+        var offset = 0;
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            offset = 3;
+        }
+
+        return offset < bytes.Length && bytes[offset] == (byte)'d';
     }
 
     private static bool TryParseSize(string text, out long bytes)
