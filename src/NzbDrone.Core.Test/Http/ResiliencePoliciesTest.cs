@@ -256,4 +256,29 @@ public class ResiliencePoliciesTest
         // 1 initial attempt + 2 retries = 3 total
         Assert.That(callCount, Is.EqualTo(3));
     }
+
+    [Test]
+    public async Task ResetTrackerCircuit_should_allow_calls_after_isolate()
+    {
+        _ = ResiliencePolicies.GetTrackerPolicy();
+        await ResiliencePolicies.IsolateTrackerCircuitForTestsAsync();
+
+        try
+        {
+            Assert.That(
+                ResiliencePolicies.TrackerCircuitState,
+                Is.EqualTo(CircuitState.Isolated).Or.EqualTo(CircuitState.Open));
+
+            ResiliencePolicies.ResetTrackerCircuit();
+
+            var executed = false;
+            ResiliencePolicies.GetTrackerPolicy().Execute(() => { executed = true; });
+            Assert.That(executed, Is.True);
+            Assert.That(ResiliencePolicies.TrackerCircuitState, Is.EqualTo(CircuitState.Closed));
+        }
+        finally
+        {
+            ResiliencePolicies.ResetTrackerCircuit();
+        }
+    }
 }

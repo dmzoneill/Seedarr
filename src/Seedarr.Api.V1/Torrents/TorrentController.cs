@@ -2086,7 +2086,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
                     }
 
                     TriggerAnnounceInternal(torrent);
-                    _eventLogService?.Info(id, "Announce", "Triggered tracker announce");
+                    _eventLogService?.Info(id, "Announce", "Force announced and cleared tracker circuit breaker");
                     break;
                 }
 

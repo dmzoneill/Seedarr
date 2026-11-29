@@ -16,7 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - feat(hnr): IPTorrents seeding-required plugin that scrapes seeding_required.php with a site cookie
 
 ### Fixed
+- fix(announce): Update Tracker from the torrent context menu clears the HTTP circuit breaker, re-enables tripped trackers, and announces immediately. Tracker HnR pages can still lag before showing the new last action.
 - fix(hnr): re-enable failure-disabled trackers and force-announce HnR obligated torrents so IPT seed time starts updating again
+- fix(hnr): keep Hit and Run list columns on one line (ellipsis titles, remaining bar, ratio, status)
+- fix(ui): keep HnR-added torrents visible on the main list (Downloading filter, reject Copyface-style title matches, open HnR rows with ?select=)
+- fix(hnr): parse IPTorrents seeding_required.php from the Seeding Time table, not a Seeders browse table
 - fix(hnr): resolve IPTorrents downloads from the torrent page named download.php/{id}/{filename}.torrent URL
 - fix(hnr): add HnR torrents to the download save path without preallocating when payload download is off
 - fix(ui): treat private tracker hosts such as ssl.empirehost.me as private swarms even when the torrent file has no BEP 27 flag

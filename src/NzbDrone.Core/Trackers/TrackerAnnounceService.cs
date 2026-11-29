@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Http;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Network.Vpn;
@@ -90,6 +91,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
     public bool IsStaggeredAnnounceScheduled => _staggeredCts != null && !_staggeredCts.IsCancellationRequested;
     internal Func<TimeSpan, CancellationToken, Task> DelayAsync = Task.Delay;
     internal Func<double, int, double> JitterCalculator { get; set; } = (interval, minInterval) => CalculateJitteredInterval(interval, minInterval);
+    internal Action ResetHttpCircuit { get; set; } = ResiliencePolicies.ResetTrackerCircuit;
 
     public TrackerAnnounceService(
         ITrackerEntryService trackerEntryService,
@@ -269,6 +271,22 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
                string.IsNullOrWhiteSpace(entry.WarningMessage);
     }
 
+    internal static bool IsSafetyCircuitDisabled(TrackerEntry entry)
+    {
+        if (entry == null || entry.Enabled)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(entry.WarningMessage))
+        {
+            return true;
+        }
+
+        return !string.IsNullOrWhiteSpace(entry.ErrorMessage) &&
+               entry.ErrorMessage.Contains("Circuit breaker tripped", StringComparison.OrdinalIgnoreCase);
+    }
+
     private void ReviveFailureDisabledTrackers(IEnumerable<TrackerEntry> entries, bool force)
     {
         if (entries == null)
@@ -284,13 +302,20 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
 
     private bool TryReviveFailureDisabled(TrackerEntry entry, bool force)
     {
-        if (!IsFailureDisabled(entry, MaxConsecutiveFailures))
+        var failureDisabled = IsFailureDisabled(entry, MaxConsecutiveFailures);
+        var safetyDisabled = IsSafetyCircuitDisabled(entry);
+        if (!failureDisabled && !safetyDisabled)
         {
             return false;
         }
 
         if (!force)
         {
+            if (safetyDisabled)
+            {
+                return false;
+            }
+
             if (!entry.LastErrorTime.HasValue)
             {
                 return false;
@@ -307,12 +332,42 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
         entry.ConsecutiveFailures = 0;
         entry.NextAnnounce = null;
         entry.ErrorMessage = null;
+        entry.WarningMessage = null;
         _trackerEntryService.Update(entry);
         _logger.Info(
             "Re-enabled auto-disabled tracker {0} after {1}",
             entry.Url,
             force ? "force announce" : "failover cooldown");
         return true;
+    }
+
+    private void ResetCircuitForForceAnnounce(Torrent torrent)
+    {
+        try
+        {
+            ResetHttpCircuit?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.Debug(ex, "Failed to reset tracker HTTP circuit breaker");
+        }
+
+        if (torrent == null ||
+            string.IsNullOrWhiteSpace(torrent.ErrorMessage) ||
+            !torrent.ErrorMessage.Contains("Circuit breaker tripped", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        torrent.ErrorMessage = null;
+        if (torrent.Status == TorrentStatus.Paused)
+        {
+            torrent.Status = torrent.Progress >= 1.0 ? TorrentStatus.Seeding : TorrentStatus.Downloading;
+            torrent.Active = true;
+        }
+
+        _torrentService?.Update(torrent);
+        _logger.Info("Cleared circuit-breaker pause on torrent {0} for force announce", torrent.Name ?? torrent.InfoHash);
     }
 
     private void RecordAnnounceFailure(Torrent torrent, TrackerEntry entry, string failureReason)
@@ -399,6 +454,11 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             return results;
         }
 
+        if (force)
+        {
+            ResetCircuitForForceAnnounce(torrent);
+        }
+
         var trackerEntries = _trackerEntryService.GetByTorrentId(torrent.Id);
         if (trackerEntries.Count == 0 && !string.IsNullOrEmpty(torrent.TrackerUrl))
         {
@@ -462,7 +522,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
                 continue;
             }
 
-            if (IsRateLimited(entry, isFirst, out var minIntervalSeconds, out var retryAfter))
+            if (!force && IsRateLimited(entry, isFirst, out var minIntervalSeconds, out var retryAfter))
             {
                 results.Add(new TrackerAnnounceResult
                 {
@@ -511,7 +571,9 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             .Select(g => g.ToList())
             .ToList();
 
-        var isStopped = torrent.Status == TorrentStatus.Stopped || torrent.Status == TorrentStatus.Paused || eventType == AnnounceEvent.Stopped;
+        var isStopped = eventType == AnnounceEvent.Stopped ||
+                        torrent.Status == TorrentStatus.Stopped ||
+                        (!force && torrent.Status == TorrentStatus.Paused);
         var isFirstAnnounceOverall = candidateTrackers.Any(NeedsSessionStart);
 
         AnnounceEvent announceEvent;
@@ -873,6 +935,11 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             return new TrackerAnnounceResult { Success = false, FailureReason = "VPN outage: announce deferred" };
         }
 
+        if (force)
+        {
+            ResetCircuitForForceAnnounce(torrent);
+        }
+
         if (!entry.Enabled)
         {
             if (!force || !TryReviveFailureDisabled(entry, force))
@@ -898,7 +965,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             return new TrackerAnnounceResult { Success = false, FailureReason = "Tracker not due for announce yet" };
         }
 
-        if (IsRateLimited(entry, isFirstAnnounce, out var minIntervalSeconds, out var retryAfter))
+        if (!force && IsRateLimited(entry, isFirstAnnounce, out var minIntervalSeconds, out var retryAfter))
         {
             return new TrackerAnnounceResult
             {
@@ -910,7 +977,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             };
         }
 
-        return await ExecuteAnnounceAsync(torrent, entry, isFirstAnnounce, eventType, cancellationToken);
+        return await ExecuteAnnounceAsync(torrent, entry, isFirstAnnounce, eventType, force, cancellationToken);
     }
 
     public TrackerScrapeResponse ScrapeTorrent(Torrent torrent)
@@ -948,7 +1015,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
         return _multiTracker.Scrape(torrent.InfoHash, announceList);
     }
 
-    private async Task<TrackerAnnounceResult> ExecuteAnnounceAsync(Torrent torrent, TrackerEntry entry, bool isFirstAnnounce, AnnounceEvent eventType = AnnounceEvent.None, CancellationToken cancellationToken = default)
+    private async Task<TrackerAnnounceResult> ExecuteAnnounceAsync(Torrent torrent, TrackerEntry entry, bool isFirstAnnounce, AnnounceEvent eventType = AnnounceEvent.None, bool force = false, CancellationToken cancellationToken = default)
     {
         if (_vpnKillSwitchService?.IsFailClosedActive == true)
         {
@@ -972,7 +1039,9 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
             };
         }
 
-        var isStopped = torrent.Status == TorrentStatus.Stopped || torrent.Status == TorrentStatus.Paused || eventType == AnnounceEvent.Stopped;
+        var isStopped = eventType == AnnounceEvent.Stopped ||
+                        torrent.Status == TorrentStatus.Stopped ||
+                        (!force && torrent.Status == TorrentStatus.Paused);
 
         AnnounceEvent announceEvent;
         if (eventType != AnnounceEvent.None)

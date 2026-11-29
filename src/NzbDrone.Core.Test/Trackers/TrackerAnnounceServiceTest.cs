@@ -1300,7 +1300,7 @@ public class TrackerAnnounceServiceTest
             MinAnnounceInterval = 120
         };
 
-        var result = _service.AnnounceTracker(torrent, tracker, force: true);
+        var result = _service.AnnounceTracker(torrent, tracker, force: false);
 
         Assert.That(result.Success, Is.False);
         Assert.That(result.RetryAfterSeconds, Is.GreaterThan(0));
@@ -1394,7 +1394,7 @@ public class TrackerAnnounceServiceTest
 
         _trackerEntryService.GetByTorrentId(104).Returns(new List<TrackerEntry> { tracker });
 
-        var results = _service.AnnounceTorrent(torrent, force: true);
+        var results = _service.AnnounceTorrent(torrent, force: false);
 
         Assert.That(results.Count, Is.EqualTo(1));
         Assert.That(results[0].Success, Is.False);
@@ -1428,7 +1428,7 @@ public class TrackerAnnounceServiceTest
 
         _trackerEntryService.GetByTorrentId(105).Returns(new List<TrackerEntry> { tracker });
 
-        var results = _service.AnnounceTorrent(torrent, force: true);
+        var results = _service.AnnounceTorrent(torrent, force: false);
 
         Assert.That(results.Count, Is.EqualTo(1));
         Assert.That(results[0].Success, Is.False);
@@ -2378,6 +2378,146 @@ public class TrackerAnnounceServiceTest
 
         Assert.That(results, Is.Empty);
         Assert.That(tracker.Enabled, Is.False);
+    }
+
+    [Test]
+    public void AnnounceTorrent_force_resets_http_circuit_and_skips_min_interval()
+    {
+        var torrent = new Torrent
+        {
+            Id = 82,
+            Name = "Fullmetal Alchemist Brotherhood",
+            InfoHash = "abcdef0123456789abcdef0123456789abcdef01",
+            Status = TorrentStatus.Seeding,
+            Progress = 1,
+            IsPrivate = true
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 9,
+            TorrentId = 82,
+            Url = "https://ssl.empirehost.me/passkey/announce",
+            Enabled = true,
+            TotalAnnounces = 3,
+            LastAnnounce = DateTime.UtcNow.AddSeconds(-10),
+            MinAnnounceInterval = 1800,
+            NextAnnounce = DateTime.UtcNow.AddMinutes(29)
+        };
+
+        var resetCount = 0;
+        _service.ResetHttpCircuit = () => resetCount++;
+        _trackerEntryService.GetByTorrentId(82).Returns(new List<TrackerEntry> { tracker });
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(new TrackerAnnounceResponse
+            {
+                Success = true,
+                Complete = 4,
+                Incomplete = 1,
+                Interval = 1800,
+                TrackerResponses = new List<TrackerAnnounceResponse>
+                {
+                    new() { TrackerUrl = tracker.Url, Success = true, Complete = 4, Incomplete = 1, Interval = 1800 }
+                }
+            });
+
+        var results = _service.AnnounceTorrent(torrent, force: true);
+
+        Assert.That(resetCount, Is.EqualTo(1));
+        Assert.That(results.Count, Is.EqualTo(1));
+        Assert.That(results[0].Success, Is.True);
+        _multiTracker.Received().Announce(
+            Arg.Is<TrackerAnnounceRequest>(r => r.Event != AnnounceEvent.Stopped),
+            Arg.Any<List<List<string>>>());
+    }
+
+    [Test]
+    public void AnnounceTorrent_force_re_enables_safety_circuit_tripped_trackers()
+    {
+        var torrent = new Torrent
+        {
+            Id = 83,
+            Name = "Clayface",
+            InfoHash = "bbbbccccddddeeeeffff00001111222233334444",
+            Status = TorrentStatus.Paused,
+            Progress = 1,
+            ErrorMessage = "Circuit breaker tripped: info hash is not authorized with this tracker"
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 10,
+            TorrentId = 83,
+            Url = "https://routing.bgp.technology/passkey/announce",
+            Enabled = false,
+            Status = TrackerStatus.Disabled,
+            ConsecutiveFailures = 0,
+            WarningMessage = "info hash is not authorized with this tracker",
+            ErrorMessage = "Circuit breaker tripped: info hash is not authorized with this tracker"
+        };
+
+        var resetCount = 0;
+        _service.ResetHttpCircuit = () => resetCount++;
+        _trackerEntryService.GetByTorrentId(83).Returns(new List<TrackerEntry> { tracker });
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(new TrackerAnnounceResponse
+            {
+                Success = true,
+                Complete = 2,
+                Incomplete = 0,
+                Interval = 1800,
+                TrackerResponses = new List<TrackerAnnounceResponse>
+                {
+                    new() { TrackerUrl = tracker.Url, Success = true, Complete = 2, Incomplete = 0, Interval = 1800 }
+                }
+            });
+
+        var results = _service.AnnounceTorrent(torrent, force: true);
+
+        Assert.That(resetCount, Is.EqualTo(1));
+        Assert.That(tracker.Enabled, Is.True);
+        Assert.That(tracker.WarningMessage, Is.Null);
+        Assert.That(torrent.Status, Is.EqualTo(TorrentStatus.Seeding));
+        Assert.That(torrent.ErrorMessage, Is.Null);
+        Assert.That(results.Count, Is.EqualTo(1));
+        Assert.That(results[0].Success, Is.True);
+        _multiTracker.Received().Announce(
+            Arg.Is<TrackerAnnounceRequest>(r => r.Event != AnnounceEvent.Stopped),
+            Arg.Any<List<List<string>>>());
+    }
+
+    [Test]
+    public void AnnounceTracker_force_resets_http_circuit_and_announces()
+    {
+        var torrent = new Torrent
+        {
+            Id = 84,
+            Name = "Force.Single.Tracker",
+            InfoHash = "0123456789abcdef0123456789abcdef01234567",
+            Status = TorrentStatus.Seeding
+        };
+
+        var tracker = new TrackerEntry
+        {
+            Id = 11,
+            TorrentId = 84,
+            Url = "https://localhost.stackoverflow.tec/passkey/announce",
+            Enabled = true,
+            TotalAnnounces = 2,
+            LastAnnounce = DateTime.UtcNow.AddSeconds(-5),
+            MinAnnounceInterval = 900
+        };
+
+        var resetCount = 0;
+        _service.ResetHttpCircuit = () => resetCount++;
+        _multiTracker.Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>())
+            .Returns(new TrackerAnnounceResponse { Success = true, Interval = 1800 });
+
+        var result = _service.AnnounceTracker(torrent, tracker, force: true);
+
+        Assert.That(resetCount, Is.EqualTo(1));
+        Assert.That(result.Success, Is.True);
+        _multiTracker.Received(1).Announce(Arg.Any<TrackerAnnounceRequest>(), Arg.Any<List<List<string>>>());
     }
 }
 }
