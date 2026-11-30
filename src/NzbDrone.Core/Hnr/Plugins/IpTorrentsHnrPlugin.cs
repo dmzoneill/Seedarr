@@ -213,8 +213,8 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             var downloadedText = VisibleText(CellAt(cells, downloadedIndex));
             var ratioText = VisibleText(CellAt(cells, ratioIndex));
             var lastActionText = TipText(seedCell) ??
-                                 TipText(CellAt(cells, lastActionIndex)) ??
-                                 VisibleText(CellAt(cells, lastActionIndex));
+                TipText(CellAt(cells, lastActionIndex)) ??
+                VisibleText(CellAt(cells, lastActionIndex));
             var seedText = VisibleText(seedCell);
             var remainingText = VisibleText(remainingCell);
             var seed = ParseSeedValues(seedText, remainingText, defaultRequired, trace);
@@ -248,10 +248,10 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             }
 
             var formId = tr.QuerySelector("input[name='t']")?.GetAttribute("value") ??
-                         tr.QuerySelector("form.zap")?.GetAttribute("id");
+                tr.QuerySelector("form.zap")?.GetAttribute("id");
             var externalId = ExtractTorrentId(downloadUrl, detailsUrl) ??
-                             ExtractLineId(tr.Id) ??
-                             NullIfBlank(formId);
+                ExtractLineId(tr.Id) ??
+                NullIfBlank(formId);
             if (string.IsNullOrWhiteSpace(downloadUrl) && !string.IsNullOrWhiteSpace(externalId))
             {
                 downloadUrl = BuildDownloadUrl(externalId, name);
@@ -492,7 +492,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
     {
         var text = element?.TextContent ?? string.Empty;
         return text.Contains("just a record we keep", StringComparison.OrdinalIgnoreCase) ||
-               text.Contains("Zap it using your bonus points", StringComparison.OrdinalIgnoreCase);
+            text.Contains("Zap it using your bonus points", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NormalizeName(string name)
@@ -862,23 +862,23 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
 
         return html.Contains("Sign in to access", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("/signup.php", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("Welcome Back", StringComparison.OrdinalIgnoreCase);
+            html.Contains("/signup.php", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("Welcome Back", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool LooksLikeEmptyList(string html)
     {
         return html.Contains("0 torrents require seeding", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("no torrents require seeding", StringComparison.OrdinalIgnoreCase);
+            html.Contains("no torrents require seeding", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasHnrMarkers(string html)
     {
         return html.Contains("seeding_required.php", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("Seeding Time", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("id=\"torrents\"", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("id='torrents'", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("torrents require seeding", StringComparison.OrdinalIgnoreCase);
+            html.Contains("Seeding Time", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("id=\"torrents\"", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("id='torrents'", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("torrents require seeding", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NullIfBlank(string value)

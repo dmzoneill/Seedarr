@@ -11,34 +11,34 @@ public class IpTorrentsHnrPluginTest
 {
     private const string RealPageFixture = """
         <html>
-          <a href="/lout.php">Logout</a>
-          <a href="/seeding_required.php"><b class="red"> 2 torrents require seeding</b></a>
-          <table class=t1>
+            <a href="/lout.php">Logout</a>
+            <a href="/seeding_required.php"><b class="red"> 2 torrents require seeding</b></a>
+            <table class=t1>
             <tr>
-              <th class=al>Torrent
-              <th>Uploaded
-              <th>Downloaded
-              <th>Gap
-              <th>Seeding Time
-              <th colspan=2>Zap (Delete 1 Hit & Run)
+                <th class=al>Torrent
+                <th>Uploaded
+                <th>Downloaded
+                <th>Gap
+                <th>Seeding Time
+                <th colspan=2>Zap (Delete 1 Hit & Run)
             <tr id="line7883571">
-              <td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264 (HC-Korean Subs)-DUDU</a>
-              <td class=ac><nobr>0.00 kB</nobr>
-              <td class=ac><nobr>3.70 GB</nobr>
-              <td class=ac><nobr>3.70 GB</nobr>
-              <td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td>
-              <td><form method="post" class="zap" id="7883571" rel="1"><input type=hidden name=t value=7883571><input type=submit value="370.29 Points"></form>
-              <td><form method="post" class="zap" id="7883571" rel="0"><input type=hidden name=t value=7883571><input type=submit value="3.70 GB Surplus Credit"></form>
+                <td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264 (HC-Korean Subs)-DUDU</a>
+                <td class=ac><nobr>0.00 kB</nobr>
+                <td class=ac><nobr>3.70 GB</nobr>
+                <td class=ac><nobr>3.70 GB</nobr>
+                <td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td>
+                <td><form method="post" class="zap" id="7883571" rel="1"><input type=hidden name=t value=7883571><input type=submit value="370.29 Points"></form>
+                <td><form method="post" class="zap" id="7883571" rel="0"><input type=hidden name=t value=7883571><input type=submit value="3.70 GB Surplus Credit"></form>
             <tr id="line7883999">
-              <td><a href="/t/7883999">Other.Show.S01E01</a>
-              <td class=ac><nobr>1.20 GB</nobr>
-              <td class=ac><nobr>2.00 GB</nobr>
-              <td class=ac><nobr>0.80 GB</nobr>
-              <td class="ac tTipWrap">120.0 hours<div class="tTip ttop">2 hours ago</div></td>
-              <td><form method="post" class="zap"><input type=hidden name=t value=7883999></form>
-              <td></td>
-          </table>
-          <table class=t1 width="940">
+                <td><a href="/t/7883999">Other.Show.S01E01</a>
+                <td class=ac><nobr>1.20 GB</nobr>
+                <td class=ac><nobr>2.00 GB</nobr>
+                <td class=ac><nobr>0.80 GB</nobr>
+                <td class="ac tTipWrap">120.0 hours<div class="tTip ttop">2 hours ago</div></td>
+                <td><form method="post" class="zap"><input type=hidden name=t value=7883999></form>
+                <td></td>
+            </table>
+            <table class=t1 width="940">
             <tr><td><div align="left"><b style="color:red">This list is just a record we keep to see if you are seeding your torrents correctly.<br>
             The only torrents that will appear in this list are those you are no longer seeding with a ratio below 1:1 <br>
             You can permanently remove any torrent from your list by using one of the following methods:<br>
@@ -46,53 +46,53 @@ public class IpTorrentsHnrPluginTest
             &raquo; Continue seeding it until it eventually reaches a ratio of 1:1<br>
             &raquo; Zap it using your bonus points<br>
             </b></div></td></tr>
-          </table>
+            </table>
         </html>
         """;
 
     private const string AlternateFixture = """
         <html>
-          <a href="/lout.php">Logout</a>
-          <h1>Torrents that require seeding</h1>
-          <table id="torrents">
+            <a href="/lout.php">Logout</a>
+            <h1>Torrents that require seeding</h1>
+            <table id="torrents">
             <thead>
-              <tr>
+                <tr>
                 <th></th>
                 <th>Name</th>
                 <th>Sort by files</th>
                 <th>Sort by size</th>
                 <th>Seed Time</th>
                 <th>Ratio</th>
-              </tr>
+                </tr>
             </thead>
             <tbody>
-              <tr>
+                <tr>
                 <td><a href="?72">Movies</a></td>
                 <td>
-                  <a class="hv" href="/t/111222">Movie.Name.2024.1080p.BluRay</a>
-                  <a href="/download.php/111222/Movie.Name.2024.1080p.BluRay.torrent">DL</a>
-                  <div class="sub">tags | 3 days ago by user</div>
+                    <a class="hv" href="/t/111222">Movie.Name.2024.1080p.BluRay</a>
+                    <a href="/download.php/111222/Movie.Name.2024.1080p.BluRay.torrent">DL</a>
+                    <div class="sub">tags | 3 days ago by user</div>
                 </td>
                 <td>1</td>
                 <td>12.3 GB</td>
                 <td>13 days, 4 hours</td>
                 <td>0.12</td>
-              </tr>
-              <tr>
+                </tr>
+                <tr>
                 <td><a href="?5">TV</a></td>
                 <td>
-                  <a class="hv" href="/t/333444">Show.S01E01.1080p</a>
+                    <a class="hv" href="/t/333444">Show.S01E01.1080p</a>
                 </td>
                 <td>1</td>
                 <td>800 MB</td>
                 <td>2d 3h / 14d</td>
                 <td>0.00</td>
-              </tr>
+                </tr>
             </tbody>
-          </table>
-          <div class="pager">
+            </table>
+            <div class="pager">
             <a href="seeding_required.php?p=2">Next &gt;&gt;</a>
-          </div>
+            </div>
         </html>
         """;
 
@@ -160,11 +160,11 @@ public class IpTorrentsHnrPluginTest
     {
         var html = """
             <html>
-              <a href="/seeding_required.php"><b class="red"> 1 torrents require seeding</b></a>
-              <table id="body"><tr><td align="center">
-              <table class=t1><tr><th class=al>Torrent<th>Uploaded<th>Downloaded<th>Gap<th>Seeding Time<th colspan=2>Zap (Delete 1 Hit & Run)<tr id="line7883571"><td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264 (HC-Korean Subs)-DUDU</a><td class=ac><nobr>0.00 kB</nobr><td class=ac><nobr>3.70 GB</nobr><td class=ac><nobr>3.70 GB</nobr><td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td><td><form method="post" class="zap" id="7883571"><input type=hidden name=t value=7883571></form><td></td></table>
-              <table class=t1 width="940"><tr><td>This list is just a record we keep to see if you are seeding your torrents correctly. Seed the torrent for 336 Hours.</td></tr></table>
-              </td></tr></table>
+                <a href="/seeding_required.php"><b class="red"> 1 torrents require seeding</b></a>
+                <table id="body"><tr><td align="center">
+                <table class=t1><tr><th class=al>Torrent<th>Uploaded<th>Downloaded<th>Gap<th>Seeding Time<th colspan=2>Zap (Delete 1 Hit & Run)<tr id="line7883571"><td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264 (HC-Korean Subs)-DUDU</a><td class=ac><nobr>0.00 kB</nobr><td class=ac><nobr>3.70 GB</nobr><td class=ac><nobr>3.70 GB</nobr><td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td><td><form method="post" class="zap" id="7883571"><input type=hidden name=t value=7883571></form><td></td></table>
+                <table class=t1 width="940"><tr><td>This list is just a record we keep to see if you are seeding your torrents correctly. Seed the torrent for 336 Hours.</td></tr></table>
+                </td></tr></table>
             </html>
             """;
 
@@ -228,9 +228,9 @@ public class IpTorrentsHnrPluginTest
         var plugin = new ExposedIpTorrentsPlugin();
         var html = """
             <html>
-              <h1>Welcome Back</h1>
-              <p>Sign in to access your account</p>
-              <a href="/signup.php">Create Account</a>
+                <h1>Welcome Back</h1>
+                <p>Sign in to access your account</p>
+                <a href="/signup.php">Create Account</a>
             </html>
             """;
 
@@ -245,10 +245,10 @@ public class IpTorrentsHnrPluginTest
         var plugin = new ExposedIpTorrentsPlugin();
         var html = """
             <html>
-              <a href="/seeding_required.php"><b class="red"> 0 torrents require seeding</b></a>
-              <table class=t1 width="940">
+                <a href="/seeding_required.php"><b class="red"> 0 torrents require seeding</b></a>
+                <table class=t1 width="940">
                 <tr><td>This list is just a record we keep to see if you are seeding your torrents correctly.</td></tr>
-              </table>
+                </table>
             </html>
             """;
 
@@ -260,8 +260,8 @@ public class IpTorrentsHnrPluginTest
     {
         var html = """
             <html>
-              <h1>Clayface 2026</h1>
-              <a href="https://iptorrents.com/download.php/7883571/Clayface%202026%201080p%20REPACK%20WEB-DL%20AAC5%201%20H%20264-DUDU.torrent">Download</a>
+                <h1>Clayface 2026</h1>
+                <a href="https://iptorrents.com/download.php/7883571/Clayface%202026%201080p%20REPACK%20WEB-DL%20AAC5%201%20H%20264-DUDU.torrent">Download</a>
             </html>
             """;
 
@@ -287,28 +287,28 @@ public class IpTorrentsHnrPluginTest
     {
         var html = """
             <html>
-              <a href="/lout.php">Logout</a>
-              <table id="torrents">
+                <a href="/lout.php">Logout</a>
+                <table id="torrents">
                 <tr><th>Name</th><th>Seeders</th></tr>
                 <tr>
-                  <td><a href="/t/573">Fullmetal Alchemist 2003 S01E02 MULTI 1080p WEB-DL H264-2B1C</a></td>
-                  <td>12</td>
+                    <td><a href="/t/573">Fullmetal Alchemist 2003 S01E02 MULTI 1080p WEB-DL H264-2B1C</a></td>
+                    <td>12</td>
                 </tr>
-              </table>
-              <table class=t1>
+                </table>
+                <table class=t1>
                 <tr>
-                  <th>Torrent</th>
-                  <th>Uploaded</th>
-                  <th>Downloaded</th>
-                  <th>Seeding Time</th>
+                    <th>Torrent</th>
+                    <th>Uploaded</th>
+                    <th>Downloaded</th>
+                    <th>Seeding Time</th>
                 </tr>
                 <tr id="line7883571">
-                  <td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264-DUDU</a></td>
-                  <td>0.00 kB</td>
-                  <td>3.70 GB</td>
-                  <td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td>
+                    <td><a href="/t/7883571">Clayface 2026 1080p REPACK WEB-DL AAC5 1 H 264-DUDU</a></td>
+                    <td>0.00 kB</td>
+                    <td>3.70 GB</td>
+                    <td class="ac tTipWrap">0.3 hours<div class="tTip ttop">10.3 hours ago</div></td>
                 </tr>
-              </table>
+                </table>
             </html>
             """;
 
@@ -427,19 +427,19 @@ public class IpTorrentsHnrPluginTest
         var extraCell = remainingText == null ? string.Empty : $"<td>{remainingText}</td>";
         return $"""
             <html>
-              <a href="/lout.php">Logout</a>
-              <table class="t1">
+                <a href="/lout.php">Logout</a>
+                <table class="t1">
                 <tr>
-                  <th>Torrent</th>
-                  <th>Seeding Time</th>
-                  {extraHeader}
+                    <th>Torrent</th>
+                    <th>Seeding Time</th>
+                    {extraHeader}
                 </tr>
                 <tr id="line42">
-                  <td><a href="/t/42">Example.Show.S01E01</a></td>
-                  <td>{seedText}</td>
-                  {extraCell}
+                    <td><a href="/t/42">Example.Show.S01E01</a></td>
+                    <td>{seedText}</td>
+                    {extraCell}
                 </tr>
-              </table>
+                </table>
             </html>
             """;
     }
