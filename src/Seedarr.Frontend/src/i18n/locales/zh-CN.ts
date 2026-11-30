@@ -206,7 +206,6 @@ const zhCN = {
     superSeeding: "超级做种",
     sequentialDownload: "按顺序下载",
     removeTorrent: "移除种子",
-    removeTorrentAndData: "移除种子及数据",
     columns: "显示列",
     queue: "队列",
     priority: "优先级",
@@ -298,8 +297,6 @@ const zhCN = {
     deleteMultipleConfirm: "Are you sure you want to delete ${count} torrents?",
     deleteSingleConfirm: "Are you sure you want to delete",
     deleteSingleConfirmGeneric: "Are you sure you want to delete this torrent?",
-    deleteFilesFromDisk: "Also delete downloaded files from disk",
-    deleteFilesWarning: "All downloaded files associated with this torrent will be permanently deleted.",
     deletePermissionRequired: "Deleting torrents requires operator or admin role",
     contextMenu: {
       top: "Move to Top",

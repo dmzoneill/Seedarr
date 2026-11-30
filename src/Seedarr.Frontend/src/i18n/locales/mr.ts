@@ -206,7 +206,6 @@ const mr = {
     superSeeding: "Super Seeding",
     sequentialDownload: "Sequential Download",
     removeTorrent: "Remove Torrent",
-    removeTorrentAndData: "Remove Torrent and Data",
     columns: "Columns",
     queue: "Queue",
     priority: "Priority",
@@ -298,8 +297,6 @@ const mr = {
     deleteMultipleConfirm: "Are you sure you want to delete ${count} torrents?",
     deleteSingleConfirm: "Are you sure you want to delete",
     deleteSingleConfirmGeneric: "Are you sure you want to delete this torrent?",
-    deleteFilesFromDisk: "Also delete downloaded files from disk",
-    deleteFilesWarning: "All downloaded files associated with this torrent will be permanently deleted.",
     deletePermissionRequired: "Deleting torrents requires operator or admin role",
     contextMenu: {
       top: "Move to Top",

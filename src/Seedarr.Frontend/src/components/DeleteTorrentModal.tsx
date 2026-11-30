@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "../i18n";
 import { useModalRegistration } from "./ModalProvider";
 import { useFocusTrap } from "../hooks/useFocusTrap";
@@ -7,7 +7,7 @@ import { usePermissions } from "../hooks/usePermissions";
 export interface DeleteTorrentModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (deleteFiles: boolean) => Promise<void> | void;
+  onConfirm: () => Promise<void> | void;
   torrentName?: string;
   count?: number;
   isPending?: boolean;
@@ -23,7 +23,6 @@ export function DeleteTorrentModal({
 }: DeleteTorrentModalProps) {
   const { t } = useTranslation();
   const { canDeleteTorrent } = usePermissions();
-  const [deleteFiles, setDeleteFiles] = useState(false);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
 
   const trapRef = useFocusTrap<HTMLDivElement>({
@@ -54,7 +53,6 @@ export function DeleteTorrentModal({
 
   useEffect(() => {
     if (isOpen) {
-      setDeleteFiles(false);
       const timer = setTimeout(() => {
         confirmButtonRef.current?.focus();
       }, 50);
@@ -76,7 +74,7 @@ export function DeleteTorrentModal({
 
   const handleConfirm = async () => {
     if (isPending) return;
-    await onConfirm(deleteFiles);
+    await onConfirm();
   };
 
   return (
@@ -201,55 +199,6 @@ export function DeleteTorrentModal({
                 "Are you sure you want to delete this torrent?",
               )}
             </span>
-          )}
-        </div>
-
-        <div style={{ marginBottom: "1.25rem" }}>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "0.6rem",
-              cursor: isPending ? "not-allowed" : "pointer",
-              userSelect: "none",
-              fontSize: "0.9rem",
-              color: "var(--text-primary, #fff)",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={deleteFiles}
-              onChange={(e) => { setDeleteFiles(e.target.checked); }}
-              disabled={isPending}
-              style={{
-                cursor: isPending ? "not-allowed" : "pointer",
-                width: "1.1rem",
-                height: "1.1rem",
-                accentColor: "var(--danger, #ef4444)",
-              }}
-            />
-            <span>
-              {t(
-                "torrents.deleteFilesFromDisk",
-                undefined,
-                "Also delete downloaded files from disk",
-              )}
-            </span>
-          </label>
-          {deleteFiles && (
-            <p
-              style={{
-                margin: "0.4rem 0 0 1.7rem",
-                fontSize: "0.8rem",
-                color: "var(--danger, #ef4444)",
-              }}
-            >
-              {t(
-                "torrents.deleteFilesWarning",
-                undefined,
-                "All downloaded files associated with this torrent will be permanently deleted.",
-              )}
-            </p>
           )}
         </div>
 

@@ -426,18 +426,9 @@ export function useUpdateTorrent() {
 export function useDeleteTorrent() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      id,
-      deleteFiles = false,
-    }: {
-      id: number;
-      deleteFiles?: boolean;
-    }) =>
-      apiClient.delete(
-        `/torrent/${id}${deleteFiles ? "?deleteFiles=true" : ""}`,
-      ),
+    mutationFn: ({ id }: { id: number }) => apiClient.delete(`/torrent/${id}`),
     onSuccess: (_, variables) => {
-      trackTorrentAction("delete", variables.id, variables.deleteFiles);
+      trackTorrentAction("delete", variables.id);
       void queryClient.invalidateQueries({ queryKey: ["torrents"] });
     },
   });

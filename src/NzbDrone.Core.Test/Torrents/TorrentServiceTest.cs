@@ -500,7 +500,7 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
-        public void Delete_should_delete_payload_files_and_source_file_when_deleteFiles_is_true()
+        public void Delete_should_not_delete_payload_or_source_files_when_deleteFiles_is_true()
         {
             var tempDir = Path.Combine(Path.GetTempPath(), "seedarr_test_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDir);
@@ -529,8 +529,9 @@ namespace NzbDrone.Core.Test.Torrents
 
                 _subject.Delete(1, deleteFiles: true);
 
-                Assert.That(File.Exists(sourceFile), Is.False);
-                Assert.That(File.Exists(payloadFile), Is.False);
+                Assert.That(File.Exists(sourceFile), Is.True);
+                Assert.That(File.Exists(payloadFile), Is.True);
+                _repository.Received(1).Delete(1);
             }
             finally
             {
@@ -669,7 +670,7 @@ namespace NzbDrone.Core.Test.Torrents
 
                 _subject.Delete(1, deleteFiles: true);
 
-                Assert.That(File.Exists(payloadFile), Is.False);
+                Assert.That(File.Exists(payloadFile), Is.True);
                 Assert.That(File.Exists(otherFile), Is.True);
                 Assert.That(Directory.Exists(rootDir), Is.True);
             }
@@ -712,9 +713,9 @@ namespace NzbDrone.Core.Test.Torrents
 
                 _subject.Delete(1, deleteFiles: true);
 
-                Assert.That(File.Exists(file1), Is.False);
-                Assert.That(File.Exists(file2), Is.False);
-                Assert.That(Directory.Exists(subDir), Is.False);
+                Assert.That(File.Exists(file1), Is.True);
+                Assert.That(File.Exists(file2), Is.True);
+                Assert.That(Directory.Exists(subDir), Is.True);
                 Assert.That(Directory.Exists(rootDir), Is.True);
             }
             finally
@@ -767,7 +768,7 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
-        public void DeleteMany_should_delete_files_when_deleteFiles_is_true()
+        public void DeleteMany_should_not_delete_payload_files_when_deleteFiles_is_true()
         {
             var tempDir = Path.Combine(Path.GetTempPath(), "seedarr_test_bulk_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(tempDir);
@@ -793,7 +794,7 @@ namespace NzbDrone.Core.Test.Torrents
             {
                 _subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
 
-                Assert.That(File.Exists(payloadFile), Is.False);
+                Assert.That(File.Exists(payloadFile), Is.True);
                 _repository.Received(1).DeleteMany(Arg.Is<List<int>>(l => l.Contains(1)), true);
             }
             finally
@@ -806,7 +807,7 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
-        public void DeleteMany_with_deleteFiles_should_disconnect_peers_without_pausing()
+        public void DeleteMany_with_deleteFiles_should_not_pause_torrents()
         {
             var torrent = new Torrent
             {
@@ -815,25 +816,18 @@ namespace NzbDrone.Core.Test.Torrents
                 InfoHash = "dddddddddddddddddddddddddddddddddddddddd",
                 Status = TorrentStatus.Seeding
             };
-            var connectionManager = Substitute.For<IConnectionManager>();
-            var subject = new TorrentService(
-                _repository,
-                _torrentFileService,
-                _trackerEntryService,
-                _eventAggregator,
-                connectionManager: new Lazy<IConnectionManager>(() => connectionManager));
 
             _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
 
-            subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
+            _subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
 
-            connectionManager.Received(1).DisconnectByInfoHash(torrent.InfoHash);
             _repository.DidNotReceive().Update(Arg.Any<Torrent>());
             _eventAggregator.DidNotReceive().PublishEvent(Arg.Any<TorrentStatusChangedEvent>());
+            _repository.Received(1).DeleteMany(Arg.Is<List<int>>(l => l.Contains(1)), true);
         }
 
         [Test]
-        public void DeleteMany_should_delete_per_file_payloads_when_TorrentFiles_rows_removed_before_cleanup()
+        public void DeleteMany_should_leave_payload_files_when_deleteFiles_is_true()
         {
             var rootDir = Path.Combine(Path.GetTempPath(), "seedarr_downloads_bulk_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(rootDir);
@@ -863,8 +857,8 @@ namespace NzbDrone.Core.Test.Torrents
 
                 _subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
 
-                Assert.That(File.Exists(file1), Is.False);
-                Assert.That(File.Exists(file2), Is.False);
+                Assert.That(File.Exists(file1), Is.True);
+                Assert.That(File.Exists(file2), Is.True);
                 Assert.That(File.Exists(otherFile), Is.True);
             }
             finally
@@ -925,34 +919,6 @@ namespace NzbDrone.Core.Test.Torrents
                     Directory.Delete(tempDir, true);
                 }
             }
-        }
-
-        [Test]
-        public void DeleteMany_should_disconnect_peers_before_repository_delete_when_deleteFiles_is_true()
-        {
-            var connectionManager = Substitute.For<IConnectionManager>();
-            var subject = new TorrentService(_repository, _torrentFileService, _trackerEntryService, _eventAggregator, connectionManager: new Lazy<IConnectionManager>(() => connectionManager));
-
-            var torrent = new Torrent
-            {
-                Id = 1,
-                Name = "TestTorrent",
-                InfoHash = "hash1",
-                Status = TorrentStatus.Seeding
-            };
-
-            _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
-            _repository.Get(1).Returns(torrent);
-            _repository.Update(Arg.Any<Torrent>()).Returns(torrent);
-
-            subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
-
-            Received.InOrder(() =>
-            {
-                connectionManager.DisconnectByInfoHash("hash1");
-                _repository.DeleteMany(Arg.Is<List<int>>(l => l.Contains(1)), true);
-                _eventAggregator.PublishEvent(Arg.Any<TorrentDeletedEvent>());
-            });
         }
 
         [Test]

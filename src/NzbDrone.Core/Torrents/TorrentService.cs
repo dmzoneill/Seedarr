@@ -11,7 +11,6 @@ using NzbDrone.Core.Hnr;
 using NzbDrone.Core.MediaEnrichment;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Network.Vpn;
-using NzbDrone.Core.Peers;
 
 namespace NzbDrone.Core.Torrents;
 
@@ -61,7 +60,6 @@ public class TorrentService : ITorrentService,
     private readonly ITorrentEventLogRepository _torrentEventLogRepository;
     private readonly ITorrentMediaMetadataRepository _torrentMediaMetadataRepository;
     private readonly ITorrentEventLogService _torrentEventLogService;
-    private readonly Lazy<IConnectionManager> _connectionManager;
     private readonly Lazy<IFastResumeService> _fastResumeService;
     private readonly IHnrPolicyGate _hnrPolicyGate;
     private readonly object _sortOrderLock = new();
@@ -125,7 +123,6 @@ public class TorrentService : ITorrentService,
         ITorrentEventLogRepository torrentEventLogRepository = null,
         ITorrentMediaMetadataRepository torrentMediaMetadataRepository = null,
         ITorrentEventLogService torrentEventLogService = null,
-        Lazy<IConnectionManager> connectionManager = null,
         Lazy<IFastResumeService> fastResumeService = null,
         IHnrPolicyGate hnrPolicyGate = null)
     {
@@ -139,7 +136,6 @@ public class TorrentService : ITorrentService,
         _torrentEventLogRepository = torrentEventLogRepository;
         _torrentMediaMetadataRepository = torrentMediaMetadataRepository;
         _torrentEventLogService = torrentEventLogService;
-        _connectionManager = connectionManager;
         _fastResumeService = fastResumeService;
         _hnrPolicyGate = hnrPolicyGate;
         _logger = LogManager.GetCurrentClassLogger();
@@ -397,15 +393,13 @@ public class TorrentService : ITorrentService,
             throw new InvalidOperationException("Torrent is locked by an HnR plugin until the tracker H&R list is cleared.");
         }
 
-        _logger.Info("Deleting torrent {0} (deleteFiles={1})", id, deleteFiles);
+        _logger.Info("Deleting torrent {0}", id);
+        if (deleteFiles)
+        {
+            _logger.Debug("Ignoring deleteFiles for torrent {0}: Seedarr is a simulator and does not remove payload from SavePath", id);
+        }
 
         var torrent = _repository.Get(id);
-        var files = _torrentFileService?.GetByTorrentId(id);
-
-        if (deleteFiles && torrent != null)
-        {
-            DeleteTorrentFiles(torrent, files);
-        }
 
         if (torrent != null && !string.IsNullOrWhiteSpace(torrent.InfoHash))
         {
@@ -446,40 +440,16 @@ public class TorrentService : ITorrentService,
             return;
         }
 
-        _logger.Info("Deleting {0} torrents (deleteFiles={1})", ids.Count, deleteFiles);
+        _logger.Info("Deleting {0} torrents", ids.Count);
+        if (deleteFiles)
+        {
+            _logger.Debug("Ignoring deleteFiles for {0} torrents: Seedarr is a simulator and does not remove payload from SavePath", ids.Count);
+        }
 
         var torrents = _repository.All()?.Where(t => ids.Contains(t.Id)).ToList() ?? new List<Torrent>();
         var torrentMap = torrents.ToDictionary(t => t.Id);
 
-        Dictionary<int, List<TorrentFile>> filesByTorrentId = null;
-        if (deleteFiles)
-        {
-            filesByTorrentId = new Dictionary<int, List<TorrentFile>>();
-            foreach (var torrent in torrents)
-            {
-                PrepareTorrentForPayloadDeletion(torrent);
-                var files = _torrentFileService?.GetByTorrentId(torrent.Id);
-                filesByTorrentId[torrent.Id] = files ?? new List<TorrentFile>();
-            }
-        }
-
         _repository.DeleteMany(ids, deleteFiles);
-
-        if (deleteFiles)
-        {
-            foreach (var torrent in torrents)
-            {
-                try
-                {
-                    filesByTorrentId.TryGetValue(torrent.Id, out var files);
-                    DeleteTorrentFiles(torrent, files);
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to delete files for torrent {0} ({1})", torrent.Id, torrent.Name);
-                }
-            }
-        }
 
         foreach (var id in ids)
         {
@@ -497,229 +467,6 @@ public class TorrentService : ITorrentService,
         foreach (var torrent in torrents)
         {
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Deleted));
-        }
-    }
-
-    private void PrepareTorrentForPayloadDeletion(Torrent torrent)
-    {
-        if (torrent == null)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(torrent.InfoHash))
-        {
-            return;
-        }
-
-        try
-        {
-            _connectionManager?.Value?.DisconnectByInfoHash(torrent.InfoHash);
-        }
-        catch (Exception ex)
-        {
-            _logger.Warn(ex, "Failed to disconnect peers for torrent {0} before payload deletion", torrent.Id);
-        }
-    }
-
-    private void DeleteTorrentFiles(Torrent torrent, List<TorrentFile> files)
-    {
-        if (!string.IsNullOrWhiteSpace(torrent.SourcePath))
-        {
-            try
-            {
-                if (File.Exists(torrent.SourcePath))
-                {
-                    File.Delete(torrent.SourcePath);
-                    _logger.Info("Deleted source file: {0}", torrent.SourcePath);
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn(ex, "Failed to delete source file: {0}", torrent.SourcePath);
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(torrent.SavePath))
-        {
-            return;
-        }
-
-        var rawSavePath = torrent.SavePath.Trim();
-        if (rawSavePath == "/" || rawSavePath == @"\" || rawSavePath.IndexOfAny(Path.GetInvalidPathChars()) >= 0)
-        {
-            _logger.Warn("Refusing to delete files in invalid or root SavePath: {0}", torrent.SavePath);
-            return;
-        }
-
-        string fullSavePath;
-        try
-        {
-            fullSavePath = Path.GetFullPath(rawSavePath);
-        }
-        catch (Exception ex)
-        {
-            _logger.Warn(ex, "Invalid SavePath: {0}", torrent.SavePath);
-            return;
-        }
-
-        var pathRoot = Path.GetPathRoot(fullSavePath);
-        if (string.IsNullOrWhiteSpace(pathRoot) ||
-            string.Equals(fullSavePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                pathRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
-                StringComparison.OrdinalIgnoreCase))
-        {
-            _logger.Warn("Refusing to delete files in root directory: {0}", fullSavePath);
-            return;
-        }
-
-        if (File.Exists(fullSavePath))
-        {
-            try
-            {
-                File.Delete(fullSavePath);
-                _logger.Info("Deleted payload file: {0}", fullSavePath);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn(ex, "Failed to delete payload file: {0}", fullSavePath);
-            }
-
-            return;
-        }
-
-        if (!Directory.Exists(fullSavePath))
-        {
-            return;
-        }
-
-        var canonicalBase = fullSavePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
-
-        if (files != null && files.Count > 0)
-        {
-            var deletedFileDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var file in files)
-            {
-                if (string.IsNullOrWhiteSpace(file?.Path))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    var combined = Path.Combine(fullSavePath, file.Path);
-                    var fullPath = Path.GetFullPath(combined);
-
-                    if (!fullPath.StartsWith(canonicalBase, StringComparison.OrdinalIgnoreCase))
-                    {
-                        _logger.Warn("Refusing to delete file outside torrent SavePath (path traversal detected): {0}", file.Path);
-                        continue;
-                    }
-
-                    if (File.Exists(fullPath))
-                    {
-                        File.Delete(fullPath);
-                        _logger.Info("Deleted payload file: {0}", fullPath);
-
-                        var dir = Path.GetDirectoryName(fullPath);
-                        if (!string.IsNullOrEmpty(dir))
-                        {
-                            deletedFileDirs.Add(dir);
-                        }
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to delete payload file: {0}", file.Path);
-                }
-            }
-
-            foreach (var dir in deletedFileDirs.OrderByDescending(d => d.Length))
-            {
-                var currentDir = dir;
-                while (!string.IsNullOrEmpty(currentDir) &&
-                    currentDir.StartsWith(canonicalBase, StringComparison.OrdinalIgnoreCase) &&
-                    currentDir.Length > canonicalBase.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length)
-                {
-                    try
-                    {
-                        if (Directory.Exists(currentDir) && !Directory.EnumerateFileSystemEntries(currentDir).Any())
-                        {
-                            Directory.Delete(currentDir);
-                            _logger.Info("Deleted empty subdirectory: {0}", currentDir);
-                        }
-                        else
-                        {
-                            break;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warn(ex, "Failed to remove empty subdirectory: {0}", currentDir);
-                        break;
-                    }
-
-                    currentDir = Path.GetDirectoryName(currentDir);
-                }
-            }
-
-            var saveDirName = Path.GetFileName(fullSavePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            if (!string.IsNullOrWhiteSpace(torrent.Name) &&
-                string.Equals(saveDirName, torrent.Name, StringComparison.OrdinalIgnoreCase) &&
-                Directory.Exists(fullSavePath) &&
-                !Directory.EnumerateFileSystemEntries(fullSavePath).Any())
-            {
-                try
-                {
-                    Directory.Delete(fullSavePath);
-                    _logger.Info("Deleted empty dedicated torrent directory: {0}", fullSavePath);
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to remove empty dedicated directory: {0}", fullSavePath);
-                }
-            }
-        }
-        else
-        {
-            var saveDirName = Path.GetFileName(fullSavePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            var isDedicatedDir = !string.IsNullOrWhiteSpace(torrent.Name) &&
-                (string.Equals(saveDirName, torrent.Name, StringComparison.OrdinalIgnoreCase) ||
-                fullSavePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).EndsWith(Path.DirectorySeparatorChar + torrent.Name, StringComparison.OrdinalIgnoreCase));
-
-            if (isDedicatedDir)
-            {
-                try
-                {
-                    Directory.Delete(fullSavePath, recursive: true);
-                    _logger.Info("Deleted dedicated torrent payload directory: {0}", fullSavePath);
-                }
-                catch (Exception ex)
-                {
-                    _logger.Warn(ex, "Failed to delete dedicated torrent directory: {0}", fullSavePath);
-                }
-            }
-            else if (!string.IsNullOrWhiteSpace(torrent.Name))
-            {
-                var matchingFile = Path.Combine(fullSavePath, torrent.Name);
-                if (File.Exists(matchingFile))
-                {
-                    try
-                    {
-                        File.Delete(matchingFile);
-                        _logger.Info("Deleted payload file matching torrent name: {0}", matchingFile);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Warn(ex, "Failed to delete payload file: {0}", matchingFile);
-                    }
-                }
-                else
-                {
-                    _logger.Warn("SavePath '{0}' does not appear to be a dedicated torrent directory; skipping directory deletion to prevent deleting shared download root", fullSavePath);
-                }
-            }
         }
     }
 

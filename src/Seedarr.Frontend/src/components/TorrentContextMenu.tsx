@@ -25,7 +25,7 @@ export interface TorrentContextMenuProps {
   onUpdate: (torrent: Torrent) => void;
   onAnnounce: (id: number) => void;
   onRecheck?: (id: number) => void;
-  onDelete: (payload: { id: number; deleteFiles?: boolean }) => void;
+  onDelete: (payload: { id: number }) => void;
   onMoveQueue: (payload: {
     id: number;
     position: "top" | "up" | "down" | "bottom";
@@ -34,7 +34,7 @@ export interface TorrentContextMenuProps {
   onBatchStop?: (ids: number[]) => void;
   onBatchAnnounce?: (ids: number[]) => void;
   onBatchRecheck?: (ids: number[]) => void;
-  onBatchDelete?: (payload: { ids: number[]; deleteFiles?: boolean }) => void;
+  onBatchDelete?: (payload: { ids: number[] }) => void;
   onBatchUpdate?: (torrents: Torrent[]) => void;
   onBatchMoveQueue?: (payload: {
     ids: number[];
@@ -205,25 +205,19 @@ function TorrentContextMenu({
     onClose();
   };
 
-  const handleDeleteAll = (deleteFiles: boolean) => {
+  const handleDeleteAll = () => {
     if (isMulti) {
       const ids = effectiveTorrents.map((t) => t.id);
-      if (
-        confirm(
-          `Remove ${ids.length} selected torrents${deleteFiles ? " and all data" : ""}?`,
-        )
-      ) {
+      if (confirm(`Remove ${ids.length} selected torrents?`)) {
         if (onBatchDelete) {
-          onBatchDelete({ ids, deleteFiles });
+          onBatchDelete({ ids });
         } else {
-          ids.forEach((id) => { onDelete({ id, deleteFiles }); });
+          ids.forEach((id) => { onDelete({ id }); });
         }
       }
     } else if (ct) {
-      if (
-        confirm(`Remove "${ct.name}"${deleteFiles ? " and all data" : ""}?`)
-      ) {
-        onDelete({ id: ct.id, deleteFiles });
+      if (confirm(`Remove "${ct.name}"?`)) {
+        onDelete({ id: ct.id });
       }
     }
     onClose();
@@ -932,40 +926,17 @@ function TorrentContextMenu({
             {canDeleteTorrent && (
               <>
                 <div className="context-menu-separator" />
-                <div
-                  className="context-menu-item context-menu-submenu-trigger"
-                  onMouseEnter={() => { setOpenSubmenu("remove"); }}
-                  onMouseLeave={() => { setOpenSubmenu(null); }}
+                <button
+                  className="context-menu-item context-menu-item-danger"
+                  onClick={() => { handleDeleteAll(); }}
                 >
-                  {t("common.remove", undefined, "Remove")}
-                  {countSuffix} ▶
-                  {openSubmenu === "remove" && (
-                    <div className="context-menu context-menu-submenu">
-                      <button
-                        className="context-menu-item context-menu-item-danger"
-                        onClick={() => { handleDeleteAll(false); }}
-                      >
-                        {t(
-                          "torrents.removeTorrent",
-                          undefined,
-                          "Remove Torrent",
-                        )}
-                        {countSuffix}
-                      </button>
-                      <button
-                        className="context-menu-item context-menu-item-danger"
-                        onClick={() => { handleDeleteAll(true); }}
-                      >
-                        {t(
-                          "torrents.removeTorrentAndData",
-                          undefined,
-                          "Remove Torrent and Data",
-                        )}
-                        {countSuffix}
-                      </button>
-                    </div>
+                  {t(
+                    "torrents.removeTorrent",
+                    undefined,
+                    "Remove Torrent",
                   )}
-                </div>
+                  {countSuffix}
+                </button>
               </>
             )}
 

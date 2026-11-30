@@ -256,7 +256,7 @@ function TorrentIndex() {
   }, [selectedIds, selectedTorrentId, torrents]);
 
   const handleConfirmBulkDelete = useCallback(
-    async (deleteFiles: boolean) => {
+    async () => {
       if (!deleteModalState || deleteModalState.targetIds.length === 0) return;
       const targetIds = deleteModalState.targetIds;
       setBulkPending(true);
@@ -264,7 +264,6 @@ function TorrentIndex() {
         const res = await bulkAction.mutateAsync({
           torrentIds: targetIds,
           action: "delete",
-          deleteFiles,
         });
         trackBulkAction("delete", targetIds.length);
         const succeeded = res.succeededIds ?? [];

@@ -1107,7 +1107,7 @@ export interface TorrentTableProps {
   onSelect?: (torrent: Torrent) => void;
   onPause?: (id: number) => void;
   onResume?: (id: number) => void;
-  onDelete?: (payload: { id: number; deleteFiles?: boolean }) => void;
+  onDelete?: (payload: { id: number }) => void;
   onSearchIndexers?: (query: string) => void;
   onNavigateTab?: (nav: string, subNav?: string) => void;
   onOpenBulkTag?: () => void;
@@ -1564,24 +1564,21 @@ export function TorrentTable({
   }, [selectedIds, selectedTorrentId, sorted, focusedIndex]);
 
   const handleConfirmDefaultDelete = useCallback(
-    async (deleteFiles: boolean) => {
+    async () => {
       if (!deleteModalState || deleteModalState.ids.length === 0) return;
       try {
         if (propOnDelete && deleteModalState.ids.length === 1) {
           propOnDelete({
             id: deleteModalState.ids[0],
-            deleteFiles,
           });
         } else if (deleteModalState.ids.length === 1) {
           await deleteTorrent.mutateAsync({
             id: deleteModalState.ids[0],
-            deleteFiles,
           });
         } else {
           await bulkAction.mutateAsync({
             torrentIds: deleteModalState.ids,
             action: "delete",
-            deleteFiles,
           });
         }
         setDeleteModalState(null);

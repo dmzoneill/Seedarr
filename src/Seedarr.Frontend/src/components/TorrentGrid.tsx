@@ -922,11 +922,10 @@ function TorrentGrid({
           onClose={() => {
             if (!deleteTorrent.isPending) setTorrentToDelete(null);
           }}
-          onConfirm={async (deleteFiles: boolean) => {
+          onConfirm={async () => {
             try {
               await deleteTorrent.mutateAsync({
                 id: torrentToDelete.id,
-                deleteFiles,
               });
               setTorrentToDelete(null);
             } catch {

@@ -15,6 +15,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - feat(hnr): BTN Hit and Runs plugin that parses the tracker HnR page into the must-seed queue
 - feat(hnr): IPTorrents seeding-required plugin that scrapes seeding_required.php with a site cookie
 
+### Changed
+- change(torrents): ignore `deleteFiles` and never wipe SavePath, Seedarr is a simulator and does not download payload
+
+### Removed
+- remove(ui): drop "Also delete downloaded files from disk" and "Remove Torrent and Data" from library delete
+
 ### Fixed
 - fix(ui): move the HnR queue off the main menu and back onto Settings > Hit and Run
 - fix(announce): Update Tracker from the torrent context menu clears the HTTP circuit breaker, re-enables tripped trackers, and announces immediately. Tracker HnR pages can still lag before showing the new last action.

@@ -50,7 +50,7 @@ graph TD
 | POST   | `/torrent`                      | Add torrent (JSON body with optional `magnetLink`) |
 | POST   | `/torrent/upload`               | Upload .torrent file (multipart/form-data)         |
 | PUT    | `/torrent/{id}`                 | Update torrent settings                            |
-| DELETE | `/torrent/{id}`                 | Remove torrent (`?deleteFiles=true/false`)         |
+| DELETE | `/torrent/{id}`                 | Remove torrent from library (`deleteFiles` is accepted for client compatibility and ignored) |
 | GET    | `/torrent/{torrentId}/files`    | List files in torrent                              |
 | GET    | `/torrent/{torrentId}/trackers` | List tracker entries for torrent                   |
 | GET    | `/torrent/{torrentId}/peers`    | List connected peers for torrent                   |
