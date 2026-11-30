@@ -213,15 +213,11 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             var downloadedText = VisibleText(CellAt(cells, downloadedIndex));
             var ratioText = VisibleText(CellAt(cells, ratioIndex));
             var lastActionText = TipText(seedCell) ??
-                                 TipText(CellAt(cells, lastActionIndex)) ??
-                                 VisibleText(CellAt(cells, lastActionIndex));
+                TipText(CellAt(cells, lastActionIndex)) ??
+                VisibleText(CellAt(cells, lastActionIndex));
             var seedText = VisibleText(seedCell);
             var remainingText = VisibleText(remainingCell);
-
-            long? current = null;
-            long? required = defaultRequired;
-            long? remaining = null;
-            ParseSeedValues(seedText, remainingText, defaultRequired, trace, ref current, ref required, ref remaining);
+            var seed = ParseSeedValues(seedText, remainingText, defaultRequired, trace);
 
             long? uploadedBytes = null;
             long? downloadedBytes = null;
@@ -252,10 +248,10 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             }
 
             var formId = tr.QuerySelector("input[name='t']")?.GetAttribute("value") ??
-                         tr.QuerySelector("form.zap")?.GetAttribute("id");
+                tr.QuerySelector("form.zap")?.GetAttribute("id");
             var externalId = ExtractTorrentId(downloadUrl, detailsUrl) ??
-                             ExtractLineId(tr.Id) ??
-                             NullIfBlank(formId);
+                ExtractLineId(tr.Id) ??
+                NullIfBlank(formId);
             if (string.IsNullOrWhiteSpace(downloadUrl) && !string.IsNullOrWhiteSpace(externalId))
             {
                 downloadUrl = BuildDownloadUrl(externalId, name);
@@ -271,16 +267,16 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
                 ExternalId = externalId,
                 DetailsUrl = detailsUrl,
                 DownloadUrl = downloadUrl,
-                CurrentSeedSeconds = current,
-                RequiredSeedSeconds = required,
-                RemainingSeedSeconds = remaining ?? Math.Max(0, (required ?? 0) - (current ?? 0)),
+                CurrentSeedSeconds = seed.Current,
+                RequiredSeedSeconds = seed.Required,
+                RemainingSeedSeconds = seed.Remaining ?? Math.Max(0, (seed.Required ?? 0) - (seed.Current ?? 0)),
                 Ratio = ratio,
                 UploadedBytes = uploadedBytes,
                 DownloadedBytes = downloadedBytes,
                 LastActionAt = lastAction,
-                ClearanceRule = requiredRatio > 0 && required.HasValue
-                    ? HnrClearanceRule.TimeOrRatio(required.Value, requiredRatio)
-                    : HnrClearanceRule.Time(required ?? defaultRequired)
+                ClearanceRule = requiredRatio > 0 && seed.Required.HasValue
+                    ? HnrClearanceRule.TimeOrRatio(seed.Required.Value, requiredRatio)
+                    : HnrClearanceRule.Time(seed.Required ?? defaultRequired)
             });
         }
 
@@ -322,49 +318,45 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         return null;
     }
 
-    private static void ParseSeedValues(
+    private readonly record struct ParsedSeedValues(long? Current, long? Required, long? Remaining);
+
+    private static ParsedSeedValues ParseSeedValues(
         string seedText,
         string remainingText,
         long defaultRequired,
-        HnrDebugTrace trace,
-        ref long? current,
-        ref long? required,
-        ref long? remaining)
+        HnrDebugTrace trace)
     {
         if (HnrDurationParser.TryParseCurrentRequired(seedText, out var parsedCurrent, out var parsedRequired))
         {
-            current = parsedCurrent;
-            required = parsedRequired;
-            remaining = Math.Max(0, parsedRequired - parsedCurrent);
-            trace?.Line($"parsed seed time \"{seedText}\" -> current={parsedCurrent} required={parsedRequired} remaining={remaining}");
-            return;
+            var remaining = Math.Max(0, parsedRequired - parsedCurrent);
+            trace?.Line(
+                $"parsed seed time \"{seedText}\" -> current={parsedCurrent} " +
+                $"required={parsedRequired} remaining={remaining}");
+            return new ParsedSeedValues(parsedCurrent, parsedRequired, remaining);
         }
 
         if (HnrDurationParser.TryParseCurrentRequired(remainingText, out parsedCurrent, out parsedRequired))
         {
-            current = parsedCurrent;
-            required = parsedRequired;
-            remaining = Math.Max(0, parsedRequired - parsedCurrent);
-            trace?.Line($"parsed remaining \"{remainingText}\" -> current={parsedCurrent} required={parsedRequired} remaining={remaining}");
-            return;
+            var remaining = Math.Max(0, parsedRequired - parsedCurrent);
+            trace?.Line(
+                $"parsed remaining \"{remainingText}\" -> current={parsedCurrent} " +
+                $"required={parsedRequired} remaining={remaining}");
+            return new ParsedSeedValues(parsedCurrent, parsedRequired, remaining);
         }
 
         if (HnrDurationParser.TryParseDuration(remainingText, out var parsedRemaining))
         {
-            remaining = parsedRemaining;
-            required = defaultRequired;
-            current = Math.Max(0, defaultRequired - parsedRemaining);
             trace?.Line($"parsed remaining \"{remainingText}\" -> remaining={parsedRemaining}");
-            return;
+            var current = Math.Max(0, defaultRequired - parsedRemaining);
+            return new ParsedSeedValues(current, defaultRequired, parsedRemaining);
         }
 
         if (HnrDurationParser.TryParseDuration(seedText, out var parsedSeeded))
         {
-            current = parsedSeeded;
-            required = defaultRequired;
-            remaining = Math.Max(0, defaultRequired - parsedSeeded);
-            trace?.Line($"parsed seeding time \"{seedText}\" -> current={parsedSeeded} remaining={remaining}");
-            return;
+            var remaining = Math.Max(0, defaultRequired - parsedSeeded);
+            trace?.Line(
+                $"parsed seeding time \"{seedText}\" -> current={parsedSeeded} remaining={remaining}");
+            return new ParsedSeedValues(parsedSeeded, defaultRequired, remaining);
         }
 
         if (!string.IsNullOrWhiteSpace(seedText))
@@ -375,6 +367,8 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         {
             trace?.Parse.Warnings.Add($"duration regex miss on cell '{remainingText}'");
         }
+
+        return new ParsedSeedValues(null, defaultRequired, null);
     }
 
     private static IElement FindHnrTable(IDocument document)
@@ -498,7 +492,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
     {
         var text = element?.TextContent ?? string.Empty;
         return text.Contains("just a record we keep", StringComparison.OrdinalIgnoreCase) ||
-               text.Contains("Zap it using your bonus points", StringComparison.OrdinalIgnoreCase);
+            text.Contains("Zap it using your bonus points", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NormalizeName(string name)
@@ -868,23 +862,23 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
 
         return html.Contains("Sign in to access", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("/signup.php", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("Welcome Back", StringComparison.OrdinalIgnoreCase);
+            html.Contains("/signup.php", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("Welcome Back", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool LooksLikeEmptyList(string html)
     {
         return html.Contains("0 torrents require seeding", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("no torrents require seeding", StringComparison.OrdinalIgnoreCase);
+            html.Contains("no torrents require seeding", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasHnrMarkers(string html)
     {
         return html.Contains("seeding_required.php", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("Seeding Time", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("id=\"torrents\"", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("id='torrents'", StringComparison.OrdinalIgnoreCase) ||
-               html.Contains("torrents require seeding", StringComparison.OrdinalIgnoreCase);
+            html.Contains("Seeding Time", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("id=\"torrents\"", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("id='torrents'", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("torrents require seeding", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string NullIfBlank(string value)
