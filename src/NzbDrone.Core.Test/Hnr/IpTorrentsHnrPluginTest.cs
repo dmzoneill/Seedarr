@@ -319,6 +319,84 @@ public class IpTorrentsHnrPluginTest
     }
 
     [Test]
+    public void missing_seed_text_uses_default_required_without_a_warning()
+    {
+        var trace = new HnrDebugTrace();
+        var row = ParseSeedRow(string.Empty, trace);
+
+        Assert.That(row.CurrentSeedSeconds, Is.Null);
+        Assert.That(row.RequiredSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(row.RemainingSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(trace.Parse.Warnings, Is.Empty);
+    }
+
+    [Test]
+    public void disabled_seed_text_warns_and_keeps_default_required()
+    {
+        var trace = new HnrDebugTrace();
+        var row = ParseSeedRow("disabled", trace);
+
+        Assert.That(row.CurrentSeedSeconds, Is.Null);
+        Assert.That(row.RequiredSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(row.RemainingSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(trace.Parse.Warnings, Does.Contain("duration regex miss on cell 'disabled'"));
+        Assert.That(trace.Log, Is.Empty);
+    }
+
+    [Test]
+    public void disabled_remaining_text_warns_when_seed_text_is_missing()
+    {
+        var trace = new HnrDebugTrace();
+        var row = ParseSeedRow(string.Empty, trace, "Remaining", "disabled");
+
+        Assert.That(row.CurrentSeedSeconds, Is.Null);
+        Assert.That(row.RequiredSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(row.RemainingSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(trace.Parse.Warnings, Does.Contain("duration regex miss on cell 'disabled'"));
+    }
+
+    [Test]
+    public void remaining_duration_sets_current_required_and_remaining()
+    {
+        var trace = new HnrDebugTrace();
+        var row = ParseSeedRow("disabled", trace, "Remaining", "48 hours");
+        var remaining = 48 * 3600L;
+
+        Assert.That(row.CurrentSeedSeconds, Is.EqualTo(DefaultRequiredSeconds - remaining));
+        Assert.That(row.RequiredSeedSeconds, Is.EqualTo(DefaultRequiredSeconds));
+        Assert.That(row.RemainingSeedSeconds, Is.EqualTo(remaining));
+        Assert.That(trace.Parse.Warnings, Is.Empty);
+        Assert.That(trace.Log.Any(line => line.Message.Contains($"remaining={remaining}")), Is.True);
+    }
+
+    [Test]
+    public void remaining_current_required_is_used_when_seed_text_does_not_parse()
+    {
+        var trace = new HnrDebugTrace();
+        var row = ParseSeedRow("disabled", trace, "Left", "2d 3h / 14d");
+        var current = (2 * 24 * 3600) + (3 * 3600);
+        var required = 14 * 24 * 3600;
+
+        Assert.That(row.CurrentSeedSeconds, Is.EqualTo(current));
+        Assert.That(row.RequiredSeedSeconds, Is.EqualTo(required));
+        Assert.That(row.RemainingSeedSeconds, Is.EqualTo(required - current));
+        Assert.That(trace.Log.Any(line => line.Message.Contains("parsed remaining")), Is.True);
+    }
+
+    [Test]
+    public void seed_current_required_takes_priority_over_remaining_duration()
+    {
+        var trace = new HnrDebugTrace();
+        var row = ParseSeedRow("10 hours / 20 hours", trace, "To Go", "5 days");
+
+        Assert.That(row.CurrentSeedSeconds, Is.EqualTo(10 * 3600));
+        Assert.That(row.RequiredSeedSeconds, Is.EqualTo(20 * 3600));
+        Assert.That(row.RemainingSeedSeconds, Is.EqualTo(10 * 3600));
+        Assert.That(trace.Log.Any(line => line.Message.Contains("parsed seed time")), Is.True);
+        Assert.That(trace.Log.Any(line => line.Message.Contains("parsed remaining")), Is.False);
+    }
+
+    [Test]
     public void registry_includes_iptorrents_plugin()
     {
         var registry = new HnrPluginRegistry(new IHnrPlugin[] { new BtnHnrPlugin(), new IpTorrentsHnrPlugin() });
@@ -327,5 +405,42 @@ public class IpTorrentsHnrPluginTest
         Assert.That(registry.FindByHost("routing.bgp.technology").Id, Is.EqualTo("iptorrents"));
         Assert.That(registry.FindByHost("localhost.stackoverflow.tec").Id, Is.EqualTo("iptorrents"));
         Assert.That(registry.FindByHost("localhost.stackoverflow.tech").Id, Is.EqualTo("iptorrents"));
+    }
+
+    private const long DefaultRequiredSeconds = IpTorrentsHnrPlugin.DefaultRequiredHours * 3600;
+
+    private static HnrRow ParseSeedRow(
+        string seedText,
+        HnrDebugTrace trace,
+        string remainingHeader = null,
+        string remainingText = null)
+    {
+        var html = SeedTable(seedText, remainingHeader, remainingText);
+        var rows = new ExposedIpTorrentsPlugin().Parse(html, trace: trace);
+        Assert.That(rows.Count, Is.EqualTo(1));
+        return rows[0];
+    }
+
+    private static string SeedTable(string seedText, string remainingHeader, string remainingText)
+    {
+        var extraHeader = remainingHeader == null ? string.Empty : $"<th>{remainingHeader}</th>";
+        var extraCell = remainingText == null ? string.Empty : $"<td>{remainingText}</td>";
+        return $"""
+            <html>
+              <a href="/lout.php">Logout</a>
+              <table class="t1">
+                <tr>
+                  <th>Torrent</th>
+                  <th>Seeding Time</th>
+                  {extraHeader}
+                </tr>
+                <tr id="line42">
+                  <td><a href="/t/42">Example.Show.S01E01</a></td>
+                  <td>{seedText}</td>
+                  {extraCell}
+                </tr>
+              </table>
+            </html>
+            """;
     }
 }
