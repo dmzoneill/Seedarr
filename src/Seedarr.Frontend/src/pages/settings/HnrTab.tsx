@@ -271,7 +271,7 @@ function HnrPluginPage({
           <input
             type="checkbox"
             checked={settings.includeHtmlInDebug}
-            onChange={(e) => { update({ includeHtmlInDebug: e.target.checked }); }}
+            onChange={(e) => update({ includeHtmlInDebug: e.target.checked })}
           />{" "}
           Include HTML in debug
         </label>
