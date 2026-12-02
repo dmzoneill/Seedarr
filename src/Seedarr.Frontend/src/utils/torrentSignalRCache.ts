@@ -13,12 +13,64 @@ export const TORRENT_UPDATED_EVENTS = [
 
 export type TorrentSignalPatch = Partial<Torrent> & { id: number };
 
+// A list request may have started before a delete and complete after the
+// optimistic cache update. Keep a session-scoped client-side tombstone so that
+// such a response cannot put a confirmed or pending deletion back in the UI.
+const deletedTorrentIds = new Set<number>();
+
+export function clearDeletedTorrentIds(ids: readonly number[]): void {
+  for (const id of ids) {
+    if (Number.isInteger(id) && id > 0) {
+      deletedTorrentIds.delete(id);
+    }
+  }
+}
+
+export function filterDeletedTorrents<T extends { id: number }>(torrents: T[]): T[] {
+  if (deletedTorrentIds.size === 0) {
+    return torrents;
+  }
+
+  return torrents.filter((torrent) => !deletedTorrentIds.has(torrent.id));
+}
+
 export function isTorrentUpdatedEvent(eventName: string): boolean {
   const lower = eventName.toLowerCase();
   return (
     lower === "torrentupdated" ||
     lower === "torrent_updated"
   );
+}
+
+export function isTorrentDeletedEvent(eventName: string): boolean {
+  const lower = eventName.toLowerCase();
+  return lower === "torrentdeleted" || lower === "torrent_deleted";
+}
+
+export function torrentIdFromSignalRPayload(data: unknown): number | null {
+  const record = asRecord(data);
+  if (!record) return null;
+  const nested = asRecord(record.torrent) ?? asRecord(record.Torrent);
+  const source = readTorrentId(record) == null && nested ? nested : record;
+  return readTorrentId(source);
+}
+
+export function removeTorrentsFromQueryCache(
+  queryClient: QueryClient,
+  ids: readonly number[],
+): Torrent[] | undefined {
+  const uniqueIds = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))];
+  if (uniqueIds.length === 0) return queryClient.getQueryData<Torrent[]>(["torrents"]);
+  uniqueIds.forEach((id) => deletedTorrentIds.add(id));
+  const idSet = new Set(uniqueIds);
+  const previous = queryClient.getQueryData<Torrent[]>(["torrents"]);
+  queryClient.setQueryData<Torrent[]>(["torrents"], (current) =>
+    current?.filter((torrent) => !idSet.has(torrent.id)),
+  );
+  for (const id of uniqueIds) {
+    queryClient.removeQueries({ queryKey: ["torrents", id] });
+  }
+  return previous;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {

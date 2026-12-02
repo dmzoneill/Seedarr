@@ -11,6 +11,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import { useAppStore } from "../store/app";
 import { secureRandom } from "../utils/random";
+import { filterDeletedTorrents } from "../utils/torrentSignalRCache";
 
 export type ConnectionStatus = "connected" | "disconnected" | "reconnecting";
 
@@ -525,17 +526,18 @@ export function useSignalR(queryClient?: QueryClient) {
           notifySnapshot(snapshot);
           if (qc) {
             if (snapshot.torrents) {
+              const filteredSnapshot = filterDeletedTorrents(snapshot.torrents);
               qc.setQueryData(["torrents"], (old: unknown) => {
                 if (Array.isArray(old)) {
                   const snapMap = new Map(
-                    snapshot.torrents.map((t) => [t.id, t]),
+                    filteredSnapshot.map((t) => [t.id, t]),
                   );
                   return (old as Array<Record<string, unknown>>).map((item) => {
                     const snap = snapMap.get(item.id as number);
                     return snap ? { ...item, ...snap } : item;
                   });
                 }
-                return snapshot.torrents;
+                return filteredSnapshot;
               });
             }
             if (

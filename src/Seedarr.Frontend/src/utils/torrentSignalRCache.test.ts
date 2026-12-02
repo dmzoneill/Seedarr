@@ -7,9 +7,14 @@ import { torrentListCacheTiming, useTorrent, useTorrents } from "../api/hooks";
 import type { Torrent } from "../api/types";
 import {
   applyPatchesToTorrentList,
+  clearDeletedTorrentIds,
   enqueueTorrentUpdatedPatch,
+  filterDeletedTorrents,
   flushTorrentPatches,
+  isTorrentDeletedEvent,
   isTorrentUpdatedEvent,
+  removeTorrentsFromQueryCache,
+  torrentIdFromSignalRPayload,
   torrentPatchFromSignalRPayload,
 } from "./torrentSignalRCache";
 
@@ -80,6 +85,50 @@ void describe("torrentSignalRCache", () => {
     assert.equal(isTorrentUpdatedEvent("TorrentAdded"), false);
     assert.equal(isTorrentUpdatedEvent("TorrentDeleted"), false);
     assert.equal(isTorrentUpdatedEvent("speedPulse"), false);
+    assert.equal(isTorrentDeletedEvent("TorrentDeleted"), true);
+    assert.equal(isTorrentDeletedEvent("torrent_deleted"), true);
+    assert.equal(isTorrentDeletedEvent("torrentDeleted"), true);
+    assert.equal(isTorrentDeletedEvent("TorrentUpdated"), false);
+  });
+
+  void it("reads a torrent id from nested SignalR delete payloads", () => {
+    assert.equal(torrentIdFromSignalRPayload({ id: 9 }), 9);
+    assert.equal(torrentIdFromSignalRPayload({ TorrentId: 4 }), 4);
+    assert.equal(torrentIdFromSignalRPayload({ torrent: { Id: 12 } }), 12);
+    assert.equal(torrentIdFromSignalRPayload({ name: "missing" }), null);
+  });
+
+  void it("removes deleted torrents from the list cache without refetching", () => {
+    const queryClient = new QueryClient();
+    const rows = [torrent({ id: 1 }), torrent({ id: 2 }), torrent({ id: 3 })];
+    queryClient.setQueryData(["torrents"], rows);
+    queryClient.setQueryData(["torrents", 2], rows[1]);
+
+    const previous = removeTorrentsFromQueryCache(queryClient, [2, 2, 0]);
+    assert.equal(previous, rows);
+    assert.deepEqual(
+      queryClient.getQueryData<Torrent[]>(["torrents"])?.map((row) => row.id),
+      [1, 3],
+    );
+    assert.equal(queryClient.getQueryData(["torrents", 2]), undefined);
+  });
+
+  void it("filters a stale list response after an optimistic delete", () => {
+    const queryClient = new QueryClient();
+    const rows = [torrent({ id: 901 }), torrent({ id: 902 })];
+
+    removeTorrentsFromQueryCache(queryClient, [901]);
+
+    assert.deepEqual(
+      filterDeletedTorrents(rows).map((row) => row.id),
+      [902],
+    );
+
+    clearDeletedTorrentIds([901]);
+    assert.deepEqual(
+      filterDeletedTorrents(rows).map((row) => row.id),
+      [901, 902],
+    );
   });
 
   void it("reads camelCase resource fields and ignores unknown keys", () => {

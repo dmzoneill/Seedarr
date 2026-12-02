@@ -1566,22 +1566,23 @@ export function TorrentTable({
   const handleConfirmDefaultDelete = useCallback(
     async () => {
       if (!deleteModalState || deleteModalState.ids.length === 0) return;
+      const ids = deleteModalState.ids;
+      setDeleteModalState(null);
       try {
-        if (propOnDelete && deleteModalState.ids.length === 1) {
+        if (propOnDelete && ids.length === 1) {
           propOnDelete({
-            id: deleteModalState.ids[0],
+            id: ids[0],
           });
-        } else if (deleteModalState.ids.length === 1) {
+        } else if (ids.length === 1) {
           await deleteTorrent.mutateAsync({
-            id: deleteModalState.ids[0],
+            id: ids[0],
           });
         } else {
           await bulkAction.mutateAsync({
-            torrentIds: deleteModalState.ids,
+            torrentIds: ids,
             action: "delete",
           });
         }
-        setDeleteModalState(null);
       } catch {
         // Handled by query client
       }

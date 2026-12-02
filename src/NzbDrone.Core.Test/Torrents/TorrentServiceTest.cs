@@ -36,6 +36,7 @@ namespace NzbDrone.Core.Test.Torrents
             _trackerEntryService = Substitute.For<ITrackerEntryService>();
             _eventAggregator = Substitute.For<IEventAggregator>();
             _subject = new TorrentService(_repository, _torrentFileService, _trackerEntryService, _eventAggregator);
+            _subject.PostDeleteContinuation = work => work();
         }
 
         [Test]
@@ -325,10 +326,13 @@ namespace NzbDrone.Core.Test.Torrents
                 new Torrent { Id = 1, InfoHash = "1111111111111111111111111111111111111111" },
                 new Torrent { Id = 2, InfoHash = "2222222222222222222222222222222222222222" }
             };
-            _repository.All().Returns(torrents.AsQueryable());
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(torrents);
             var fastResumeService = Substitute.For<IFastResumeService>();
             var subject = new TorrentService(_repository, _torrentFileService, _trackerEntryService, _eventAggregator,
-                fastResumeService: new Lazy<IFastResumeService>(() => fastResumeService));
+                fastResumeService: new Lazy<IFastResumeService>(() => fastResumeService))
+            {
+                PostDeleteContinuation = work => work()
+            };
 
             subject.DeleteMany(new List<int> { 1, 2 }, false);
 
@@ -374,7 +378,7 @@ namespace NzbDrone.Core.Test.Torrents
             _repository.Insert(Arg.Any<Torrent>()).Returns(torrent);
             _subject.Add(torrent);
 
-            _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent> { torrent });
             _subject.DeleteMany(new List<int> { 1 }, false);
 
             _repository.GetByInfoHash(infoHash).Returns(new Torrent { Id = 2, InfoHash = infoHash });
@@ -735,6 +739,23 @@ namespace NzbDrone.Core.Test.Torrents
             _subject.DeleteMany(ids, false);
 
             _repository.Received(1).DeleteMany(Arg.Is<List<int>>(l => l.Count == 3 && l.Contains(1) && l.Contains(2) && l.Contains(3)), false);
+            _repository.DidNotReceive().All();
+        }
+
+        [Test]
+        public void GetByIds_should_return_matching_torrents()
+        {
+            var torrents = new List<Torrent>
+            {
+                new Torrent { Id = 1, Name = "One" },
+                new Torrent { Id = 3, Name = "Three" }
+            };
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(torrents);
+
+            var result = _subject.GetByIds(new List<int> { 1, 3, 3 });
+
+            Assert.That(result, Has.Count.EqualTo(2));
+            _repository.Received(1).GetByIds(Arg.Is<IReadOnlyCollection<int>>(ids => ids.Count == 2 && ids.Contains(1) && ids.Contains(3)));
         }
 
         [Test]
@@ -745,7 +766,7 @@ namespace NzbDrone.Core.Test.Torrents
                 new Torrent { Id = 1, Name = "Torrent 1" },
                 new Torrent { Id = 2, Name = "Torrent 2" }
             };
-            _repository.All().Returns(torrents.AsQueryable());
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(torrents);
 
             _subject.DeleteMany(new List<int> { 1, 2 }, false);
 
@@ -760,7 +781,7 @@ namespace NzbDrone.Core.Test.Torrents
             {
                 new Torrent { Id = 1, Name = "Torrent 1" }
             };
-            _repository.All().Returns(torrents.AsQueryable());
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(torrents);
 
             _subject.DeleteMany(new List<int> { 1, 2 }, false);
 
@@ -787,7 +808,7 @@ namespace NzbDrone.Core.Test.Torrents
                 Path = "sample.mkv"
             };
 
-            _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent> { torrent });
             _torrentFileService.GetByTorrentId(1).Returns(new List<TorrentFile> { file });
 
             try
@@ -817,7 +838,7 @@ namespace NzbDrone.Core.Test.Torrents
                 Status = TorrentStatus.Seeding
             };
 
-            _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent> { torrent });
 
             _subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);
 
@@ -852,7 +873,7 @@ namespace NzbDrone.Core.Test.Torrents
                     new TorrentFile { TorrentId = 1, Path = "ep2.mkv" }
                 };
 
-                _repository.All().Returns(new List<Torrent> { torrent }.AsQueryable());
+                _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent> { torrent });
                 _torrentFileService.GetByTorrentId(1).Returns(torrentFiles, new List<TorrentFile>());
 
                 _subject.DeleteMany(new List<int> { 1 }, deleteFiles: true);

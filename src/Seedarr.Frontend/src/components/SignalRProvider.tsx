@@ -29,7 +29,10 @@ import {
 } from "../utils/pieceMapSignalR";
 import {
   enqueueTorrentUpdatedPatch,
+  isTorrentDeletedEvent,
   isTorrentUpdatedEvent,
+  removeTorrentsFromQueryCache,
+  torrentIdFromSignalRPayload,
   torrentPatchFromSignalRPayload,
 } from "../utils/torrentSignalRCache";
 import {
@@ -90,9 +93,9 @@ export const EVENT_INVALIDATION_MAP: Record<string, string[][]> = {
   TorrentUpdated: [],
   torrent_updated: [],
   torrentUpdated: [],
-  TorrentDeleted: [["torrents"], ["trackerboost"]],
-  torrent_deleted: [["torrents"], ["trackerboost"]],
-  torrentDeleted: [["torrents"], ["trackerboost"]],
+  TorrentDeleted: [["trackerboost"]],
+  torrent_deleted: [["trackerboost"]],
+  torrentDeleted: [["trackerboost"]],
   TorrentRecheckProgress: [["torrents"]],
   torrent_recheck_progress: [["torrents"]],
   SeedingStatsUpdated: [["seeding", "stats"]],
@@ -336,6 +339,23 @@ export default function SignalRProvider({
           if (patch) {
             enqueueTorrentUpdatedPatch(queryClient, patch);
             useTorrentStore.getState().updateTelemetry([patch]);
+          }
+          return;
+        }
+
+        if (isTorrentDeletedEvent(event)) {
+          const torrentId = torrentIdFromSignalRPayload(data);
+          if (torrentId) {
+            removeTorrentsFromQueryCache(queryClient, [torrentId]);
+            useTorrentStore.getState().removeTorrent(torrentId);
+          }
+          void queryClient.invalidateQueries({ queryKey: ["trackerboost"] });
+          if (
+            (event.toLowerCase() === "torrentdeleted" ||
+              event.toLowerCase() === "torrent_deleted") &&
+            allowToast("torrent-removed")
+          ) {
+            showToastRef.current("Torrent removed", "info");
           }
           return;
         }

@@ -2,6 +2,11 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import { useTorrentStore } from "../stores/useTorrentStore";
 import { trackTorrentAction } from "../utils/analytics";
+import {
+  clearDeletedTorrentIds,
+  filterDeletedTorrents,
+  removeTorrentsFromQueryCache,
+} from "../utils/torrentSignalRCache";
 import type {
   Torrent,
   BulkTorrentActionResource,
@@ -156,7 +161,10 @@ export function useTorrents() {
   const interval = useRefetchInterval();
   return useQuery<Torrent[]>({
     queryKey: ["torrents"],
-    queryFn: () => apiClient.get("/torrent"),
+    queryFn: ({ signal }) =>
+      apiClient
+        .get<Torrent[]>("/torrent", { signal })
+        .then(filterDeletedTorrents),
     ...torrentListCacheTiming(interval),
   });
 }
@@ -423,13 +431,57 @@ export function useUpdateTorrent() {
   });
 }
 
+function isBulkDeleteAction(data: BulkTorrentActionResource): boolean {
+  const action = data.action?.trim().toLowerCase();
+  return action === "delete" || action === "remove";
+}
+
+type DeleteMutationContext = {
+  previous: Torrent[] | undefined;
+  ids: number[];
+};
+
+function restoreTorrents(
+  queryClient: ReturnType<typeof useQueryClient>,
+  previous: Torrent[] | undefined,
+  ids?: readonly number[],
+): void {
+  if (ids) {
+    clearDeletedTorrentIds(ids);
+  }
+  if (!previous) return;
+  if (!ids) {
+    clearDeletedTorrentIds(previous.map((torrent) => torrent.id));
+    queryClient.setQueryData(["torrents"], previous);
+    return;
+  }
+  if (ids.length === 0) return;
+  clearDeletedTorrentIds(ids);
+  const restoreIds = new Set(ids);
+  queryClient.setQueryData<Torrent[]>(["torrents"], (current) => {
+    const existing = new Set((current ?? []).map((torrent) => torrent.id));
+    const restored = previous.filter(
+      (torrent) => restoreIds.has(torrent.id) && !existing.has(torrent.id),
+    );
+    return restored.length === 0 ? current : [...(current ?? []), ...restored];
+  });
+}
+
 export function useDeleteTorrent() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id }: { id: number }) => apiClient.delete(`/torrent/${id}`),
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: ["torrents"] });
+      const previous = removeTorrentsFromQueryCache(queryClient, [id]);
+      useTorrentStore.getState().removeTorrent(id);
+      return { previous, ids: [id] };
+    },
+    onError: (_error, _variables, context) => {
+      restoreTorrents(queryClient, context?.previous, context?.ids);
+    },
     onSuccess: (_, variables) => {
       trackTorrentAction("delete", variables.id);
-      void queryClient.invalidateQueries({ queryKey: ["torrents"] });
     },
   });
 }
@@ -517,10 +569,36 @@ export function useStopAllSeeding() {
 
 export function useBulkTorrentAction() {
   const queryClient = useQueryClient();
-  return useMutation<BulkActionResult, Error, BulkTorrentActionResource>({
+  return useMutation<
+    BulkActionResult,
+    Error,
+    BulkTorrentActionResource,
+    DeleteMutationContext | undefined
+  >({
     mutationFn: (data: BulkTorrentActionResource) =>
       apiClient.post<BulkActionResult>("/torrent/bulk", data),
-    onSuccess: () => {
+    onMutate: async (data) => {
+      if (!isBulkDeleteAction(data)) return undefined;
+      const ids = data.torrentIds ?? [];
+      await queryClient.cancelQueries({ queryKey: ["torrents"] });
+      const previous = removeTorrentsFromQueryCache(queryClient, ids);
+      const store = useTorrentStore.getState();
+      ids.forEach((id) => {
+        store.removeTorrent(id);
+      });
+      return { previous, ids };
+    },
+    onError: (_error, data, context) => {
+      if (isBulkDeleteAction(data)) {
+        restoreTorrents(queryClient, context?.previous, context?.ids);
+      }
+    },
+    onSuccess: (result, data, context) => {
+      if (isBulkDeleteAction(data)) {
+        const failedIds = Object.keys(result.failedIds ?? {}).map(Number);
+        restoreTorrents(queryClient, context?.previous, failedIds);
+        return;
+      }
       void queryClient.invalidateQueries({ queryKey: ["torrents"] });
       void queryClient.invalidateQueries({ queryKey: ["seeding"] });
       void queryClient.invalidateQueries({ queryKey: ["tags"] });

@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - remove(ui): drop "Also delete downloaded files from disk" and "Remove Torrent and Data" from library delete
 
 ### Fixed
+- fix(ui): drop deleted torrents from the list immediately so bulk delete does not freeze the page while cleanup runs
+- fix(torrents): look up bulk-delete ids in one query and finish tracker/SignalR cleanup off the request thread
 - fix(ui): move the HnR queue off the main menu and back onto Settings > Hit and Run
 - fix(announce): Update Tracker from the torrent context menu clears the HTTP circuit breaker, re-enables tripped trackers, and announces immediately. Tracker HnR pages can still lag before showing the new last action.
 - fix(hnr): re-enable failure-disabled trackers and force-announce HnR obligated torrents so IPT seed time starts updating again

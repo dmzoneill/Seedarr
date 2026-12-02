@@ -1898,10 +1898,12 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         if (action is "delete" or "remove")
         {
             var distinctIds = resource.TorrentIds.Distinct().ToList();
+            var existing = _torrentService.GetByIds(distinctIds) ?? new List<Torrent>();
+            var existingById = existing.ToDictionary(t => t.Id);
             var existingIds = new List<int>();
             foreach (var id in distinctIds)
             {
-                if (_torrentService.Get(id) == null)
+                if (!existingById.ContainsKey(id))
                 {
                     result.FailedIds[id] = $"Torrent {id} not found";
                     result.FailedCount++;
@@ -1935,11 +1937,6 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
             if (existingIds.Count == 0)
             {
                 return Ok(result);
-            }
-
-            foreach (var id in existingIds)
-            {
-                _eventLogService?.Info(id, "Bulk", $"Deleted torrent (deleteFiles={resource.DeleteFiles})");
             }
 
             try

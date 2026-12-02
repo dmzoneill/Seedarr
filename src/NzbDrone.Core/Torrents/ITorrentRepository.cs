@@ -9,6 +9,7 @@ public interface ITorrentRepository : IBasicRepository<Torrent>
     Torrent GetByInfoHash(string infoHash);
     Torrent FindByInfoHash(string infoHash);
     List<Torrent> GetByInfoHashes(IEnumerable<string> infoHashes);
+    List<Torrent> GetByIds(IReadOnlyCollection<int> ids);
     int GetNextSortOrder();
     void UpdateCategoryName(string oldCategoryName, string newCategoryName);
     void ClearCategory(string categoryName);

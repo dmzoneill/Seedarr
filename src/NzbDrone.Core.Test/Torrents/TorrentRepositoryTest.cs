@@ -327,4 +327,24 @@ public class TorrentRepositoryTest
         Assert.DoesNotThrow(() => _subject.DeleteMany(null));
         Assert.DoesNotThrow(() => _subject.DeleteMany(new List<int>()));
     }
+
+    [Test]
+    public void GetByIds_returns_only_requested_torrents()
+    {
+        using (var connection = _database.OpenConnection())
+        {
+            connection.Execute(
+                @"INSERT INTO ""Torrents"" (""Id"", ""Name"", ""InfoHash"") VALUES (1, 'Torrent 1', 'hash1')");
+            connection.Execute(
+                @"INSERT INTO ""Torrents"" (""Id"", ""Name"", ""InfoHash"") VALUES (2, 'Torrent 2', 'hash2')");
+            connection.Execute(
+                @"INSERT INTO ""Torrents"" (""Id"", ""Name"", ""InfoHash"") VALUES (3, 'Torrent 3', 'hash3')");
+        }
+
+        var result = _subject.GetByIds(new List<int> { 1, 3, 3, 0 });
+
+        Assert.That(result.Select(t => t.Id).OrderBy(id => id), Is.EqualTo(new[] { 1, 3 }));
+        Assert.That(_subject.GetByIds(Array.Empty<int>()), Is.Empty);
+        Assert.That(_subject.GetByIds(null), Is.Empty);
+    }
 }

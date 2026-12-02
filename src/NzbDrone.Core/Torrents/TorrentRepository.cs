@@ -120,6 +120,33 @@ public class TorrentRepository : BasicRepository<Torrent>, ITorrentRepository
         });
     }
 
+    public List<Torrent> GetByIds(IReadOnlyCollection<int> ids)
+    {
+        if (ids == null || ids.Count == 0)
+        {
+            return new List<Torrent>();
+        }
+
+        var distinct = ids.Where(id => id > 0).Distinct().ToList();
+        if (distinct.Count == 0)
+        {
+            return new List<Torrent>();
+        }
+
+        return QueryWithRetry(connection =>
+        {
+            var result = new List<Torrent>();
+            foreach (var batch in distinct.Chunk(500))
+            {
+                result.AddRange(connection.Query<Torrent>(
+                    $"SELECT * FROM \"{_table}\" WHERE \"Id\" IN @Ids",
+                    new { Ids = batch }));
+            }
+
+            return result;
+        });
+    }
+
     public int GetNextSortOrder()
     {
         return QueryWithRetry(connection =>

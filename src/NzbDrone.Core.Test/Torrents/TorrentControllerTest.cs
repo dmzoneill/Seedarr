@@ -444,8 +444,11 @@ public class TorrentControllerTest
     [Test]
     public void BulkAction_delete_calls_DeleteMany_on_TorrentService_and_returns_success()
     {
-        _torrentService.Get(1).Returns(new Torrent { Id = 1 });
-        _torrentService.Get(2).Returns(new Torrent { Id = 2 });
+        _torrentService.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent>
+        {
+            new Torrent { Id = 1 },
+            new Torrent { Id = 2 }
+        });
 
         var resource = new BulkTorrentActionResource
         {
@@ -470,8 +473,10 @@ public class TorrentControllerTest
     [Test]
     public void BulkAction_delete_marks_missing_torrent_ids_as_failed()
     {
-        _torrentService.Get(1).Returns(new Torrent { Id = 1 });
-        _torrentService.Get(2).Returns((Torrent)null);
+        _torrentService.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent>
+        {
+            new Torrent { Id = 1 }
+        });
 
         var resource = new BulkTorrentActionResource
         {
@@ -489,14 +494,17 @@ public class TorrentControllerTest
         Assert.That(bulkResult.SucceededIds, Does.Contain(1));
         Assert.That(bulkResult.FailedIds, Does.ContainKey(2));
         _torrentService.Received(1).DeleteMany(Arg.Is<List<int>>(l => l.Count == 1 && l.Contains(1)), false);
-        _eventLogService.Received(1).Info(1, "Bulk", Arg.Any<string>());
-        _eventLogService.DidNotReceive().Info(2, Arg.Any<string>(), Arg.Any<string>());
+        _torrentService.DidNotReceive().Get(Arg.Any<int>());
+        _eventLogService.DidNotReceive().Info(Arg.Any<int>(), "Bulk", Arg.Any<string>());
     }
 
     [Test]
-    public void BulkAction_delete_logs_before_DeleteMany()
+    public void BulkAction_delete_looks_up_ids_in_one_call_before_DeleteMany()
     {
-        _torrentService.Get(1).Returns(new Torrent { Id = 1 });
+        _torrentService.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent>
+        {
+            new Torrent { Id = 1 }
+        });
 
         var resource = new BulkTorrentActionResource
         {
@@ -508,16 +516,20 @@ public class TorrentControllerTest
 
         Received.InOrder(() =>
         {
-            _eventLogService.Info(1, "Bulk", Arg.Any<string>());
+            _torrentService.GetByIds(Arg.Any<IReadOnlyCollection<int>>());
             _torrentService.DeleteMany(Arg.Is<List<int>>(l => l.Contains(1)), false);
         });
+        _eventLogService.DidNotReceive().Info(Arg.Any<int>(), "Bulk", Arg.Any<string>());
     }
 
     [Test]
     public void BulkAction_delete_handles_exception_and_populates_failed_ids()
     {
-        _torrentService.Get(1).Returns(new Torrent { Id = 1 });
-        _torrentService.Get(2).Returns(new Torrent { Id = 2 });
+        _torrentService.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent>
+        {
+            new Torrent { Id = 1 },
+            new Torrent { Id = 2 }
+        });
         _torrentService.When(x => x.DeleteMany(Arg.Any<List<int>>(), Arg.Any<bool>()))
             .Do(x => throw new InvalidOperationException("DB error"));
 
@@ -543,8 +555,11 @@ public class TorrentControllerTest
     [Test]
     public void DeleteBulk_endpoint_executes_bulk_deletion()
     {
-        _torrentService.Get(5).Returns(new Torrent { Id = 5, Name = "Five" });
-        _torrentService.Get(6).Returns(new Torrent { Id = 6, Name = "Six" });
+        _torrentService.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(new List<Torrent>
+        {
+            new Torrent { Id = 5, Name = "Five" },
+            new Torrent { Id = 6, Name = "Six" }
+        });
 
         var resource = new BulkTorrentActionResource
         {

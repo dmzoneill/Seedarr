@@ -259,46 +259,46 @@ function TorrentIndex() {
     async () => {
       if (!deleteModalState || deleteModalState.targetIds.length === 0) return;
       const targetIds = deleteModalState.targetIds;
-      setBulkPending(true);
+      setDeleteModalState(null);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        targetIds.forEach((id) => next.delete(id));
+        return next;
+      });
+      if (
+        selectedTorrentId != null &&
+        targetIds.includes(selectedTorrentId)
+      ) {
+        setSelectedTorrentId(null);
+      }
       try {
         const res = await bulkAction.mutateAsync({
           torrentIds: targetIds,
           action: "delete",
         });
         trackBulkAction("delete", targetIds.length);
-        const succeeded = res.succeededIds ?? [];
-
-        setSelectedIds((prev) => {
-          const next = new Set(prev);
-          succeeded.forEach((id) => next.delete(id));
-          return next;
-        });
-
-        if (
-          selectedTorrentId != null &&
-          succeeded.includes(selectedTorrentId)
-        ) {
-          setSelectedTorrentId(null);
-        }
-
-        if (res.failedCount === 0) {
-          showToast(
-            `Successfully deleted ${res.successCount} torrent(s).`,
-            "success",
-          );
-        } else {
+        if (res.failedCount > 0) {
+          setSelectedIds((prev) => {
+            const next = new Set(prev);
+            Object.keys(res.failedIds ?? {}).forEach((id) =>
+              next.add(Number(id)),
+            );
+            return next;
+          });
           showToast(
             `${res.successCount} deleted, ${res.failedCount} failed`,
             "warning",
           );
+        } else {
+          showToast(
+            `Successfully deleted ${res.successCount} torrent(s).`,
+            "success",
+          );
         }
-        setDeleteModalState(null);
       } catch (err: unknown) {
         const msg =
           err instanceof Error ? err.message : "Failed to delete torrents";
         showToast(msg, "error");
-      } finally {
-        setBulkPending(false);
       }
     },
     [

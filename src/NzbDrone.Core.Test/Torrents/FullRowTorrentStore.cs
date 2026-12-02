@@ -64,6 +64,15 @@ internal sealed class FullRowTorrentStore : ITorrentService
         }
     }
 
+    public List<Torrent> GetByIds(IReadOnlyCollection<int> ids)
+    {
+        var wanted = new HashSet<int>(ids ?? Array.Empty<int>());
+        lock (_gate)
+        {
+            return _rows.Values.Where(t => wanted.Contains(t.Id)).Select(Copy).ToList();
+        }
+    }
+
     public Torrent GetByInfoHash(string infoHash) => FindByInfoHash(infoHash);
 
     public Torrent FindByInfoHash(string infoHash)

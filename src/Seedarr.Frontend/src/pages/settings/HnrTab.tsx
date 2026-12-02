@@ -382,7 +382,7 @@ function HnrPluginPage({
         ) : (
           <>
             <p>
-              HTTP {poll.trace.http?.at(-1)?.status ?? "-"} ·{" "}
+              HTTP {poll.trace.http?.[poll.trace.http.length - 1]?.status ?? "-"} ·{" "}
               {poll.trace.parse?.rowsEmitted ?? 0} rows ·{" "}
               {poll.trace.match?.matched ?? 0} matched ·{" "}
               {poll.trace.match?.missing ?? 0} missing

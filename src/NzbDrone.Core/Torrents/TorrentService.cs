@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Events;
@@ -21,6 +22,7 @@ public interface ITorrentService
     Torrent Get(int id);
     Torrent GetByInfoHash(string infoHash);
     Torrent FindByInfoHash(string infoHash);
+    List<Torrent> GetByIds(IReadOnlyCollection<int> ids);
     bool ExistsByInfoHash(string infoHash);
     Torrent Add(Torrent torrent);
     Torrent Update(Torrent torrent);
@@ -112,6 +114,12 @@ public class TorrentService : ITorrentService,
     public ITorrentMediaMetadataRepository TorrentMediaMetadataRepository { get; set; }
     public ITorrentEventLogService TorrentEventLogService { get; set; }
 
+    /// <summary>
+    /// Test hook. Production queues post-delete events and fastresume cleanup on the thread pool
+    /// so bulk DELETE can return after the database rows are gone.
+    /// </summary>
+    internal Action<Action> PostDeleteContinuation { get; set; }
+
     public TorrentService(
         ITorrentRepository repository,
         ITorrentFileService torrentFileService,
@@ -190,6 +198,28 @@ public class TorrentService : ITorrentService,
     public Torrent FindByInfoHash(string infoHash)
     {
         return GetByInfoHash(infoHash);
+    }
+
+    public List<Torrent> GetByIds(IReadOnlyCollection<int> ids)
+    {
+        if (ids == null || ids.Count == 0)
+        {
+            return new List<Torrent>();
+        }
+
+        var distinct = ids.Where(id => id > 0).Distinct().ToList();
+        if (distinct.Count == 0)
+        {
+            return new List<Torrent>();
+        }
+
+        var torrents = _repository.GetByIds(distinct) ?? new List<Torrent>();
+        foreach (var torrent in torrents)
+        {
+            PopulatePieceHashes(torrent);
+        }
+
+        return torrents;
     }
 
     public bool ExistsByInfoHash(string infoHash)
@@ -446,7 +476,7 @@ public class TorrentService : ITorrentService,
             _logger.Debug("Ignoring deleteFiles for {0} torrents: Seedarr is a simulator and does not remove payload from SavePath", ids.Count);
         }
 
-        var torrents = _repository.All()?.Where(t => ids.Contains(t.Id)).ToList() ?? new List<Torrent>();
+        var torrents = _repository.GetByIds(ids) ?? new List<Torrent>();
         var torrentMap = torrents.ToDictionary(t => t.Id);
 
         _repository.DeleteMany(ids, deleteFiles);
@@ -456,12 +486,60 @@ public class TorrentService : ITorrentService,
             torrentMap.TryGetValue(id, out var torrent);
             if (torrent != null && !string.IsNullOrWhiteSpace(torrent.InfoHash))
             {
-                _fastResumeService?.Value?.DeleteFastResume(torrent.InfoHash);
                 _pieceHashesByHash.TryRemove(torrent.InfoHash, out _);
             }
 
-            _eventAggregator.PublishEvent(new TorrentDeletedEvent(id, torrent));
             _pieceHashesById.TryRemove(id, out _);
+        }
+
+        ContinueAfterDelete(() => PublishBulkDeletionSideEffects(ids, torrentMap, torrents));
+    }
+
+    private void ContinueAfterDelete(Action work)
+    {
+        if (work == null)
+        {
+            return;
+        }
+
+        var continuation = PostDeleteContinuation;
+        if (continuation != null)
+        {
+            continuation(work);
+            return;
+        }
+
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                work();
+            }
+            catch (Exception ex)
+            {
+                _logger.Error(ex, "Post-delete cleanup failed");
+            }
+        });
+    }
+
+    private void PublishBulkDeletionSideEffects(List<int> ids, Dictionary<int, Torrent> torrentMap, List<Torrent> torrents)
+    {
+        foreach (var id in ids)
+        {
+            torrentMap.TryGetValue(id, out var torrent);
+            if (torrent != null && !string.IsNullOrWhiteSpace(torrent.InfoHash))
+            {
+                try
+                {
+                    _fastResumeService?.Value?.DeleteFastResume(torrent.InfoHash);
+                }
+                catch (Exception ex)
+                {
+                    _logger.Warn(ex, "Failed to delete fastresume for torrent {0}", id);
+                }
+            }
+
+            _eventAggregator.PublishEvent(new TorrentDeletedEvent(id, torrent));
         }
 
         foreach (var torrent in torrents)

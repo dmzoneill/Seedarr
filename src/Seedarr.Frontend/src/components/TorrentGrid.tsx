@@ -923,11 +923,12 @@ function TorrentGrid({
             if (!deleteTorrent.isPending) setTorrentToDelete(null);
           }}
           onConfirm={async () => {
+            const id = torrentToDelete.id;
+            setTorrentToDelete(null);
             try {
               await deleteTorrent.mutateAsync({
-                id: torrentToDelete.id,
+                id,
               });
-              setTorrentToDelete(null);
             } catch {
               // Mutation error handled by query client
             }

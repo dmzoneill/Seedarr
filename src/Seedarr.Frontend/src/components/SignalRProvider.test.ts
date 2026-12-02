@@ -91,6 +91,11 @@ void describe("SignalRProvider: configuration maps", () => {
     assert.deepEqual(EVENT_INVALIDATION_MAP.torrent_updated, []);
     assert.deepEqual(EVENT_INVALIDATION_MAP.torrentUpdated, []);
 
+    // Deletes patch the list in place. Do not refetch GET /torrent per row.
+    assert.deepEqual(EVENT_INVALIDATION_MAP.TorrentDeleted, [["trackerboost"]]);
+    assert.deepEqual(EVENT_INVALIDATION_MAP.torrent_deleted, [["trackerboost"]]);
+    assert.deepEqual(EVENT_INVALIDATION_MAP.torrentDeleted, [["trackerboost"]]);
+
     // Ensure 1Hz seeding tick events ONLY invalidate seeding stats and NOT torrents
     const seedingKeys = EVENT_INVALIDATION_MAP.SeedingStatsUpdated.map((k) =>
       k.join("/"),
