@@ -123,7 +123,7 @@ export function HnrPluginCatalog({
             <button
               type="button"
               className={`view-toggle-btn${view === "list" ? " active" : ""}`}
-              onClick={() => { setMode("list"); }}
+              onClick={() => setMode("list")}
               title="List view"
               aria-pressed={view === "list"}
             >
@@ -132,7 +132,7 @@ export function HnrPluginCatalog({
             <button
               type="button"
               className={`view-toggle-btn${view === "card" ? " active" : ""}`}
-              onClick={() => { setMode("card"); }}
+              onClick={() => setMode("card")}
               title="Card view"
               aria-pressed={view === "card"}
             >
