@@ -70,7 +70,7 @@ function PluginActions({
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => refresh.mutate()}
+          onClick={() => { refresh.mutate(); }}
           disabled={refresh.isPending}
         >
           {refresh.isPending ? "Refreshing..." : "Refresh now"}
@@ -201,7 +201,7 @@ export function HnrPluginCatalog({
                     <td>
                       <PluginActions
                         plugin={plugin}
-                        onOpen={() => onOpen(plugin.id)}
+                        onOpen={() => { onOpen(plugin.id); }}
                       />
                     </td>
                   </tr>
@@ -235,7 +235,7 @@ export function HnrPluginCatalog({
                 >
                   <button
                     type="button"
-                    onClick={() => onOpen(plugin.id)}
+                    onClick={() => { onOpen(plugin.id); }}
                     style={{
                       display: "flex",
                       gap: "0.75rem",

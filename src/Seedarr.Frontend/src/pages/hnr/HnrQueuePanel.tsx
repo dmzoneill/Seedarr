@@ -197,10 +197,11 @@ export function HnrQueuePanel() {
               {items.map((item) => (
                 <tr
                   key={item.id}
-                  onClick={() =>
-                    item.torrentId &&
-                    navigate(`/torrents?select=${item.torrentId}`)
-                  }
+                  onClick={() => {
+                    if (item.torrentId) {
+                      navigate(`/torrents?select=${item.torrentId}`);
+                    }
+                  }}
                   style={{ cursor: item.torrentId ? "pointer" : "default" }}
                 >
                   <td className="hnr-table-poster">
@@ -258,9 +259,11 @@ export function HnrQueuePanel() {
               key={item.id}
               type="button"
               className="card hnr-card"
-              onClick={() =>
-                item.torrentId && navigate(`/torrents?select=${item.torrentId}`)
-              }
+              onClick={() => {
+                if (item.torrentId) {
+                  navigate(`/torrents?select=${item.torrentId}`);
+                }
+              }}
               style={{ cursor: item.torrentId ? "pointer" : "default" }}
             >
               <MediaArtwork

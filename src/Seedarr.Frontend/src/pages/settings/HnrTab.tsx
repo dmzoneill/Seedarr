@@ -43,7 +43,7 @@ export function HnrTab() {
 
   if (selectedId) {
     return (
-      <HnrPluginPage pluginId={selectedId} onBack={() => setSelectedId(null)} />
+      <HnrPluginPage pluginId={selectedId} onBack={() => { setSelectedId(null); }} />
     );
   }
 
@@ -96,8 +96,9 @@ function HnrPluginPage({
     return <p>Loading plugin...</p>;
   }
 
-  const update = (patch: Partial<HnrPluginSettings>) =>
+  const update = (patch: Partial<HnrPluginSettings>) => {
     setSettings((current) => (current ? { ...current, ...patch } : current));
+  };
 
   return (
     <div>
@@ -137,7 +138,7 @@ function HnrPluginPage({
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => test.mutate(undefined, { onSuccess: setPoll })}
+            onClick={() => { test.mutate(undefined, { onSuccess: setPoll }); }}
             disabled={test.isPending}
           >
             Test
@@ -145,7 +146,7 @@ function HnrPluginPage({
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => refresh.mutate(undefined, { onSuccess: setPoll })}
+            onClick={() => { refresh.mutate(undefined, { onSuccess: setPoll }); }}
             disabled={refresh.isPending}
           >
             Refresh now
@@ -153,15 +154,15 @@ function HnrPluginPage({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() =>
+            onClick={() => {
               save.mutate(settings, {
                 onSuccess: (detail) => {
                   if (detail?.lastPoll) {
                     setPoll(detail.lastPoll);
                   }
                 },
-              })
-            }
+              });
+            }}
             disabled={save.isPending}
           >
             Save
@@ -175,7 +176,7 @@ function HnrPluginPage({
           <input
             type="checkbox"
             checked={settings.enabled}
-            onChange={(e) => update({ enabled: e.target.checked })}
+            onChange={(e) => { update({ enabled: e.target.checked }); }}
           />{" "}
           Enabled
         </label>
@@ -183,7 +184,7 @@ function HnrPluginPage({
           Cookie paste
           <textarea
             value={settings.cookie || ""}
-            onChange={(e) => update({ cookie: e.target.value })}
+            onChange={(e) => { update({ cookie: e.target.value }); }}
             rows={3}
             style={{ width: "100%" }}
             placeholder={
@@ -197,7 +198,7 @@ function HnrPluginPage({
           Username
           <input
             value={settings.username || ""}
-            onChange={(e) => update({ username: e.target.value })}
+            onChange={(e) => { update({ username: e.target.value }); }}
             style={{ width: "100%" }}
           />
         </label>
@@ -206,7 +207,7 @@ function HnrPluginPage({
           <input
             type="password"
             value={settings.password || ""}
-            onChange={(e) => update({ password: e.target.value })}
+            onChange={(e) => { update({ password: e.target.value }); }}
             style={{ width: "100%" }}
           />
         </label>
@@ -215,11 +216,11 @@ function HnrPluginPage({
           <input
             type="number"
             value={settings.linkedIndexerId ?? ""}
-            onChange={(e) =>
+            onChange={(e) => {
               update({
                 linkedIndexerId: e.target.value ? Number(e.target.value) : null,
-              })
-            }
+              });
+            }}
             style={{ width: "100%" }}
           />
         </label>
@@ -228,9 +229,9 @@ function HnrPluginPage({
           <input
             type="number"
             value={settings.pollIntervalMinutes}
-            onChange={(e) =>
-              update({ pollIntervalMinutes: Number(e.target.value) || 45 })
-            }
+            onChange={(e) => {
+              update({ pollIntervalMinutes: Number(e.target.value) || 45 });
+            }}
             style={{ width: "100%" }}
           />
         </label>
@@ -238,7 +239,7 @@ function HnrPluginPage({
           <input
             type="checkbox"
             checked={settings.autoAddTorrent}
-            onChange={(e) => update({ autoAddTorrent: e.target.checked })}
+            onChange={(e) => { update({ autoAddTorrent: e.target.checked }); }}
           />{" "}
           Auto-add missing .torrent files
         </label>
@@ -246,7 +247,7 @@ function HnrPluginPage({
           <input
             type="checkbox"
             checked={settings.autoDownloadPayload}
-            onChange={(e) => update({ autoDownloadPayload: e.target.checked })}
+            onChange={(e) => { update({ autoDownloadPayload: e.target.checked }); }}
           />{" "}
           Auto-download payload from the swarm
         </label>
