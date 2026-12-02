@@ -9,6 +9,7 @@ public interface IHnrObligationRepository : IBasicRepository<HnrObligation>
 {
     List<HnrObligation> GetActive();
     List<HnrObligation> GetByPluginId(string pluginId);
+    HnrObligation GetByPluginAndTorrentId(string pluginId, int torrentId);
     HnrObligation GetByTorrentId(int torrentId);
     HnrObligation GetByPluginAndExternalId(string pluginId, string externalId);
     List<int> GetLockedTorrentIds();
@@ -43,6 +44,15 @@ public class HnrObligationRepository : BasicRepository<HnrObligation>, IHnrOblig
             connection.Query<HnrObligation>(
                     $"SELECT * FROM \"{_table}\" WHERE \"TorrentId\" = @TorrentId AND \"Ignored\" = @Ignored AND \"State\" <> @Released LIMIT 1",
                     new { TorrentId = torrentId, Ignored = false, Released = (int)HnrObligationState.Released })
+                .FirstOrDefault());
+    }
+
+    public HnrObligation GetByPluginAndTorrentId(string pluginId, int torrentId)
+    {
+        return QueryWithRetry(connection =>
+            connection.Query<HnrObligation>(
+                    $"SELECT * FROM \"{_table}\" WHERE \"PluginId\" = @PluginId AND \"TorrentId\" = @TorrentId AND \"Ignored\" = @Ignored AND \"State\" <> @Released LIMIT 1",
+                    new { PluginId = pluginId, TorrentId = torrentId, Ignored = false, Released = (int)HnrObligationState.Released })
                 .FirstOrDefault());
     }
 

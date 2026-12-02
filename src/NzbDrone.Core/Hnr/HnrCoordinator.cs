@@ -256,7 +256,7 @@ public class HnrCoordinator : IHnrCoordinator
 
         if (apply)
         {
-            ReleaseAbsent(plugin.Id, existing, seenExternalIds, list.Success);
+            ReleaseAbsent(existing, list.Rows, seenExternalIds, list.Success);
             _policyGate?.InvalidateCache();
         }
 
@@ -371,7 +371,7 @@ public class HnrCoordinator : IHnrCoordinator
             : null;
         if (existing == null && torrent != null)
         {
-            existing = _obligationRepository.GetByTorrentId(torrent.Id);
+            existing = _obligationRepository.GetByPluginAndTorrentId(plugin.Id, torrent.Id);
         }
 
         var rule = row.ClearanceRule ?? plugin.DefaultClearanceRule;
@@ -408,12 +408,24 @@ public class HnrCoordinator : IHnrCoordinator
         }
     }
 
-    private void ReleaseAbsent(string pluginId, List<HnrObligation> existing, HashSet<string> seenExternalIds, bool scrapeSucceeded)
+    private void ReleaseAbsent(
+        List<HnrObligation> existing,
+        IReadOnlyList<HnrRow> rows,
+        HashSet<string> seenExternalIds,
+        bool scrapeSucceeded)
     {
         if (!scrapeSucceeded)
         {
             return;
         }
+
+        rows ??= Array.Empty<HnrRow>();
+        var seenInfoHashes = new HashSet<string>(
+            rows.Where(r => !string.IsNullOrWhiteSpace(r.InfoHash)).Select(r => r.InfoHash),
+            StringComparer.OrdinalIgnoreCase);
+        var seenNames = new HashSet<string>(
+            rows.Where(r => !string.IsNullOrWhiteSpace(r.Name)).Select(r => HnrMatcher.NormalizeName(r.Name)),
+            StringComparer.OrdinalIgnoreCase);
 
         foreach (var obligation in existing)
         {
@@ -429,7 +441,11 @@ public class HnrCoordinator : IHnrCoordinator
 
             if (string.IsNullOrWhiteSpace(obligation.ExternalId))
             {
-                continue;
+                if ((!string.IsNullOrWhiteSpace(obligation.InfoHash) && seenInfoHashes.Contains(obligation.InfoHash)) ||
+                    (!string.IsNullOrWhiteSpace(obligation.Name) && seenNames.Contains(HnrMatcher.NormalizeName(obligation.Name))))
+                {
+                    continue;
+                }
             }
 
             obligation.StateEnum = HnrObligationState.Released;

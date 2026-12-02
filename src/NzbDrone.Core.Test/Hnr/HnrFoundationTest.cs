@@ -452,6 +452,49 @@ public class HnrCoordinatorTest
     }
 
     [Test]
+    public void refresh_releases_idless_rows_absent_from_successful_scrape()
+    {
+        var plugin = new FakePlugin();
+        plugin.Rows[0].ExternalId = null;
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        HnrObligation stored = null;
+        obligations.Insert(Arg.Do<HnrObligation>(o => stored = o));
+        obligations.GetByPluginId("fake").Returns(_ => stored == null ? new List<HnrObligation>() : new List<HnrObligation> { stored });
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent> { new() { Id = 5, InfoHash = "AAA", Name = "One", Status = TorrentStatus.Seeding } });
+
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrents);
+        coordinator.Refresh("fake");
+        plugin.Rows.Clear();
+        coordinator.Refresh("fake");
+
+        obligations.Received().Update(Arg.Is<HnrObligation>(o => o.StateEnum == HnrObligationState.Released));
+    }
+
+    [Test]
+    public void refresh_does_not_reuse_another_plugins_obligation()
+    {
+        var plugin = new FakePlugin();
+        var registry = new HnrPluginRegistry(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("fake").Returns(new HnrPluginInstance { Id = 1, PluginId = "fake", Enabled = true });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("fake").Returns(new List<HnrObligation>());
+        obligations.GetByPluginAndTorrentId("fake", 5).Returns((HnrObligation)null);
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent> { new() { Id = 5, InfoHash = "AAA", Name = "One", Status = TorrentStatus.Seeding } });
+
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrents);
+        coordinator.Refresh("fake");
+
+        obligations.Received().Insert(Arg.Is<HnrObligation>(o => o.PluginId == "fake" && o.TorrentId == 5));
+        obligations.DidNotReceive().Update(Arg.Any<HnrObligation>());
+    }
+
+    [Test]
     public void refresh_force_announces_seeding_obligated_torrent()
     {
         var plugin = new FakePlugin();
@@ -652,4 +695,3 @@ public class HnrQueueResourceTest
         Assert.That(queue[0].PluginDisplayName, Is.EqualTo("IPTorrents"));
     }
 }
-
