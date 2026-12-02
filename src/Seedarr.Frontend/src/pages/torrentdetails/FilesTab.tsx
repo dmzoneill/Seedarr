@@ -119,10 +119,11 @@ function FileTreeRow({
               type="checkbox"
               aria-label={`Wanted for file ${node.name}`}
               checked={isWanted}
-              onChange={(e) =>
-                node.fileId !== undefined &&
-                onFileWanted(node.fileId, e.target.checked)
-              }
+              onChange={(e) => {
+                if (node.fileId !== undefined) {
+                  onFileWanted(node.fileId, e.target.checked);
+                }
+              }}
               style={{ cursor: "pointer" }}
             />
           )}
@@ -317,10 +318,11 @@ function FileTreeRow({
                   cursor: "pointer",
                 }}
                 value={formatPriority(filePrio)}
-                onChange={(e) =>
-                  node.fileId !== undefined &&
-                  onFilePriority(node.fileId, e.target.value as FilePriority)
-                }
+                onChange={(e) => {
+                  if (node.fileId !== undefined) {
+                    onFilePriority(node.fileId, e.target.value as FilePriority);
+                  }
+                }}
               >
                 <option value="Normal">Normal</option>
                 <option value="High">High</option>

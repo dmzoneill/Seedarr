@@ -70,7 +70,7 @@ function PluginActions({
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => refresh.mutate()}
+          onClick={() => { refresh.mutate(); }}
           disabled={refresh.isPending}
         >
           {refresh.isPending ? "Refreshing..." : "Refresh now"}
@@ -123,7 +123,7 @@ export function HnrPluginCatalog({
             <button
               type="button"
               className={`view-toggle-btn${view === "list" ? " active" : ""}`}
-              onClick={() => setMode("list")}
+              onClick={() => { setMode("list"); }}
               title="List view"
               aria-pressed={view === "list"}
             >
@@ -132,7 +132,7 @@ export function HnrPluginCatalog({
             <button
               type="button"
               className={`view-toggle-btn${view === "card" ? " active" : ""}`}
-              onClick={() => setMode("card")}
+              onClick={() => { setMode("card"); }}
               title="Card view"
               aria-pressed={view === "card"}
             >
@@ -201,7 +201,7 @@ export function HnrPluginCatalog({
                     <td>
                       <PluginActions
                         plugin={plugin}
-                        onOpen={() => onOpen(plugin.id)}
+                        onOpen={() => { onOpen(plugin.id); }}
                       />
                     </td>
                   </tr>
@@ -235,7 +235,7 @@ export function HnrPluginCatalog({
                 >
                   <button
                     type="button"
-                    onClick={() => onOpen(plugin.id)}
+                    onClick={() => { onOpen(plugin.id); }}
                     style={{
                       display: "flex",
                       gap: "0.75rem",
