@@ -22,6 +22,15 @@ import { useToast } from "../context/ToastContext";
 import { useModalStack } from "../components/ModalProvider";
 import { trackBulkAction, trackQueueMove } from "../utils/analytics";
 
+function formatBulkFailureDetails(errors?: string[]): string {
+  const details = (errors ?? []).filter((error) => error.trim().length > 0);
+  if (details.length === 0) return "";
+
+  const visible = details.slice(0, 3).join(" | ");
+  const remaining = details.length - 3;
+  return `: ${visible}${remaining > 0 ? ` (+${remaining} more)` : ""}`;
+}
+
 function TorrentIndex() {
   const navigate = useNavigate();
   const { showToast } = useToast();
@@ -142,7 +151,7 @@ function TorrentIndex() {
           );
         } else {
           showToast(
-            `${res.successCount} succeeded, ${res.failedCount} failed`,
+            `${res.successCount} succeeded, ${res.failedCount} failed${formatBulkFailureDetails(res.errors)}`,
             "warning",
           );
         }
@@ -185,7 +194,7 @@ function TorrentIndex() {
         );
       } else {
         showToast(
-          `${res.successCount} started, ${res.failedCount} failed`,
+          `${res.successCount} started, ${res.failedCount} failed${formatBulkFailureDetails(res.errors)}`,
           "warning",
         );
       }
@@ -223,7 +232,7 @@ function TorrentIndex() {
         );
       } else {
         showToast(
-          `${res.successCount} stopped, ${res.failedCount} failed`,
+          `${res.successCount} stopped, ${res.failedCount} failed${formatBulkFailureDetails(res.errors)}`,
           "warning",
         );
       }
@@ -286,7 +295,7 @@ function TorrentIndex() {
             return next;
           });
           showToast(
-            `${res.successCount} deleted, ${res.failedCount} failed`,
+            `${res.successCount} deleted, ${res.failedCount} failed${formatBulkFailureDetails(res.errors)}`,
             "warning",
           );
         } else {
