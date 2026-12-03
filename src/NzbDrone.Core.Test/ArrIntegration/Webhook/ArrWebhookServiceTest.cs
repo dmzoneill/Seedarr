@@ -152,6 +152,41 @@ public class ArrWebhookServiceTest
     }
 
     [Test]
+    public void ProcessWebhook_should_skip_torrent_removed_from_library()
+    {
+        var historyService = Substitute.For<IDownloadHistoryService>();
+        var hash = "0123456789abcdef0123456789abcdef01234567";
+        historyService.GetByInfoHash(hash).Returns(new DownloadHistory
+        {
+            InfoHash = hash,
+            Status = "Removed"
+        });
+
+        var serviceWithHistory = new ArrWebhookService(
+            _connectionFactory,
+            _torrentService,
+            _torrentFileParser,
+            trackerEntryService: null,
+            torrentFileService: null,
+            downloadClientFactory: null,
+            downloadHistoryService: historyService)
+        {
+            EnrichDelayMs = 0
+        };
+
+        var result = serviceWithHistory.ProcessWebhook(new ArrWebhookPayload
+        {
+            EventType = "Grab",
+            DownloadId = hash,
+            Release = new ArrWebhookRelease { ReleaseTitle = "Deleted release" }
+        });
+
+        Assert.That(result.Success, Is.True);
+        Assert.That(result.Message, Does.Contain("previously deleted"));
+        _torrentService.DidNotReceive().Add(Arg.Any<Torrent>());
+    }
+
+    [Test]
     public void ProcessWebhook_should_skip_add_when_enable_automatic_add_is_false()
     {
         _connectionFactory.All().Returns(new List<ArrConnectionDefinition>

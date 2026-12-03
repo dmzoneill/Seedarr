@@ -103,6 +103,8 @@ public class ArrSyncService : IArrSyncService
                         continue;
                     }
 
+                    var normalizedHash = record.InfoHash.ToLowerInvariant();
+
                     var host = !string.IsNullOrWhiteSpace(definition.Url)
                         ? RemotePathMappingService.ExtractIpOrHostname(definition.Url)
                         : definition.Name;
@@ -117,7 +119,7 @@ public class ArrSyncService : IArrSyncService
                         ? translatedPath
                         : (definition.SavePath ?? _configService?.WatchFolderPath);
 
-                    if (existingHashes.Contains(record.InfoHash.ToLowerInvariant()))
+                    if (existingHashes.Contains(normalizedHash))
                     {
                         result.Skipped++;
 
@@ -150,10 +152,18 @@ public class ArrSyncService : IArrSyncService
                         continue;
                     }
 
+                    if (_downloadHistoryService?.GetByInfoHash(normalizedHash)?.IsRemoved == true)
+                    {
+                        result.Skipped++;
+                        existingHashes.Add(normalizedHash);
+                        _logger.Info("Arr sync: skipping previously deleted torrent '{0}'", record.Title ?? normalizedHash);
+                        continue;
+                    }
+
                     if (!definition.EnableAutomaticAdd)
                     {
                         result.Skipped++;
-                        existingHashes.Add(record.InfoHash.ToLowerInvariant());
+                        existingHashes.Add(normalizedHash);
 
                         if (_downloadHistoryService != null && _downloadHistoryService.GetByInfoHash(record.InfoHash) == null)
                         {
@@ -203,7 +213,7 @@ public class ArrSyncService : IArrSyncService
                     var torrent = new Torrent
                     {
                         Name = record.Title,
-                        InfoHash = record.InfoHash.ToLowerInvariant(),
+                        InfoHash = normalizedHash,
                         TotalSize = record.Size,
                         DateAdded = DateTime.UtcNow,
                         Status = TorrentStatus.Queued,

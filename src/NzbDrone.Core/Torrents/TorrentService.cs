@@ -64,6 +64,7 @@ public class TorrentService : ITorrentService,
     private readonly ITorrentEventLogService _torrentEventLogService;
     private readonly Lazy<IFastResumeService> _fastResumeService;
     private readonly IHnrPolicyGate _hnrPolicyGate;
+    private readonly IDownloadHistoryService _downloadHistoryService;
     private readonly object _sortOrderLock = new();
     private readonly Logger _logger;
 
@@ -132,7 +133,8 @@ public class TorrentService : ITorrentService,
         ITorrentMediaMetadataRepository torrentMediaMetadataRepository = null,
         ITorrentEventLogService torrentEventLogService = null,
         Lazy<IFastResumeService> fastResumeService = null,
-        IHnrPolicyGate hnrPolicyGate = null)
+        IHnrPolicyGate hnrPolicyGate = null,
+        IDownloadHistoryService downloadHistoryService = null)
     {
         _repository = repository;
         _torrentFileService = torrentFileService;
@@ -146,6 +148,7 @@ public class TorrentService : ITorrentService,
         _torrentEventLogService = torrentEventLogService;
         _fastResumeService = fastResumeService;
         _hnrPolicyGate = hnrPolicyGate;
+        _downloadHistoryService = downloadHistoryService;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -478,6 +481,18 @@ public class TorrentService : ITorrentService,
 
         var torrents = _repository.GetByIds(ids) ?? new List<Torrent>();
         var torrentMap = torrents.ToDictionary(t => t.Id);
+
+        // Persist the removed state before deleting the active rows. Bulk side effects are
+        // intentionally deferred because tracker cleanup can block. Automatic Arr and
+        // download-client ingestion uses this state to avoid recreating these torrents while
+        // the deferred TorrentDeletedEvent is still in flight.
+        if (_downloadHistoryService != null)
+        {
+            foreach (var torrent in torrents)
+            {
+                _downloadHistoryService.RecordTorrentRemoved(torrent, "Deleted from active library");
+            }
+        }
 
         _repository.DeleteMany(ids, deleteFiles);
 

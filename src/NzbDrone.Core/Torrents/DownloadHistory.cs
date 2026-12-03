@@ -26,6 +26,9 @@ public class DownloadHistory : ModelBase
     public string DataJson { get; set; }
 
     [Ignore]
+    public bool IsRemoved => string.Equals(Status, "Removed", StringComparison.OrdinalIgnoreCase);
+
+    [Ignore]
     public string SavePath { get; set; }
 
     [Ignore]

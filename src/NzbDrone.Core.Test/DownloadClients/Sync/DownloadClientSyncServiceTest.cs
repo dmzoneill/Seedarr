@@ -66,8 +66,15 @@ public class DownloadClientSyncServiceTest
             IIndexerFactory indexerFactory,
             ITorrentService torrentService,
             ITorrentFileParser torrentFileParser,
-            IRemotePathMappingService remotePathMappingService = null)
-            : base(downloadClientFactory, indexerFactory, torrentService, torrentFileParser, remotePathMappingService: remotePathMappingService)
+            IRemotePathMappingService remotePathMappingService = null,
+            IDownloadHistoryService downloadHistoryService = null)
+            : base(
+                downloadClientFactory,
+                indexerFactory,
+                torrentService,
+                torrentFileParser,
+                remotePathMappingService: remotePathMappingService,
+                downloadHistoryService: downloadHistoryService)
         {
         }
 
@@ -237,6 +244,46 @@ public class DownloadClientSyncServiceTest
             t.PieceHashes[0] == 0xAB &&
             t.PieceHashes[39] == 0xCD &&
             t.Status == TorrentStatus.Stopped));
+    }
+
+    [Test]
+    public void Sync_should_skip_torrent_removed_from_library()
+    {
+        var hash = "aabbccddeeff00112233445566778899aabbccdd";
+        var mockClient = Substitute.For<IDownloadClient>();
+        mockClient.GetItems().Returns(new List<DownloadClientItem>
+        {
+            new() { Title = "Deleted torrent", InfoHash = hash }
+        });
+
+        var historyService = Substitute.For<IDownloadHistoryService>();
+        historyService.GetByInfoHash(hash).Returns(new DownloadHistory
+        {
+            InfoHash = hash,
+            Status = "Removed"
+        });
+
+        _service = new TestableDownloadClientSyncService(
+            _downloadClientFactory,
+            _indexerFactory,
+            _torrentService,
+            _torrentFileParser,
+            _remotePathMappingService,
+            historyService)
+        {
+            InjectedClient = mockClient
+        };
+        _torrentService.GetAll().Returns(new List<Torrent>());
+        _downloadClientFactory.All().Returns(new List<DownloadClientDefinition>
+        {
+            new() { Id = 1, Name = "qBittorrent", ClientType = "QBitTorrent", Enable = true }
+        });
+
+        var result = _service.Sync();
+
+        Assert.That(result.Added, Is.EqualTo(0));
+        Assert.That(result.Skipped, Is.EqualTo(1));
+        _torrentService.DidNotReceive().Add(Arg.Any<Torrent>());
     }
 
     [Test]

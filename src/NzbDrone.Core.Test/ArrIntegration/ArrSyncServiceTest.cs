@@ -769,6 +769,32 @@ public class ArrSyncServiceTest
     }
 
     [Test]
+    public void Sync_should_skip_torrent_removed_from_library()
+    {
+        var hash = "removedhash123";
+        var provider = Substitute.For<IArrConnection>();
+        provider.GetDownloadHistory().Returns(new List<ArrDownloadRecord>
+        {
+            new() { InfoHash = hash, Title = "Deleted release" }
+        });
+        _connectionFactory.All().Returns(new List<ArrConnectionDefinition> { EnabledDefinition() });
+        _torrentService.GetAll().Returns(new List<Torrent>());
+
+        var historyService = Substitute.For<IDownloadHistoryService>();
+        historyService.GetByInfoHash(hash).Returns(new DownloadHistory
+        {
+            InfoHash = hash,
+            Status = "Removed"
+        });
+
+        var result = CreateTestableService(provider, historyService).Sync();
+
+        Assert.That(result.Added, Is.EqualTo(0));
+        Assert.That(result.Skipped, Is.EqualTo(1));
+        _torrentService.DidNotReceive().Add(Arg.Any<Torrent>());
+    }
+
+    [Test]
     public void Sync_should_add_torrent_with_lowercase_infohash()
     {
         var provider = Substitute.For<IArrConnection>();

@@ -54,6 +54,15 @@ public class TorrentRepositoryTest
             CREATE TABLE ""TorrentEventLogs"" (
                 ""Id"" INTEGER PRIMARY KEY AUTOINCREMENT,
                 ""TorrentId"" INTEGER NOT NULL
+            );
+            CREATE TABLE ""DownloadHistory"" (
+                ""Id"" INTEGER PRIMARY KEY AUTOINCREMENT,
+                ""TorrentId"" INTEGER NULL,
+                ""Title"" TEXT NOT NULL,
+                ""InfoHash"" TEXT NULL,
+                ""DateRemoved"" DATETIME NULL,
+                ""Status"" TEXT NULL,
+                ""RemovalReason"" TEXT NULL
             );";
         cmd.ExecuteNonQuery();
 
@@ -319,6 +328,28 @@ public class TorrentRepositoryTest
             Assert.That(connection.ExecuteScalar<int>(@"SELECT COUNT(1) FROM ""TorrentEventLogs"" WHERE ""TorrentId"" IN (1, 2)"), Is.EqualTo(0));
             Assert.That(connection.ExecuteScalar<int>(@"SELECT COUNT(1) FROM ""TorrentEventLogs"" WHERE ""TorrentId"" = 3"), Is.EqualTo(1));
         }
+    }
+
+    [Test]
+    public void DeleteMany_marks_download_history_removed_in_same_transaction()
+    {
+        using (var connection = _database.OpenConnection())
+        {
+            connection.Execute(
+                @"INSERT INTO ""Torrents"" (""Id"", ""Name"", ""InfoHash"") VALUES (1, 'Torrent 1', 'hash1')");
+            connection.Execute(
+                @"INSERT INTO ""DownloadHistory"" (""TorrentId"", ""Title"", ""InfoHash"", ""Status"") VALUES (1, 'Torrent 1', 'hash1', 'Active')");
+        }
+
+        _subject.DeleteMany(new List<int> { 1 });
+
+        using var verify = _database.OpenConnection();
+        var history = verify.QuerySingle(
+            @"SELECT ""TorrentId"", ""Status"", ""RemovalReason"" FROM ""DownloadHistory"" WHERE ""InfoHash"" = 'hash1'");
+
+        Assert.That((object)history.TorrentId, Is.Null);
+        Assert.That((string)history.Status, Is.EqualTo("Removed"));
+        Assert.That((string)history.RemovalReason, Is.EqualTo("Deleted from active library"));
     }
 
     [Test]

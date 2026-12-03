@@ -264,6 +264,19 @@ public class TorrentRepository : BasicRepository<Torrent>, ITorrentRepository
                         }
                     }
 
+                    // Keep the deletion tombstone in the same transaction as the active row
+                    // delete. This closes the gap between the database delete and the deferred
+                    // TorrentDeletedEvent used by bulk deletion.
+                    connection.Execute(
+                        @"UPDATE ""DownloadHistory""
+                          SET ""TorrentId"" = NULL,
+                              ""DateRemoved"" = CURRENT_TIMESTAMP,
+                              ""Status"" = 'Removed',
+                              ""RemovalReason"" = 'Deleted from active library'
+                        WHERE ""TorrentId"" IN @Ids",
+                        new { Ids = batch },
+                        transaction);
+
                     connection.Execute(
                         "DELETE FROM \"TorrentMediaMetadata\" WHERE \"TorrentId\" IN @Ids",
                         new { Ids = batch },

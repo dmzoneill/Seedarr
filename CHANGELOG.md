@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - remove(ui): drop "Also delete downloaded files from disk" and "Remove Torrent and Data" from library delete
 
 ### Fixed
+- fix(torrents): persist bulk-delete tombstones before deferred cleanup so Arr and download-client sync cannot recreate removed torrents
 - fix(ui): drop deleted torrents from the list immediately so bulk delete does not freeze the page while cleanup runs
 - fix(torrents): look up bulk-delete ids in one query and finish tracker/SignalR cleanup off the request thread
 - fix(ui): move the HnR queue off the main menu and back onto Settings > Hit and Run

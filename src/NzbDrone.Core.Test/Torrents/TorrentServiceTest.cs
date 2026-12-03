@@ -341,6 +341,36 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
+        public void DeleteMany_should_record_removed_history_before_repository_delete()
+        {
+            var torrents = new List<Torrent>
+            {
+                new Torrent { Id = 1, InfoHash = "1111111111111111111111111111111111111111" },
+                new Torrent { Id = 2, InfoHash = "2222222222222222222222222222222222222222" }
+            };
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(torrents);
+            var historyService = Substitute.For<IDownloadHistoryService>();
+            var subject = new TorrentService(
+                _repository,
+                _torrentFileService,
+                _trackerEntryService,
+                _eventAggregator,
+                downloadHistoryService: historyService)
+            {
+                PostDeleteContinuation = work => work()
+            };
+
+            subject.DeleteMany(new List<int> { 1, 2 }, false);
+
+            Received.InOrder(() =>
+            {
+                historyService.RecordTorrentRemoved(torrents[0], "Deleted from active library");
+                historyService.RecordTorrentRemoved(torrents[1], "Deleted from active library");
+                _repository.DeleteMany(Arg.Any<List<int>>(), false);
+            });
+        }
+
+        [Test]
         public void Delete_should_evict_piece_hashes_cached_by_info_hash()
         {
             const string infoHash = "0123456789abcdef0123456789abcdef01234567";

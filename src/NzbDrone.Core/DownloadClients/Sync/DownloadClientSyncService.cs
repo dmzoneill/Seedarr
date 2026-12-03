@@ -48,6 +48,7 @@ public class DownloadClientSyncService : IDownloadClientSyncService, IDisposable
     private readonly ITorrentFileParser _torrentFileParser;
     private readonly ITrackerEntryService _trackerEntryService;
     private readonly ITorrentFileService _torrentFileService;
+    private readonly IDownloadHistoryService _downloadHistoryService;
     private readonly IRemotePathMappingService _remotePathMappingService;
     private readonly SemaphoreSlim _syncLock = new(1, 1);
     private readonly Logger _logger;
@@ -127,7 +128,8 @@ public class DownloadClientSyncService : IDownloadClientSyncService, IDisposable
         ITrackerEntryService trackerEntryService = null,
         ITorrentFileService torrentFileService = null,
         IRemotePathMappingService remotePathMappingService = null,
-        IIndexerStatusService indexerStatusService = null)
+        IIndexerStatusService indexerStatusService = null,
+        IDownloadHistoryService downloadHistoryService = null)
     {
         _downloadClientFactory = downloadClientFactory;
         _indexerFactory = indexerFactory;
@@ -137,6 +139,7 @@ public class DownloadClientSyncService : IDownloadClientSyncService, IDisposable
         _trackerEntryService = trackerEntryService;
         _torrentFileService = torrentFileService;
         _remotePathMappingService = remotePathMappingService ?? new RemotePathMappingService();
+        _downloadHistoryService = downloadHistoryService;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -278,6 +281,13 @@ public class DownloadClientSyncService : IDownloadClientSyncService, IDisposable
                             torrent.UpdateRatio();
                             _torrentService.Update(torrent);
                             result.Updated++;
+                            continue;
+                        }
+
+                        if (_downloadHistoryService?.GetByInfoHash(hash)?.IsRemoved == true)
+                        {
+                            result.Skipped++;
+                            _logger.Info("Download client sync: skipping previously deleted torrent '{0}'", item.Title ?? hash);
                             continue;
                         }
 

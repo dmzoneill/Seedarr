@@ -259,6 +259,17 @@ public class ArrWebhookService : IArrWebhookService
             return new ArrWebhookResult { Success = true, Message = "Torrent already exists", InfoHash = infoHash };
         }
 
+        if (_downloadHistoryService?.GetByInfoHash(infoHash)?.IsRemoved == true)
+        {
+            _logger.Info("Webhook: skipping previously deleted torrent '{0}'", infoHash);
+            return new ArrWebhookResult
+            {
+                Success = true,
+                Message = "Skipped previously deleted torrent",
+                InfoHash = infoHash
+            };
+        }
+
         var releaseTitle = payload.Release?.ReleaseTitle;
         if (string.IsNullOrWhiteSpace(releaseTitle))
         {
