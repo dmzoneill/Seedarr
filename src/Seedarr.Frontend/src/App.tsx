@@ -265,13 +265,19 @@ function App() {
     (isIdle || isManuallyLocked) &&
     Boolean(currentUser && location.pathname !== "/login");
 
-  const loadUser = useCallback(async () => {
+  const loadUser = useCallback(async (): Promise<boolean> => {
     try {
-      const user = await apiClient.getCurrentUser();
-      updateCurrentUser(user);
+      const user = await apiClient.refreshSession(2);
+      if (user) {
+        updateCurrentUser(user);
+        return true;
+      }
     } catch {
-      // ignore
+      // The application can briefly reject /auth/me while it is starting.
+      // Let the initial loader retry instead of permanently leaving the UI
+      // in its read-only, unauthenticated state.
     }
+    return false;
   }, [updateCurrentUser]);
 
   const handleUnlockSession = useCallback(() => {
@@ -296,7 +302,19 @@ function App() {
   }, [resetTimer]);
 
   useEffect(() => {
-    void loadUser();
+    let cancelled = false;
+    let retryTimer: number | undefined;
+
+    const attemptLoadUser = async () => {
+      const loaded = await loadUser();
+      if (!loaded && !cancelled) {
+        retryTimer = window.setTimeout(() => {
+          void attemptLoadUser();
+        }, 5000);
+      }
+    };
+
+    void attemptLoadUser();
     apiClient
       .getSetupStatus()
       .then((status) => {
@@ -314,6 +332,13 @@ function App() {
       .catch(() => {
         // Keep existing state
       });
+
+    return () => {
+      cancelled = true;
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+      }
+    };
   }, [loadUser]);
 
   useEffect(() => {
