@@ -172,7 +172,7 @@ public class HnrPluginController : ControllerBase
         }
 
         return !string.IsNullOrWhiteSpace(instance.Cookie) ||
-               (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password));
+            (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password));
     }
 
     [HttpPost("plugins/{id}/test")]

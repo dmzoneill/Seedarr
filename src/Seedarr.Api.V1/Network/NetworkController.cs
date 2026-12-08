@@ -72,7 +72,7 @@ public class NetworkController : Controller
                             {
                                 if (addr?.Address != null &&
                                     (addr.Address.AddressFamily == global::System.Net.Sockets.AddressFamily.InterNetwork ||
-                                     addr.Address.AddressFamily == global::System.Net.Sockets.AddressFamily.InterNetworkV6))
+                                    addr.Address.AddressFamily == global::System.Net.Sockets.AddressFamily.InterNetworkV6))
                                 {
                                     addresses.Add(addr.Address.ToString());
                                 }

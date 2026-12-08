@@ -48,7 +48,7 @@ public class McpController : ControllerBase
             await Response.Body.FlushAsync(cancellationToken);
 
             while (!cancellationToken.IsCancellationRequested &&
-                   await channel.Reader.WaitToReadAsync(cancellationToken))
+                await channel.Reader.WaitToReadAsync(cancellationToken))
             {
                 while (channel.Reader.TryRead(out var message))
                 {

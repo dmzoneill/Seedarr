@@ -115,7 +115,7 @@ public class ApiKeyAuthenticationHandler : AuthenticationHandler<ApiKeyAuthentic
     public static bool IsValidApiKey(string providedApiKey, string configuredApiKey)
     {
         return !string.IsNullOrWhiteSpace(configuredApiKey) &&
-               FixedTimeEquals(providedApiKey, configuredApiKey);
+            FixedTimeEquals(providedApiKey, configuredApiKey);
     }
 
     private static bool FixedTimeEquals(string a, string b)

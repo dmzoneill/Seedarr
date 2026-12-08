@@ -374,7 +374,7 @@ public class CsrfProtectionMiddleware
 
         // Check if both ports are standard default ports for HTTP (80) or HTTPS (443)
         var isOriginStandardPort = (string.Equals(uri.Scheme, "https", StringComparison.OrdinalIgnoreCase) && effectiveOriginPort == 443) ||
-                                   (string.Equals(uri.Scheme, "http", StringComparison.OrdinalIgnoreCase) && effectiveOriginPort == 80);
+                                (string.Equals(uri.Scheme, "http", StringComparison.OrdinalIgnoreCase) && effectiveOriginPort == 80);
         var isRequestStandardPort = (isHttps && effectiveRequestPort == 443) ||
                                     (!isHttps && effectiveRequestPort == 80);
 
