@@ -534,6 +534,30 @@ public class CsrfProtectionMiddlewareTest
         Assert.That(nextCalled, Is.True);
     }
 
+    [Test]
+    public async Task ConfiguredAllowedOrigin_IsAllowedWhenItDiffersFromRequestHost()
+    {
+        _configFileProvider.AllowedOrigins.Returns("https://public.seedarr.example");
+
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/v1/settings";
+        context.Request.Host = new HostString("seedarr.internal:9898");
+        context.Request.Headers["Cookie"] = "Seedarr_Auth=valid_session";
+        context.Request.Headers["Origin"] = "https://public.seedarr.example";
+
+        var nextCalled = false;
+        var middleware = new CsrfProtectionMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(context, _config, _configFileProvider);
+
+        Assert.That(nextCalled, Is.True);
+    }
+
     [TestCase("apikey")]
     [TestCase("api_key")]
     [TestCase("access_token")]

@@ -8,7 +8,7 @@ import {
   type RetryContext,
 } from "@microsoft/signalr";
 import type { QueryClient } from "@tanstack/react-query";
-import { apiClient } from "./client";
+import { apiClient, getUrlBase } from "./client";
 import { useAppStore } from "../store/app";
 import { secureRandom } from "../utils/random";
 import { filterDeletedTorrents } from "../utils/torrentSignalRCache";
@@ -183,50 +183,8 @@ function mapHubState(state: HubConnectionState): ConnectionStatus {
 }
 
 export function getHubUrl(): string {
-  if (typeof window === "undefined" || !window.location) {
-    return "/signalr/messages";
-  }
-
-  const pathname = window.location.pathname;
-  if (!pathname || pathname === "/") {
-    return "/signalr/messages";
-  }
-
-  // Known client-side route segments to strip in order to determine reverse proxy base path
-  const knownRoutes = [
-    "login",
-    "torrents",
-    "add-torrent",
-    "activity",
-    "history",
-    "downloadplusplus",
-    "download++",
-    "trackerboost",
-    "tracker",
-    "trackermetrics",
-    "peermap",
-    "schedule",
-    "statistics",
-    "automation",
-    "settings",
-    "system",
-    "api-docs",
-  ];
-
-  const segments = pathname.split("/").filter(Boolean);
-  const routeIndex = segments.findIndex((seg) =>
-    knownRoutes.includes(seg.toLowerCase()),
-  );
-
-  let basePath = "";
-  if (routeIndex > 0) {
-    basePath = "/" + segments.slice(0, routeIndex).join("/");
-  } else if (routeIndex === -1 && segments.length > 0) {
-    basePath = "/" + segments.join("/");
-  }
-
-  const hubUrl = `${basePath}/signalr/messages`.replace(/\/+/g, "/");
-  return hubUrl;
+  const basePath = getUrlBase();
+  return `${basePath}/signalr/messages`.replace(/\/+/g, "/");
 }
 
 interface SeedarrHubConnection extends HubConnection {

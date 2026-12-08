@@ -309,7 +309,8 @@ public class CsrfProtectionMiddleware
 
                     if (hasOrigin)
                     {
-                        if (!IsOriginAllowed(originHeader.ToString(), effectiveHost, effectiveScheme))
+                        if (!IsOriginAllowed(originHeader.ToString(), effectiveHost, effectiveScheme) &&
+                            !IsConfiguredOriginAllowed(originHeader.ToString(), configFileProvider))
                         {
                             _logger.Warn("CSRF blocked: invalid Origin '{0}' on {1} {2}", originHeader, method, context.Request.Path);
                             context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -321,7 +322,8 @@ public class CsrfProtectionMiddleware
 
                     if (hasReferer)
                     {
-                        if (!IsOriginAllowed(refererHeader.ToString(), effectiveHost, effectiveScheme))
+                        if (!IsOriginAllowed(refererHeader.ToString(), effectiveHost, effectiveScheme) &&
+                            !IsConfiguredOriginAllowed(refererHeader.ToString(), configFileProvider))
                         {
                             _logger.Warn("CSRF blocked: invalid Referer '{0}' on {1} {2}", refererHeader, method, context.Request.Path);
                             context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -387,6 +389,13 @@ public class CsrfProtectionMiddleware
         }
 
         return string.Equals(uri.Host, requestHost.Host, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsConfiguredOriginAllowed(string originOrReferer, IConfigFileProvider configFileProvider)
+    {
+        return configFileProvider != null &&
+            !string.IsNullOrWhiteSpace(configFileProvider.AllowedOrigins) &&
+            CorsSecurityHelper.IsOriginAllowed(originOrReferer, configFileProvider.AllowedOrigins);
     }
 
     /// <summary>

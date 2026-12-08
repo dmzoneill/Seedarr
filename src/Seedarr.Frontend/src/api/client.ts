@@ -47,9 +47,17 @@ class ApiClient {
   }
 
   getStoredApiKey(): string | null {
+    if (this.apiKey) {
+      return this.apiKey;
+    }
+
+    if (typeof window === "undefined") {
+      return null;
+    }
+
     return (
-      this.apiKey ||
-      (typeof window !== "undefined" ? window.Seedarr?.apiKey : null) ||
+      window.Seedarr?.apiKey ||
+      window.localStorage?.getItem("seedarr_api_key") ||
       null
     );
   }
@@ -101,8 +109,9 @@ class ApiClient {
       ...options.headers,
     };
 
-    if (this.apiKey) {
-      (headers as Record<string, string>)["X-Api-Key"] = this.apiKey;
+    const apiKey = this.getStoredApiKey();
+    if (apiKey) {
+      (headers as Record<string, string>)["X-Api-Key"] = apiKey;
     }
 
     const response = await fetch(`${BASE_URL}${endpoint}`, {
@@ -164,8 +173,9 @@ class ApiClient {
       ...options?.headers,
     };
 
-    if (this.apiKey) {
-      (headers as Record<string, string>)["X-Api-Key"] = this.apiKey;
+    const apiKey = this.getStoredApiKey();
+    if (apiKey) {
+      (headers as Record<string, string>)["X-Api-Key"] = apiKey;
     }
 
     const response = await fetch(`${BASE_URL}${endpoint}`, {
@@ -440,8 +450,9 @@ class ApiClient {
 
   async postForm<T>(endpoint: string, formData: FormData): Promise<T> {
     const headers: Record<string, string> = {};
-    if (this.apiKey) {
-      headers["X-Api-Key"] = this.apiKey;
+    const apiKey = this.getStoredApiKey();
+    if (apiKey) {
+      headers["X-Api-Key"] = apiKey;
     }
     const response = await fetch(`${BASE_URL}${endpoint}`, {
       method: "POST",
@@ -475,8 +486,9 @@ class ApiClient {
     formData.append("oldPath", oldPath);
     formData.append("newPath", newPath);
     const headers: Record<string, string> = {};
-    if (this.apiKey) {
-      headers["X-Api-Key"] = this.apiKey;
+    const apiKey = this.getStoredApiKey();
+    if (apiKey) {
+      headers["X-Api-Key"] = apiKey;
     }
     const response = await fetch("/api/v2/torrents/renameFile", {
       method: "POST",
@@ -500,8 +512,9 @@ class ApiClient {
     formData.append("oldPath", oldPath);
     formData.append("newPath", newPath);
     const headers: Record<string, string> = {};
-    if (this.apiKey) {
-      headers["X-Api-Key"] = this.apiKey;
+    const apiKey = this.getStoredApiKey();
+    if (apiKey) {
+      headers["X-Api-Key"] = apiKey;
     }
     const response = await fetch("/api/v2/torrents/renameFolder", {
       method: "POST",
