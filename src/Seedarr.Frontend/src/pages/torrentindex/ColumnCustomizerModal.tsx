@@ -232,8 +232,13 @@ export function ColumnCustomizerModal({
             <button
               type="button"
               className="btn btn-small btn-outline preset-btn"
-              onClick={() => { onApplyPreset ? onApplyPreset("default") : onResetToDefaults?.(); }
-              }
+              onClick={() => {
+                if (onApplyPreset) {
+                  onApplyPreset("default");
+                } else {
+                  onResetToDefaults?.();
+                }
+              }}
               title="Reset to default 11 columns"
             >
               {t(
@@ -257,8 +262,13 @@ export function ColumnCustomizerModal({
             <button
               type="button"
               className="btn btn-small btn-outline preset-btn"
-              onClick={() => { onApplyPreset ? onApplyPreset("all") : onSelectAll?.(); }
-              }
+              onClick={() => {
+                if (onApplyPreset) {
+                  onApplyPreset("all");
+                } else {
+                  onSelectAll?.();
+                }
+              }}
               title="Enable all 39 columns"
             >
               {t("torrents.columnCustomizer.presetAll", undefined, "All")}

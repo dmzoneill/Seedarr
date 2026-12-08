@@ -101,7 +101,7 @@ export function HnrQueuePanel() {
     readHnrView(VIEW_KEY, "list"),
   );
   const pluginList = Array.isArray(plugins) ? plugins : [];
-  const items = Array.isArray(queue) ? queue : [];
+  const items = useMemo(() => (Array.isArray(queue) ? queue : []), [queue]);
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
