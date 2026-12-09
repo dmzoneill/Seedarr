@@ -22,7 +22,7 @@ public class HnrCookieParserEdgeTest
     public void parse_skips_comments_pairs_without_a_name_and_meta_attributes()
     {
         var text = "# a comment; novalue; =orphan; Path=/; Domain=x.example; Expires=tomorrow; Max-Age=5; " +
-                   "Secure=1; HttpOnly=1; SameSite=Lax; uid=42";
+            "Secure=1; HttpOnly=1; SameSite=Lax; uid=42";
         var cookies = HnrCookieParser.Parse(text, "tracker.example");
         Assert.That(cookies.Count, Is.EqualTo(1));
         Assert.That(cookies[0].Name, Is.EqualTo("uid"));
