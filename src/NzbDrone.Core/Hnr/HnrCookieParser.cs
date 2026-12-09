@@ -16,7 +16,7 @@ public static class HnrCookieParser
             return cookies;
         }
 
-        var domain = host.StartsWith('.') ? host : host;
+        var domain = host;
         foreach (var rawPart in cookieText.Split(PairSeparators, StringSplitOptions.RemoveEmptyEntries))
         {
             var part = rawPart.Trim();
