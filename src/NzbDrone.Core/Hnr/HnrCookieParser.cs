@@ -87,11 +87,11 @@ public static class HnrCookieParser
     private static bool IsMetaCookieName(string name)
     {
         return name.Equals("path", StringComparison.OrdinalIgnoreCase) ||
-               name.Equals("domain", StringComparison.OrdinalIgnoreCase) ||
-               name.Equals("expires", StringComparison.OrdinalIgnoreCase) ||
-               name.Equals("max-age", StringComparison.OrdinalIgnoreCase) ||
-               name.Equals("secure", StringComparison.OrdinalIgnoreCase) ||
-               name.Equals("httponly", StringComparison.OrdinalIgnoreCase) ||
-               name.Equals("samesite", StringComparison.OrdinalIgnoreCase);
+            name.Equals("domain", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("expires", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("max-age", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("secure", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("httponly", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("samesite", StringComparison.OrdinalIgnoreCase);
     }
 }
