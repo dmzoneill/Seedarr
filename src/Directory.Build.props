@@ -85,5 +85,7 @@
   <ItemGroup>
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
     <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.0" />
+    <!-- Pin the transitive IdentityModel dependency past the vulnerable 10.0.2 release. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 </Project>
