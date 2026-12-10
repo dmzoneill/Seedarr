@@ -1272,11 +1272,11 @@ namespace NzbDrone.Core.Test.Configuration
         // ---- Property defaults (Peer Behavior) ----
 
         [Test]
-        public void SeederUploadActivityProbability_should_default_to_0_85()
+        public void SeederUploadActivityProbability_should_default_to_1_0()
         {
             _repository.All().Returns(new List<ConfigModel>().AsQueryable());
 
-            Assert.That(_subject.SeederUploadActivityProbability, Is.EqualTo(0.85));
+            Assert.That(_subject.SeederUploadActivityProbability, Is.EqualTo(1.0));
         }
 
         [Test]

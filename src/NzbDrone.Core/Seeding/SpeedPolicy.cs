@@ -260,11 +260,17 @@ public class SpeedPolicy : ISpeedPolicy,
         var variationMin = _configService.SpeedVariationMin;
         var variationMax = _configService.SpeedVariationMax;
         var currentTime = DateTime.UtcNow;
+        var swarmIntelligenceEnabled = _configService.SwarmIntelligenceEnabled;
 
         var activeTorrentIndices = new List<int>();
         for (var i = 0; i < torrents.Count; i++)
         {
-            if (!stoppedIndices.Contains(i))
+            // When swarm intelligence is enabled, only allocate upload bandwidth
+            // to torrents that currently have leechers able to receive it. This
+            // lets the configured budget flow to active peers instead of being
+            // stranded across the seeding backlog.
+            if (!stoppedIndices.Contains(i) &&
+                (!swarmIntelligenceEnabled || torrents[i].Leechers > 0))
             {
                 activeTorrentIndices.Add(i);
             }
@@ -326,7 +332,10 @@ public class SpeedPolicy : ISpeedPolicy,
             }
             else
             {
-                var bytesPerSecond = activeIndex < speeds.Length ? speeds[activeIndex++] : 0L;
+                var eligibleForAllocation = !swarmIntelligenceEnabled || torrent.Leechers > 0;
+                var bytesPerSecond = eligibleForAllocation && activeIndex < speeds.Length
+                    ? speeds[activeIndex++]
+                    : 0L;
 
                 var effectiveUlLimit = GetUploadLimit(torrent);
 
@@ -336,7 +345,7 @@ public class SpeedPolicy : ISpeedPolicy,
                     bytesPerSecond = Math.Min(bytesPerSecond, perTorrentLimitBps);
                 }
 
-                if (_swarmAnalyzer != null && _configService.SwarmIntelligenceEnabled)
+                if (_swarmAnalyzer != null && swarmIntelligenceEnabled)
                 {
                     var snapshot = new SwarmSnapshot
                     {

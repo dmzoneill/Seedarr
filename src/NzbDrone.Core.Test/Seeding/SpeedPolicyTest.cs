@@ -216,6 +216,59 @@ public class SpeedPolicyTest
     }
 
     [Test]
+    public void ProcessSeeding_with_swarm_intelligence_allocates_only_to_torrents_with_leechers()
+    {
+        var idleSeeder = new Torrent
+        {
+            Id = 1,
+            Status = TorrentStatus.Seeding,
+            TotalSize = 1000,
+            Progress = 1.0,
+            Leechers = 0,
+            SeedingTime = 300
+        };
+        var activeSeeder = new Torrent
+        {
+            Id = 2,
+            Status = TorrentStatus.Seeding,
+            TotalSize = 1000,
+            Progress = 1.0,
+            Leechers = 2,
+            SeedingTime = 300
+        };
+        var torrents = new List<Torrent> { idleSeeder, activeSeeder };
+        var swarmAnalyzer = Substitute.For<ISwarmAnalyzer>();
+
+        _configService.SwarmIntelligenceEnabled.Returns(true);
+        swarmAnalyzer.Analyze(Arg.Any<SwarmSnapshot>()).Returns(new SwarmRecommendation
+        {
+            Recommendation = SeedingRecommendation.Maintain,
+            Confidence = 1.0
+        });
+        _stopPolicy.SelectStoppedTorrents(torrents).Returns(new HashSet<int>());
+        _distributionManager.DistributeUploadSpeeds(1, Arg.Any<long>(), Arg.Any<double[]>())
+            .Returns(new long[] { 250 });
+
+        var subject = new SpeedPolicy(
+            _distributionManager,
+            _speedScheduler,
+            _configService,
+            _eventLogService,
+            _stateMachine,
+            _stopPolicy,
+            new RandomNumberGenerator(42),
+            swarmAnalyzer,
+            categoryService: _categoryService,
+            tagService: _tagService);
+
+        subject.ProcessSeeding(torrents, new SpeedLimits { MaxUploadSpeed = 250, MaxDownloadSpeed = 500 }, TimeSpan.FromSeconds(1));
+
+        Assert.That(idleSeeder.Uploaded, Is.Zero);
+        Assert.That(activeSeeder.Uploaded, Is.EqualTo(250));
+        _distributionManager.Received(1).DistributeUploadSpeeds(1, Arg.Any<long>(), Arg.Any<double[]>());
+    }
+
+    [Test]
     public void ProcessSeeding_when_downloaded_is_positive_calculates_ratio_against_downloaded()
     {
         var torrent = new Torrent
@@ -393,7 +446,7 @@ public class SpeedPolicyTest
     }
 
     [Test]
-    public void ProcessSeeding_when_leech_count_is_zero_simulates_upload_in_simulator()
+    public void ProcessSeeding_when_leech_count_is_zero_does_not_receive_upload_with_swarm_intelligence()
     {
         var swarmAnalyzer = Substitute.For<ISwarmAnalyzer>();
         _configService.SwarmIntelligenceEnabled.Returns(true);
@@ -435,7 +488,7 @@ public class SpeedPolicyTest
 
         subject.ProcessSeeding(torrents, new SpeedLimits { MaxUploadSpeed = 250_000, MaxDownloadSpeed = 500_000 }, TimeSpan.FromSeconds(1));
 
-        Assert.That(torrent.Uploaded, Is.GreaterThan(0));
+        Assert.That(torrent.Uploaded, Is.Zero);
     }
 
     [Test]

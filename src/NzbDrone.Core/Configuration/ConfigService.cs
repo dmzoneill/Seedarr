@@ -636,7 +636,7 @@ public class ConfigService : IConfigService
     public int PeerRequestCount => GetValueInt("PeerRequestCount", 200);
 
     // Peer Behavior
-    public double SeederUploadActivityProbability => GetValueDouble("SeederUploadActivityProbability", 0.85);
+    public double SeederUploadActivityProbability => GetValueDouble("SeederUploadActivityProbability", 1.0);
     public double PeerIdleChance => GetValueDouble("PeerIdleChance", 0.3);
     public double PeerDropoutProbability => GetValueDouble("PeerDropoutProbability", 0.1);
     public double ConnectionRotationPercentage => GetValueDouble("ConnectionRotationPercentage", 0.25);
