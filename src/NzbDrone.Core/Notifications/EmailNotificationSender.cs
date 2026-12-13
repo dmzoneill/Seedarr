@@ -6,6 +6,7 @@ using System.Net.Mail;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using MailKit;
 using MailKit.Security;
 using MimeKit;
 using NLog;
