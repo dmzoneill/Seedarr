@@ -1545,6 +1545,54 @@ namespace NzbDrone.Core.Test.Torrents
             _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentStatusChangedEvent>(e => e.Torrent == vpnPaused2 && e.OldStatus == TorrentStatus.Paused && e.NewStatus == TorrentStatus.Seeding));
             _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentUpdatedEvent>(e => e.Torrent == vpnPaused1));
             _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentUpdatedEvent>(e => e.Torrent == vpnPaused2));
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentStartedEvent>(e => e.Torrent == vpnPaused1));
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentStartedEvent>(e => e.Torrent == vpnPaused2));
+        }
+
+        [Test]
+        public void Pause_should_publish_TorrentPausedEvent_for_user_pause()
+        {
+            var torrent = new Torrent { Id = 7, Name = "Active", Status = TorrentStatus.Downloading, Active = true };
+            _repository.Get(7).Returns(torrent);
+
+            _subject.Pause(7);
+
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentPausedEvent>(e => e.Torrent == torrent));
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentStatusChangedEvent>(e => e.Torrent == torrent && e.NewStatus == TorrentStatus.Paused));
+        }
+
+        [Test]
+        public void Pause_should_not_publish_TorrentPausedEvent_when_already_paused()
+        {
+            var torrent = new Torrent { Id = 8, Name = "AlreadyPaused", Status = TorrentStatus.Paused, Active = false };
+            _repository.Get(8).Returns(torrent);
+
+            _subject.Pause(8);
+
+            _eventAggregator.DidNotReceive().PublishEvent(Arg.Any<TorrentPausedEvent>());
+        }
+
+        [Test]
+        public void Start_should_publish_TorrentStartedEvent_when_resuming()
+        {
+            var torrent = new Torrent { Id = 9, Name = "Paused", Status = TorrentStatus.Paused, Progress = 0.4, Active = false };
+            _repository.Get(9).Returns(torrent);
+
+            _subject.Start(9);
+
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentStartedEvent>(e => e.Torrent == torrent));
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentStatusChangedEvent>(e => e.Torrent == torrent && e.OldStatus == TorrentStatus.Paused));
+        }
+
+        [Test]
+        public void Handle_VpnKillSwitchTriggeredEvent_should_publish_TorrentPausedEvent()
+        {
+            var downloading = new Torrent { Id = 1, Name = "DownloadingTorrent", Status = TorrentStatus.Downloading, IsVpnPaused = false, Active = true };
+            _repository.All().Returns(new List<Torrent> { downloading }.AsQueryable());
+
+            _subject.Handle(new VpnKillSwitchTriggeredEvent("tun0"));
+
+            _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentPausedEvent>(e => e.Torrent == downloading));
         }
 
         [Test]

@@ -121,6 +121,7 @@ public class SpeedPolicy : ISpeedPolicy,
     private readonly ITorrentFileService _torrentFileService;
     private readonly ConcurrentDictionary<int, double> _downloadFractionalTokens = new();
     private readonly ConcurrentDictionary<int, double> _uploadFractionalTokens = new();
+    private static readonly double[] ProgressMilestones = { 0.25, 0.50, 0.75, 1.0 };
     private bool _budgetActive;
     private int _budgetEpoch;
     private int _downloadEpochApplied = -1;
@@ -954,6 +955,7 @@ public class SpeedPolicy : ISpeedPolicy,
         if (targetSize > 0)
         {
             var wasComplete = torrent.Progress >= 1.0;
+            var previousProgress = torrent.Progress;
             var nextProgress = torrent.Downloaded >= targetSize
                 ? 1.0
                 : Math.Min(1.0, Math.Round((double)torrent.Downloaded / targetSize, 6));
@@ -963,6 +965,7 @@ public class SpeedPolicy : ISpeedPolicy,
             }
 
             torrent.Progress = nextProgress;
+            PublishProgressMilestones(torrent, previousProgress, nextProgress);
 
             if (!wasComplete && torrent.Progress >= 1.0)
             {
@@ -985,6 +988,22 @@ public class SpeedPolicy : ISpeedPolicy,
         }
 
         return $"{size:F1} {units[unit]}";
+    }
+
+    private void PublishProgressMilestones(Torrent torrent, double previousProgress, double nextProgress)
+    {
+        if (_eventAggregator == null || nextProgress <= previousProgress)
+        {
+            return;
+        }
+
+        foreach (var milestone in ProgressMilestones)
+        {
+            if (previousProgress < milestone && nextProgress >= milestone)
+            {
+                _eventAggregator.PublishEvent(new TorrentProgressMilestoneEvent(torrent, milestone * 100.0));
+            }
+        }
     }
 
     public int GetDownloadLimit(Torrent torrent)

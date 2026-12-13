@@ -774,6 +774,7 @@ public class TorrentService : ITorrentService,
         foreach (var (torrent, oldStatus, reason) in halted)
         {
             _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, reason));
+            _eventAggregator.PublishEvent(new TorrentPausedEvent(torrent));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }
@@ -817,6 +818,7 @@ public class TorrentService : ITorrentService,
         foreach (var (torrent, oldStatus) in resumed)
         {
             _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, torrent.Status, "VPN interface restored"));
+            _eventAggregator.PublishEvent(new TorrentStartedEvent(torrent));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }
@@ -849,6 +851,10 @@ public class TorrentService : ITorrentService,
             torrent.Id, torrent.Name, oldStatus, torrent.Status);
         _torrentEventLogService?.Info(torrent.Id, "State Machine", $"Torrent started/resumed (Status: {oldStatus} -> {torrent.Status})");
         _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, torrent.Status, "Torrent started/resumed"));
+        if (oldStatus != torrent.Status)
+        {
+            _eventAggregator.PublishEvent(new TorrentStartedEvent(torrent));
+        }
 
         return updated;
     }
@@ -892,6 +898,10 @@ public class TorrentService : ITorrentService,
             torrent.Id, torrent.Name, oldStatus, effectiveReason);
         _torrentEventLogService?.Info(torrent.Id, "State Machine", $"Torrent paused: {effectiveReason}");
         _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, effectiveReason));
+        if (oldStatus != TorrentStatus.Paused)
+        {
+            _eventAggregator.PublishEvent(new TorrentPausedEvent(torrent));
+        }
 
         return updated;
     }
@@ -976,6 +986,7 @@ public class TorrentService : ITorrentService,
         foreach (var (torrent, oldStatus) in paused)
         {
             _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, reason));
+            _eventAggregator.PublishEvent(new TorrentPausedEvent(torrent));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }
@@ -1044,6 +1055,7 @@ public class TorrentService : ITorrentService,
         foreach (var torrent in torrentsToResume)
         {
             _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, TorrentStatus.Paused, torrent.Status, $"Disk space restored on volume '{message.DrivePath}'"));
+            _eventAggregator.PublishEvent(new TorrentStartedEvent(torrent));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }

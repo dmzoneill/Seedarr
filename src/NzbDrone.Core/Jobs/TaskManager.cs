@@ -7,6 +7,7 @@ using NLog;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Lifecycle;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Torrents;
 
 namespace NzbDrone.Core.Jobs;
 
@@ -53,6 +54,7 @@ public class TaskManager : ITaskManager, IHandle<ApplicationStartedEvent>
     private readonly IBasicRepository<ScheduledTask> _repository;
     private readonly IEnumerable<IScheduledTask> _scheduledTasks;
     private readonly IScheduledTaskHistoryRepository _historyRepository;
+    private readonly IEventAggregator _eventAggregator;
     private readonly Logger _logger;
     private readonly ConcurrentDictionary<string, bool> _activeTasks = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cancellationTokens = new(StringComparer.OrdinalIgnoreCase);
@@ -69,11 +71,13 @@ public class TaskManager : ITaskManager, IHandle<ApplicationStartedEvent>
     public TaskManager(
         IBasicRepository<ScheduledTask> repository,
         IEnumerable<IScheduledTask> scheduledTasks,
-        IScheduledTaskHistoryRepository historyRepository)
+        IScheduledTaskHistoryRepository historyRepository,
+        IEventAggregator eventAggregator = null)
     {
         _repository = repository;
         _scheduledTasks = scheduledTasks;
         _historyRepository = historyRepository;
+        _eventAggregator = eventAggregator;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -390,6 +394,8 @@ public class TaskManager : ITaskManager, IHandle<ApplicationStartedEvent>
         }
 
         _taskStatuses[key] = "Failed";
+
+        _eventAggregator?.PublishEvent(new TaskFailedEvent(task?.TypeName ?? key, errorMessage));
     }
 
     public bool CancelTask(int id)

@@ -243,6 +243,7 @@ public class TrackerBoostService : ITrackerBoostService, IHandle<TorrentDeletedE
     private readonly ITorrentEventLogService _eventLogService;
     private readonly IRandomNumberGenerator _random;
     private readonly ISystemClock _clock;
+    private readonly IEventAggregator _eventAggregator;
     private readonly Logger _logger;
     private readonly object _trackerAddLock = new();
 
@@ -256,7 +257,8 @@ public class TrackerBoostService : ITrackerBoostService, IHandle<TorrentDeletedE
         ITorrentFileParser torrentFileParser = null,
         ITorrentEventLogService eventLogService = null,
         IRandomNumberGenerator random = null,
-        ISystemClock clock = null)
+        ISystemClock clock = null,
+        IEventAggregator eventAggregator = null)
     {
         _trackerRepository = trackerRepository;
         _torrentService = torrentService;
@@ -268,6 +270,7 @@ public class TrackerBoostService : ITrackerBoostService, IHandle<TorrentDeletedE
         _eventLogService = eventLogService;
         _random = random ?? new RandomNumberGenerator();
         _clock = clock ?? new SystemClock();
+        _eventAggregator = eventAggregator;
         _logger = LogManager.GetCurrentClassLogger();
 
         EnsureDefaultTrackersBootstrapped();
@@ -1592,6 +1595,8 @@ public class TrackerBoostService : ITrackerBoostService, IHandle<TorrentDeletedE
                 "Inject",
                 $"Boosted torrent '{torrent.Name}': injected {addedList.Count} verified tracker(s) (+{totalSeeders} seeds, +{totalLeechers} leeches) into {clientCount} download client(s)",
                 infoHash: torrent.InfoHash);
+
+            _eventAggregator?.PublishEvent(new TrackerBoostAppliedEvent(torrent, addedList.Count));
 
             return new SwarmBoostResult
             {

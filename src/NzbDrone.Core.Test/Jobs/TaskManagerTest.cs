@@ -7,6 +7,8 @@ using NUnit.Framework;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Jobs;
 using NzbDrone.Core.Lifecycle;
+using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Torrents;
 
 namespace NzbDrone.Core.Test.Jobs;
 
@@ -428,7 +430,8 @@ public class TaskManagerTest
         };
         _repository.All().Returns(new List<ScheduledTask> { task });
         var historyRepo = Substitute.For<IScheduledTaskHistoryRepository>();
-        _subject = new TaskManager(_repository, Enumerable.Empty<IScheduledTask>(), historyRepo);
+        var eventAggregator = Substitute.For<IEventAggregator>();
+        _subject = new TaskManager(_repository, Enumerable.Empty<IScheduledTask>(), historyRepo, eventAggregator);
 
         var startTime = DateTime.UtcNow.AddSeconds(-2);
         _subject.RecordTaskStarted("TestTask", ScheduledTaskTriggerSource.Scheduler);
@@ -441,6 +444,8 @@ public class TaskManagerTest
             h.TriggerSource == ScheduledTaskTriggerSource.Scheduler &&
             h.ErrorMessage == "Simulated failure" &&
             h.ExceptionDetails.Contains("Simulated failure")));
+        eventAggregator.Received(1).PublishEvent(Arg.Is<TaskFailedEvent>(e =>
+            e.TaskName == "TestTask" && e.ErrorMessage == "Simulated failure"));
 
         // Calling RecordTaskFinished afterwards does not insert a duplicate
         _subject.RecordTaskFinished("TestTask", startTime);

@@ -205,6 +205,7 @@ public class MediaEnrichmentService : IMediaEnrichmentService, IHandle<TorrentDe
                 catch (Exception ex)
                 {
                     _logger.Warn(ex, "Failed to inspect media file: {0}", resolvedFilePath);
+                    _eventAggregator?.PublishEvent(new MediaInspectionFailedEvent(torrent, resolvedFilePath, ex.Message));
                 }
             }
 
