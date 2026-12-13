@@ -14,10 +14,17 @@ namespace NzbDrone.Core.Automation;
 
 public class ScriptHttpContext
 {
+    internal const int DefaultTimeoutSeconds = 15;
+    internal const int MaxTimeoutSeconds = 60;
+    internal const int MaxRedirects = 5;
+
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "S4830:Server certificates should be verified", Justification = "Custom automation scripts may target self-signed internal endpoints")]
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S4830", Justification = "Custom automation scripts may target self-signed internal endpoints")]
-    private static readonly Lazy<HttpClient> InsecureClient = new(() => CreatePooledClient(allowInsecure: true));
-    private static readonly Lazy<HttpClient> SecureClient = new(() => CreatePooledClient(allowInsecure: false));
+    public static readonly SocketsHttpHandler SharedInsecureHandler = CreateHandler(allowInsecure: true);
+    public static readonly SocketsHttpHandler SharedSecureHandler = CreateHandler(allowInsecure: false);
+
+    private static readonly Lazy<HttpClient> InsecureClient = new(() => CreatePooledClient(SharedInsecureHandler));
+    private static readonly Lazy<HttpClient> SecureClient = new(() => CreatePooledClient(SharedSecureHandler));
 
     public static HttpClient DefaultInsecureClient => InsecureClient.Value;
     public static HttpClient DefaultSecureClient => SecureClient.Value;
@@ -38,11 +45,11 @@ public class ScriptHttpContext
 
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage("Security", "S4830:Server certificates should be verified", Justification = "Custom automation scripts may target self-signed internal endpoints")]
     [global::System.Diagnostics.CodeAnalysis.SuppressMessage("csharpsquid", "S4830", Justification = "Custom automation scripts may target self-signed internal endpoints")]
-    private static HttpClient CreatePooledClient(bool allowInsecure)
+    private static SocketsHttpHandler CreateHandler(bool allowInsecure)
     {
         var handler = new SocketsHttpHandler
         {
-            AllowAutoRedirect = true,
+            AllowAutoRedirect = false,
             AutomaticDecompression = DecompressionMethods.All,
             PooledConnectionLifetime = TimeSpan.FromMinutes(2),
             PooledConnectionIdleTimeout = TimeSpan.FromMinutes(1),
@@ -56,7 +63,12 @@ public class ScriptHttpContext
             };
         }
 
-        var client = new HttpClient(handler)
+        return handler;
+    }
+
+    private static HttpClient CreatePooledClient(SocketsHttpHandler handler)
+    {
+        var client = new HttpClient(handler, disposeHandler: false)
         {
             Timeout = Timeout.InfiniteTimeSpan,
         };
@@ -90,9 +102,131 @@ public class ScriptHttpContext
         return SendAsync(HttpMethod.Delete, url, null, options).GetAwaiter().GetResult();
     }
 
+    internal static int ClampTimeoutSeconds(int timeoutSeconds)
+    {
+        if (timeoutSeconds <= 0)
+        {
+            return DefaultTimeoutSeconds;
+        }
+
+        return timeoutSeconds > MaxTimeoutSeconds ? MaxTimeoutSeconds : timeoutSeconds;
+    }
+
     private async Task<Dictionary<string, object?>> SendAsync(HttpMethod method, string url, object? body, IDictionary<string, object>? options)
     {
-        using var request = new HttpRequestMessage(method, url);
+        var timeoutSeconds = DefaultTimeoutSeconds;
+        var allowInsecure = false;
+        var allowLoopback = _allowLoopback;
+        var allowPrivateNetworks = _allowPrivateNetworks;
+
+        if (options != null)
+        {
+            if (options.TryGetValue("timeoutSeconds", out var toVal) && int.TryParse(toVal?.ToString(), out var toParsed))
+            {
+                timeoutSeconds = toParsed;
+            }
+
+            if (options.TryGetValue("allowInsecure", out var aiVal) && bool.TryParse(aiVal?.ToString(), out var aiParsed))
+            {
+                allowInsecure = aiParsed;
+            }
+
+            if (options.TryGetValue("allowLoopback", out var albVal) && bool.TryParse(albVal?.ToString(), out var albParsed))
+            {
+                allowLoopback = albParsed;
+            }
+
+            if (options.TryGetValue("allowPrivateNetworks", out var apnVal) && bool.TryParse(apnVal?.ToString(), out var apnParsed))
+            {
+                allowPrivateNetworks = apnParsed;
+            }
+        }
+
+        timeoutSeconds = ClampTimeoutSeconds(timeoutSeconds);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+        var client = ResolveClient(allowInsecure);
+        var currentUrl = url;
+        var currentMethod = method;
+        var currentBody = body;
+        var remainingRedirects = MaxRedirects;
+
+        while (true)
+        {
+            if (!ValidateUrl(currentUrl, allowLoopback, allowPrivateNetworks))
+            {
+                throw new InvalidOperationException($"SSRF guard: Destination URL '{currentUrl}' is prohibited (restricted IP, loopback, or private address range).");
+            }
+
+            using var request = BuildRequest(currentMethod, currentUrl, currentBody, options);
+            using var response = await client.SendAsync(request, cts.Token).ConfigureAwait(false);
+            var statusCode = (int)response.StatusCode;
+
+            if (statusCode is >= 300 and <= 399 &&
+                response.Headers.Location != null &&
+                remainingRedirects > 0)
+            {
+                var nextUrl = ResolveRedirectUrl(currentUrl, response.Headers.Location);
+                remainingRedirects--;
+
+                if (statusCode is 301 or 302 or 303)
+                {
+                    currentMethod = HttpMethod.Get;
+                    currentBody = null;
+                }
+
+                currentUrl = nextUrl;
+                continue;
+            }
+
+            var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var isOk = response.IsSuccessStatusCode;
+
+            object? parsedJson = null;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(responseBody) &&
+                    (responseBody.TrimStart().StartsWith('{') || responseBody.TrimStart().StartsWith('[')))
+                {
+                    using var doc = JsonDocument.Parse(responseBody);
+                    parsedJson = JsonSerializer.Deserialize<Dictionary<string, object>>(responseBody);
+                }
+            }
+            catch
+            {
+                // not valid JSON
+            }
+
+            var resHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var h in response.Headers)
+            {
+                resHeaders[h.Key] = string.Join(", ", h.Value);
+            }
+
+            return new Dictionary<string, object?>
+            {
+                ["status"] = statusCode,
+                ["ok"] = isOk,
+                ["body"] = responseBody,
+                ["json"] = parsedJson,
+                ["headers"] = resHeaders,
+            };
+        }
+    }
+
+    private static string ResolveRedirectUrl(string currentUrl, Uri location)
+    {
+        if (location.IsAbsoluteUri)
+        {
+            return location.ToString();
+        }
+
+        return new Uri(new Uri(currentUrl, UriKind.Absolute), location).ToString();
+    }
+
+    private static HttpRequestMessage BuildRequest(HttpMethod method, string url, object? body, IDictionary<string, object>? options)
+    {
+        var request = new HttpRequestMessage(method, url);
 
         if (options != null)
         {
@@ -196,76 +330,7 @@ public class ScriptHttpContext
             }
         }
 
-        var timeoutSeconds = 15;
-        var allowInsecure = false;
-        var allowLoopback = _allowLoopback;
-        var allowPrivateNetworks = _allowPrivateNetworks;
-
-        if (options != null)
-        {
-            if (options.TryGetValue("timeoutSeconds", out var toVal) && int.TryParse(toVal?.ToString(), out var toParsed))
-            {
-                timeoutSeconds = toParsed;
-            }
-
-            if (options.TryGetValue("allowInsecure", out var aiVal) && bool.TryParse(aiVal?.ToString(), out var aiParsed))
-            {
-                allowInsecure = aiParsed;
-            }
-
-            if (options.TryGetValue("allowLoopback", out var albVal) && bool.TryParse(albVal?.ToString(), out var albParsed))
-            {
-                allowLoopback = albParsed;
-            }
-
-            if (options.TryGetValue("allowPrivateNetworks", out var apnVal) && bool.TryParse(apnVal?.ToString(), out var apnParsed))
-            {
-                allowPrivateNetworks = apnParsed;
-            }
-        }
-
-        if (!ValidateUrl(url, allowLoopback, allowPrivateNetworks))
-        {
-            throw new InvalidOperationException($"SSRF guard: Destination URL '{url}' is prohibited (restricted IP, loopback, or private address range).");
-        }
-
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds > 0 ? timeoutSeconds : 15));
-        var client = ResolveClient(allowInsecure);
-        using var response = await client.SendAsync(request, cts.Token).ConfigureAwait(false);
-
-        var responseBody = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-        var statusCode = (int)response.StatusCode;
-        var isOk = response.IsSuccessStatusCode;
-
-        object? parsedJson = null;
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(responseBody) &&
-                (responseBody.TrimStart().StartsWith('{') || responseBody.TrimStart().StartsWith('[')))
-            {
-                using var doc = JsonDocument.Parse(responseBody);
-                parsedJson = JsonSerializer.Deserialize<Dictionary<string, object>>(responseBody);
-            }
-        }
-        catch
-        {
-            // not valid JSON
-        }
-
-        var resHeaders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var h in response.Headers)
-        {
-            resHeaders[h.Key] = string.Join(", ", h.Value);
-        }
-
-        return new Dictionary<string, object?>
-        {
-            ["status"] = statusCode,
-            ["ok"] = isOk,
-            ["body"] = responseBody,
-            ["json"] = parsedJson,
-            ["headers"] = resHeaders,
-        };
+        return request;
     }
 
     private bool ValidateUrl(string url, bool allowLoopback, bool allowPrivateNetworks)
