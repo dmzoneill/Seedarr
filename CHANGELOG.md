@@ -6,6 +6,136 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.23](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.23) - 2026-12-13
+
+### ✨ Features
+- feat(hnr): list/card views, cached favicons, and a main-menu queue
+- feat(ui): add public/private swarm type filter to torrents
+- feat(hnr): add IPTorrents seeding-required plugin
+- feat(hnr): add BTN Hit and Runs plugin
+- feat(hnr): add generic Hit and Run plugin engine
+
+### 🐛 Bug Fixes
+- fix: pin patched cryptography dependency
+- fix: allocate upload bandwidth to active leechers
+- fix(hnr): drop redundant conditional in HnrCookieParser domain selection (SonarCloud S3923) (#1475)
+- fix: restore proxy auth and SignalR connections
+- fix(ui): satisfy frontend lint rules
+- fix(ui): retry transient auth loading failures
+- fix(ui): show bulk action failure reasons
+- fix(torrents): prevent deleted torrents from being re-added
+- fix(hnr): scope obligations and release idless rows
+- fix(torrents): prevent bulk deletes from reappearing
+- fix(codacy): braces for arrow handlers that return void (#1469)
+- fix(hnr): return parsed IPTorrents seed times instead of ref parameters (#1464)
+- fix(tests): compile HnR announce tests against origin ITorrentService
+- fix(hnr): declare MaxHistoryPages before DefaultTimeout
+- fix(hnr): drop duplicate migration 78 now that origin owns that number
+- fix(posters): keep Arr poster refresh registered and page download history
+- fix(ui): move the HnR queue off the main menu into Settings
+- fix(announce): clear circuit breaker on context-menu force announce
+- fix(hnr): re-enable disabled IPT trackers and force-announce obligated torrents
+- fix(hnr): add HnR torrents without writing payload under /app
+- fix(hnr): fetch IPTorrents .torrent files from the named download URL
+- fix(hnr): use IPTorrents download.php id-and-name URLs
+- fix(hnr): resolve relative tracker download paths against the plugin host
+- fix(hnr): allow plugin tracker hosts when downloading HnR torrents
+- fix(hnr): populate the queue when an enabled plugin is saved
+- fix(hnr): load tracker plugins from /api/v1/hnr instead of a doubled path
+- fix(ui): count private tracker hosts as private swarms
+- fix(hnr): apply plugin tables on existing databases and drop duplicate route
+- fix(ui): show torrent names in the table name column
+- fix(ui): show torrents with no trackers when filtering Unknown
+- fix(posters): keep DryIoc Arr mismatch messages at debug
+- fix(posters): look up artwork through configured Arr apps, not default Whisparr
+- fix(ui): show one toast when deleting a torrent
+- fix(torrents): stop bulk delete hanging on tracker stopped announces
+- fix(posters): share series artwork and keep refreshing misses
+- fix(build): derive image version from CHANGELOG instead of stale version file (#1458)
+- fix(codacy): pass match timeouts to Regex calls in DbFactory (S6444) (#1450)
+- fix(scheduler): eliminate sync-over-async blocking in tracker scrape and boost (#1345)
+- fix(indexers): replace IndexerProxyClient ref parameters with a state object (CodeQL #33) (#1449)
+- fix(indexers): cancel in-flight Torznab and Newznab searches (#1432)
+- fix(arr): honor cancellation and bound Arr HTTP timeouts (#1425)
+- fix(trackerserver): bound swarms, scrapes, and peer traffic (#1443)
+- fix(seeding): keep simulated download inside size and speed caps (#1411)
+- fix(system): restart with the original arguments and one data folder (#1444)
+- fix(trackers): one in-flight announce per torrent and tracker (#1446)
+- fix(host): cap request bodies well below 500MB (#1435)
+- fix(host): redact API keys in ASP.NET request logs (#1437)
+- fix(peers): size the global unchoke budget from every swarm (#1424)
+- fix(torrents): stop stale full-row writes from rolling back pause and counters (#1418)
+- fix(frontend): show failed torrent queries and virtualize the poster grid (#1426)
+- fix(vpn): release the kill-switch lock before disconnecting peers (#1447)
+- fix(trackers): send event=started again after stopped (#1445)
+- fix(trackerboost): prune boost history when torrents leave (#1441)
+- fix(dht): prune the ping-before-evict probe map (#1438)
+- fix(plugins): do not restart a sidecar after it is stopped or disposed (#1434)
+- fix(indexers): set the Torznab and Newznab proxy client timeout (#1430)
+- fix(notifications): bound HTTP timeouts and stop dispatch waits on shutdown (#1429)
+- fix(frontend): patch torrent cache on TorrentUpdated instead of refetching (#1421)
+- fix(distribution): keep the distributor shape when applying priority (#1414)
+- fix(seeding): carry fractional seconds into seeding time and stall duration (#1413)
+- fix(peers): stalled socket write no longer wedges every peer (#1405)
+- fix(frontend): persist torrent details file priority changes (#1410)
+- fix(simulation): seed built-in client profiles so PrimaryClient works (#1416)
+- fix(identity): keep peer id and key stable on tracker and wire (#1415)
+- fix(seeding): use the configured listen port for self announces (#1417)
+- fix(commands): cancel in-flight commands on shutdown and Cancel (#1448)
+- fix(utp): apply the read timeout inside Receive (#1442)
+- fix(webseeds): reject redirect targets that point at private hosts (#1440)
+- fix(simulation): private profile lookup no longer pins the shared client (#1439)
+- fix(peers): apply connection limits live and release slots after dispose (#1436)
+- fix(peers): abort a slow handshake on a wall-clock deadline (#1433)
+- fix(peers): stop scanning every torrent for an unknown handshake (#1431)
+- fix(peers): keep upload and download request pipelines separate (#1428)
+- fix(frontend): toggle select-all by torrent membership (#1427)
+- fix(peers): prune dropouts from current torrent progress off the connection lock (#1423)
+- fix(host): persist FastResume and WAL before bounded stopped announces (#1422)
+- fix(torrents): account for DropOldest drops in log channel pending counts (#1420)
+- fix(trackers): announce left against the wanted size (#1412)
+- fix(di): register every implementation on one hosted instance (#1407)
+- fix(notifications): add missing FallbackNotificationId column (#1409)
+- fix(utp): inbound handshakes reach the single UtpManager (#1408)
+- fix(db): stop the startup SQLite snapshot from dropping POSIX locks (#1406)
+- fix(host): ignore duplicate AppLifetime instances (#1340)
+- fix: drop redundant optional chains and nullish defaults (#1339)
+- fix(trackers): make announce path fully async (#1338)
+- fix(codacy): S6444 regex match timeout (250ms) (#1336)
+- fix(codacy): S2184 use floating-point division for UPnP renewal interval (#1332)
+- fix(indexers): allow internal URLs when saving
+- fix(codacy): S2952 dispose owned fields from Dispose() (#1331)
+- fix(codacy): S2931 explicit IDisposable + tracker Dispose, S1449 invariant ToLower (#1330)
+- fix(codacy): S1854 dead assignments + S2486 empty-catch comments + S1226 fps local (#1329)
+- fix(codacy): add documented default clauses to switch statements (S131) (#1328)
+
+### 🔧 Maintenance & Improvements
+- Wait for plaintext Add after MSE fallback (#1481)
+- Pin patched css-what and minimatch (#1480)
+- Bump AngleSharp and 14 others
+- build(deps): bump the npm group in /src/Seedarr.Frontend with 5 updates (#1478)
+- build(deps): bump actions/setup-node (#1477)
+- test(hnr): cover duration parser, matcher and cookie parser edge cases (#1476)
+- style: fix editorconfig indentation violations
+- remove(ui): drop delete-files-on-disk from library torrent delete
+- build(deps): bump dompurify in /src/Seedarr.Frontend (#1474)
+- build(deps): bump the npm group in /src/Seedarr.Frontend with 8 updates (#1471)
+- build(deps): bump the github-actions group with 2 updates (#1470)
+- build(deps): bump ws in /src/Seedarr.Frontend (#1466)
+- build(deps-dev): bump cross-spawn in /src/Seedarr.Frontend (#1467)
+- build(deps-dev): bump terser in /src/Seedarr.Frontend (#1468)
+- build(deps): bump http-proxy-middleware in /src/Seedarr.Frontend (#1465)
+- build(deps): bump the github-actions group with 2 updates (#1461)
+- build(deps): bump the npm group in /src/Seedarr.Frontend with 6 updates (#1462)
+- Update README.md
+- test(blocklist): keep the concurrent stress counter from overflowing (#1419)
+- Bump the nuget group with 4 updates (#1343)
+- build(deps): bump the npm group in /src/Seedarr.Frontend with 5 updates (#1342)
+- build(deps): bump actions/setup-java (#1341)
+- Bump the nuget group with 7 updates (#1335)
+- build(deps): bump the npm group in /src/Seedarr.Frontend with 7 updates (#1334)
+- build(deps): bump the github-actions group with 3 updates (#1333)
+
 ## [Unreleased]
 
 ### Added
