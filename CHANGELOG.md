@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.24](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.24) - 2026-12-13
+
+### 🔧 Maintenance & Improvements
+- Keep interval tasks due until they run (#1482)
+
 ## [v3.0.23](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.23) - 2026-12-13
 
 ### ✨ Features
