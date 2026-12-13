@@ -1864,6 +1864,13 @@ public class PeerServer : BackgroundService, IDisposable, IPeerServer, IHandle<V
 
             try
             {
+                if (_vpnKillSwitchService?.IsFailClosedActive == true)
+                {
+                    _logger.Debug("VPN fail-closed engaged after accept wait; dropping inbound {0}", clientIp);
+                    client.Dispose();
+                    return;
+                }
+
                 await HandleConnectionAsync(client, stoppingToken, ReleaseHalfOpen);
             }
             finally
@@ -2341,6 +2348,13 @@ public class PeerServer : BackgroundService, IDisposable, IPeerServer, IHandle<V
                         connection.InfoHash,
                         torrent.InfoHash);
                     _peerDiscovery.MarkAttempted(torrent.InfoHash, candidate.Ip, candidate.Port, false);
+                    connection.Dispose();
+                    return;
+                }
+
+                if (_vpnKillSwitchService?.IsFailClosedActive == true)
+                {
+                    _logger.Debug("VPN fail-closed engaged after outgoing handshake; dropping {0}:{1}", candidate.Ip, candidate.Port);
                     connection.Dispose();
                     return;
                 }
@@ -2830,6 +2844,12 @@ public class PeerServer : BackgroundService, IDisposable, IPeerServer, IHandle<V
                 return;
             }
 
+            if (_vpnKillSwitchService?.IsFailClosedActive == true)
+            {
+                _logger.Debug("VPN fail-closed engaged after inbound handshake; dropping {0}", connection.RemoteIp);
+                return;
+            }
+
             if (!_connectionManager.TryReserveSlot(connection.InfoHash, isInbound: true, out var reservation))
             {
                 _logger.Debug("Inbound connection rejected: quota exceeded for {0}", connection.InfoHash);
@@ -2845,6 +2865,12 @@ public class PeerServer : BackgroundService, IDisposable, IPeerServer, IHandle<V
                 }
 
                 addedToConnectionManager = true;
+
+                if (_vpnKillSwitchService?.IsFailClosedActive == true)
+                {
+                    _logger.Debug("VPN fail-closed engaged before inbound handshake send; dropping {0}", connection.RemoteIp);
+                    return;
+                }
 
                 if (!string.IsNullOrEmpty(torrent.InfoHash))
                 {

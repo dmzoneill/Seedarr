@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using NUnit.Framework;
 using NzbDrone.Core.Configuration;
+using NzbDrone.Core.Network.Vpn;
 using NzbDrone.Core.Peers;
 using NzbDrone.Core.Peers.Extensions;
 using NzbDrone.Core.Seeding;
@@ -858,6 +859,37 @@ public class ConnectionManagerTest
         // And disposing the fulfilled reservation does not remove the active connection
         res.Dispose();
         Assert.That(_manager.ActiveCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TryReserveSlot_should_reject_when_vpn_fail_closed_is_active()
+    {
+        var vpnKillSwitch = Substitute.For<IVpnKillSwitchService>();
+        vpnKillSwitch.IsFailClosedActive.Returns(true);
+        var manager = new ConnectionManager(_configService, _connectionLogService, new Lazy<ITorrentService>(() => _torrentService), _fastExtensionHandler, _eventLogService, vpnKillSwitchService: vpnKillSwitch);
+
+        Assert.That(manager.TryReserveSlot("hashA", true, out var reservation), Is.False);
+        Assert.That(reservation, Is.Null);
+    }
+
+    [Test]
+    public void TryAdd_should_reject_when_vpn_fail_closed_is_active()
+    {
+        var vpnKillSwitch = Substitute.For<IVpnKillSwitchService>();
+        vpnKillSwitch.IsFailClosedActive.Returns(true);
+        var manager = new ConnectionManager(_configService, _connectionLogService, new Lazy<ITorrentService>(() => _torrentService), _fastExtensionHandler, _eventLogService, vpnKillSwitchService: vpnKillSwitch);
+
+        Assert.That(manager.TryReserveSlot("hashA", true, out var reservation), Is.False);
+
+        vpnKillSwitch.IsFailClosedActive.Returns(false);
+        Assert.That(manager.TryReserveSlot("hashA", true, out reservation), Is.True);
+
+        vpnKillSwitch.IsFailClosedActive.Returns(true);
+        var conn = CreateTestConnection();
+        SetInfoHash(conn, "hashA");
+
+        Assert.That(manager.TryAdd(conn, reservation), Is.False);
+        Assert.That(manager.ActiveCount, Is.EqualTo(0));
     }
 
     [Test]
