@@ -259,16 +259,16 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
     internal static bool IsTransientHttpCircuitOpen(string failureReason)
     {
         return !string.IsNullOrWhiteSpace(failureReason) &&
-               failureReason.Contains("circuit is now open", StringComparison.OrdinalIgnoreCase);
+            failureReason.Contains("circuit is now open", StringComparison.OrdinalIgnoreCase);
     }
 
     internal static bool IsFailureDisabled(TrackerEntry entry, int maxFailures)
     {
         return entry != null &&
-               !entry.Enabled &&
-               entry.Status == TrackerStatus.Disabled &&
-               entry.ConsecutiveFailures >= maxFailures &&
-               string.IsNullOrWhiteSpace(entry.WarningMessage);
+            !entry.Enabled &&
+            entry.Status == TrackerStatus.Disabled &&
+            entry.ConsecutiveFailures >= maxFailures &&
+            string.IsNullOrWhiteSpace(entry.WarningMessage);
     }
 
     internal static bool IsSafetyCircuitDisabled(TrackerEntry entry)
@@ -284,7 +284,7 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
         }
 
         return !string.IsNullOrWhiteSpace(entry.ErrorMessage) &&
-               entry.ErrorMessage.Contains("Circuit breaker tripped", StringComparison.OrdinalIgnoreCase);
+            entry.ErrorMessage.Contains("Circuit breaker tripped", StringComparison.OrdinalIgnoreCase);
     }
 
     private void ReviveFailureDisabledTrackers(IEnumerable<TrackerEntry> entries, bool force)
