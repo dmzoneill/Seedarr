@@ -8,6 +8,7 @@ using NLog;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Messaging.Events;
+using NzbDrone.Core.Network.Vpn;
 using NzbDrone.Core.Peers.Extensions;
 using NzbDrone.Core.Seeding;
 using NzbDrone.Core.Simulation.ClientBehavior;
@@ -61,6 +62,7 @@ public class ConnectionManager : IConnectionManager,
     private readonly Logger _logger;
 
     private readonly IClientBehaviorSimulator _clientBehaviorSimulator;
+    private readonly IVpnKillSwitchService _vpnKillSwitchService;
 
     public int ActiveCount
     {
@@ -86,7 +88,8 @@ public class ConnectionManager : IConnectionManager,
         IFastExtensionHandler fastExtensionHandler,
         ITorrentEventLogService eventLogService,
         IRandomNumberGenerator random = null,
-        IClientBehaviorSimulator clientBehaviorSimulator = null)
+        IClientBehaviorSimulator clientBehaviorSimulator = null,
+        IVpnKillSwitchService vpnKillSwitchService = null)
     {
         _configService = configService;
         _connectionLogService = connectionLogService;
@@ -95,6 +98,7 @@ public class ConnectionManager : IConnectionManager,
         _eventLogService = eventLogService;
         _random = random ?? new RandomNumberGenerator();
         _clientBehaviorSimulator = clientBehaviorSimulator;
+        _vpnKillSwitchService = vpnKillSwitchService;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -106,6 +110,12 @@ public class ConnectionManager : IConnectionManager,
     internal bool TryReserveSlot(string infoHash, bool isInbound, TimeSpan ttl, out IConnectionReservation reservation)
     {
         if (string.IsNullOrWhiteSpace(infoHash))
+        {
+            reservation = null;
+            return false;
+        }
+
+        if (_vpnKillSwitchService?.IsFailClosedActive == true)
         {
             reservation = null;
             return false;
@@ -152,6 +162,13 @@ public class ConnectionManager : IConnectionManager,
     {
         if (connection == null)
         {
+            reservation?.Dispose();
+            return false;
+        }
+
+        if (_vpnKillSwitchService?.IsFailClosedActive == true)
+        {
+            _logger.Debug("Rejecting connection from {0}: VPN fail-closed is active", connection.RemoteIp);
             reservation?.Dispose();
             return false;
         }
