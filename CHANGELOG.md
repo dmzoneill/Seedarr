@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.27](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.27) - 2026-12-13
+
+### 🔧 Maintenance & Improvements
+- Hide unpublished BandwidthQuotaApproaching trigger (#1491)
+
 ## [v3.0.26](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.26) - 2026-12-13
 
 ### 🔧 Maintenance & Improvements
