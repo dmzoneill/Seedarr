@@ -758,6 +758,7 @@ public class TorrentService : ITorrentService,
 
         var ifaceName = message?.InterfaceName ?? "unknown";
         _logger.Warn("[State Machine] VPN kill switch triggered on interface '{0}': halting {1} active torrents.", ifaceName, activeTorrents.Count);
+        var halted = new List<(Torrent Torrent, TorrentStatus OldStatus, string Reason)>(activeTorrents.Count);
         foreach (var torrent in activeTorrents)
         {
             var oldStatus = torrent.Status;
@@ -766,12 +767,13 @@ public class TorrentService : ITorrentService,
             var reason = $"VPN kill switch triggered on interface '{ifaceName}'";
             _logger.Warn("[State Machine] Torrent #{0} ('{1}') halted by VPN kill switch on interface '{2}'.", torrent.Id, torrent.Name, ifaceName);
             _torrentEventLogService?.Warn(torrent.Id, "State Machine", $"Torrent halted: {reason}");
-            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, reason));
+            halted.Add((torrent, oldStatus, reason));
         }
 
         _repository.UpdateExecutionStates(activeTorrents.Select(t => ToExecutionWrite(t, setIsVpnPaused: true)));
-        foreach (var torrent in activeTorrents)
+        foreach (var (torrent, oldStatus, reason) in halted)
         {
+            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, reason));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }
@@ -799,6 +801,7 @@ public class TorrentService : ITorrentService,
         }
 
         _logger.Info("[State Machine] VPN restored: unpausing {0} VPN-paused torrents.", pausedTorrents.Count);
+        var resumed = new List<(Torrent Torrent, TorrentStatus OldStatus)>(pausedTorrents.Count);
         foreach (var torrent in pausedTorrents)
         {
             var oldStatus = torrent.Status;
@@ -807,12 +810,13 @@ public class TorrentService : ITorrentService,
             const string reason = "VPN interface restored";
             _logger.Info("[State Machine] Torrent #{0} ('{1}') resumed after VPN interface restored.", torrent.Id, torrent.Name);
             _torrentEventLogService?.Info(torrent.Id, "State Machine", $"Torrent resumed: {reason}");
-            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, torrent.Status, reason));
+            resumed.Add((torrent, oldStatus));
         }
 
         _repository.UpdateExecutionStates(pausedTorrents.Select(t => ToExecutionWrite(t, setIsVpnPaused: true)));
-        foreach (var torrent in pausedTorrents)
+        foreach (var (torrent, oldStatus) in resumed)
         {
+            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, torrent.Status, "VPN interface restored"));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }
@@ -957,6 +961,7 @@ public class TorrentService : ITorrentService,
 
         var reason = EmergencyDiskSpacePausePrefix + message.DrivePath;
         _logger.Warn("[State Machine] Emergency low disk space on volume {0}: pausing {1} active downloading torrents.", message.DrivePath, matchingTorrents.Count);
+        var paused = new List<(Torrent Torrent, TorrentStatus OldStatus)>(matchingTorrents.Count);
         foreach (var torrent in matchingTorrents)
         {
             var oldStatus = torrent.Status;
@@ -964,12 +969,13 @@ public class TorrentService : ITorrentService,
             torrent.ErrorMessage = reason;
             _logger.Warn("[State Machine] Torrent #{0} ('{1}') auto-paused due to low disk space on volume '{2}'.", torrent.Id, torrent.Name, message.DrivePath);
             _torrentEventLogService?.Warn(torrent.Id, "State Machine", $"Torrent auto-paused: Low disk space on volume '{message.DrivePath}'");
-            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, reason));
+            paused.Add((torrent, oldStatus));
         }
 
         _repository.UpdateExecutionStates(matchingTorrents.Select(t => ToExecutionWrite(t)));
-        foreach (var torrent in matchingTorrents)
+        foreach (var (torrent, oldStatus) in paused)
         {
+            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, oldStatus, TorrentStatus.Paused, reason));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }
@@ -1032,12 +1038,12 @@ public class TorrentService : ITorrentService,
             torrent.Resume();
             _logger.Info("[State Machine] Torrent #{0} ('{1}') auto-resumed: disk space restored on volume '{2}'.", torrent.Id, torrent.Name, message.DrivePath);
             _torrentEventLogService?.Info(torrent.Id, "State Machine", $"Torrent auto-resumed: Disk space restored on volume '{message.DrivePath}'");
-            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, TorrentStatus.Paused, torrent.Status, $"Disk space restored on volume '{message.DrivePath}'"));
         }
 
         _repository.UpdateExecutionStates(torrentsToResume.Select(t => ToExecutionWrite(t)));
         foreach (var torrent in torrentsToResume)
         {
+            _eventAggregator.PublishEvent(new TorrentStatusChangedEvent(torrent, TorrentStatus.Paused, torrent.Status, $"Disk space restored on volume '{message.DrivePath}'"));
             _eventAggregator.PublishEvent(new ModelEvent<Torrent>(torrent, ModelAction.Updated));
             _eventAggregator.PublishEvent(new TorrentUpdatedEvent(torrent));
         }

@@ -1503,6 +1503,24 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
+        public void Handle_VpnKillSwitchTriggeredEvent_persists_pause_before_publishing_status_changed()
+        {
+            var downloading = new Torrent { Id = 1, Name = "DownloadingTorrent", Status = TorrentStatus.Downloading, IsVpnPaused = false, Active = true };
+            _repository.All().Returns(new List<Torrent> { downloading }.AsQueryable());
+
+            var persisted = false;
+            _repository.When(x => x.UpdateExecutionStates(Arg.Any<IEnumerable<TorrentExecutionWrite>>()))
+                .Do(_ => persisted = true);
+            _eventAggregator.When(x => x.PublishEvent(Arg.Any<TorrentStatusChangedEvent>()))
+                .Do(_ => Assert.That(persisted, Is.True, "VPN pause must be persisted before TorrentStatusChangedEvent"));
+
+            _subject.Handle(new VpnKillSwitchTriggeredEvent("tun0"));
+
+            _repository.Received(1).UpdateExecutionStates(Arg.Any<IEnumerable<TorrentExecutionWrite>>());
+            _eventAggregator.Received(1).PublishEvent(Arg.Any<TorrentStatusChangedEvent>());
+        }
+
+        [Test]
         public void Handle_VpnInterfaceRestoredEvent_unpauses_torrents()
         {
             var vpnPaused1 = new Torrent { Id = 1, Name = "Torrent1", Status = TorrentStatus.Paused, Progress = 0.5, IsVpnPaused = true };
@@ -1573,6 +1591,31 @@ namespace NzbDrone.Core.Test.Torrents
             _repository.Received(1).UpdateExecutionStates(Arg.Is<IEnumerable<TorrentExecutionWrite>>(writes =>
                 writes.Count() == 1 && writes.Single().Id == downloadingOnVolume.Id && writes.Single().Status == (int)TorrentStatus.Paused && !writes.Single().Active));
             _eventAggregator.Received(1).PublishEvent(Arg.Is<TorrentUpdatedEvent>(e => e.Torrent == downloadingOnVolume));
+        }
+
+        [Test]
+        public void Handle_DiskSpaceCriticalEvent_persists_pause_before_publishing_status_changed()
+        {
+            var downloadingOnVolume = new Torrent
+            {
+                Id = 1,
+                Name = "DownloadingOnVolume",
+                Status = TorrentStatus.Downloading,
+                SavePath = "/mnt/downloads/movie1",
+                Active = true,
+            };
+            _repository.All().Returns(new List<Torrent> { downloadingOnVolume }.AsQueryable());
+
+            var persisted = false;
+            _repository.When(x => x.UpdateExecutionStates(Arg.Any<IEnumerable<TorrentExecutionWrite>>()))
+                .Do(_ => persisted = true);
+            _eventAggregator.When(x => x.PublishEvent(Arg.Any<TorrentStatusChangedEvent>()))
+                .Do(_ => Assert.That(persisted, Is.True, "disk-space pause must be persisted before TorrentStatusChangedEvent"));
+
+            _subject.Handle(new DiskSpaceCriticalEvent("/mnt/downloads", 100L * 1024 * 1024));
+
+            _repository.Received(1).UpdateExecutionStates(Arg.Any<IEnumerable<TorrentExecutionWrite>>());
+            _eventAggregator.Received(1).PublishEvent(Arg.Any<TorrentStatusChangedEvent>());
         }
 
         [Test]
