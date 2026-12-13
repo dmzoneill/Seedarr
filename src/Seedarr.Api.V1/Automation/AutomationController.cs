@@ -71,6 +71,11 @@ public class AutomationController : RestControllerWithSignalR<AutomationScriptRe
             return BadRequest("Script name is required.");
         }
 
+        if (!AutomationTriggerCatalog.IsAdvertised(resource.Trigger))
+        {
+            return BadRequest(UnpublishedTriggerMessage(resource.Trigger));
+        }
+
         var model = ToModel(resource);
         var added = _automationService.Add(model);
         return ToResource(added);
@@ -155,6 +160,11 @@ public class AutomationController : RestControllerWithSignalR<AutomationScriptRe
         var model = presentPropertyKeys == null
             ? ToModel(resource)
             : AutomationScriptUpdateMerger.Merge(existing, resource, presentPropertyKeys);
+
+        if (!AutomationTriggerCatalog.IsAdvertised(model.Trigger) && existing.Trigger != model.Trigger)
+        {
+            return BadRequest(UnpublishedTriggerMessage(model.Trigger));
+        }
 
         model.Id = existing.Id;
         model.Name = name;
@@ -288,6 +298,11 @@ public class AutomationController : RestControllerWithSignalR<AutomationScriptRe
     protected override AutomationScriptResource GetResourceById(AutomationScript model)
     {
         return ToResource(model);
+    }
+
+    private static string UnpublishedTriggerMessage(AutomationTrigger trigger)
+    {
+        return $"Trigger '{trigger}' is not advertised until a publisher exists.";
     }
 
     private static string? TruncateLogPreview(string? log)

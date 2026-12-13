@@ -454,6 +454,53 @@ public class AutomationControllerTest
         Assert.That(outputLog, Is.EqualTo(string.Concat(fullLog.AsSpan(0, AutomationController.MaxListLogPreviewCharacters), "...")));
     }
 
+    [Test]
+    public void Create_with_unpublished_trigger_returns_bad_request()
+    {
+        var resource = new AutomationScriptResource
+        {
+            Name = "quota hunt",
+            Trigger = AutomationTrigger.BandwidthQuotaApproaching,
+            Language = AutomationLanguage.JavaScript,
+            Code = "console.log('never');",
+        };
+
+        var result = _controller.Create(resource);
+
+        Assert.That(result.Result, Is.InstanceOf<BadRequestObjectResult>());
+        var badRequest = (BadRequestObjectResult)result.Result!;
+        Assert.That(badRequest.Value, Is.EqualTo("Trigger 'BandwidthQuotaApproaching' is not advertised until a publisher exists."));
+        _automationService.DidNotReceive().Add(Arg.Any<AutomationScript>());
+    }
+
+    [Test]
+    public void Update_to_unpublished_trigger_returns_bad_request()
+    {
+        var existing = new AutomationScript
+        {
+            Id = 1,
+            Name = "Existing Script",
+            Trigger = AutomationTrigger.Manual
+        };
+        _automationService.Get(1).Returns(existing);
+
+        var resource = new AutomationScriptResource
+        {
+            Id = 1,
+            Name = "Existing Script",
+            Trigger = AutomationTrigger.BandwidthQuotaApproaching,
+            Language = AutomationLanguage.JavaScript,
+            Code = "console.log('never');",
+        };
+
+        var result = _controller.Update(1, resource);
+
+        Assert.That(result.Result, Is.InstanceOf<BadRequestObjectResult>());
+        var badRequest = (BadRequestObjectResult)result.Result!;
+        Assert.That(badRequest.Value, Is.EqualTo("Trigger 'BandwidthQuotaApproaching' is not advertised until a publisher exists."));
+        _automationService.DidNotReceive().Update(Arg.Any<AutomationScript>());
+    }
+
     private static void AssertBroadcastBodyHasNoResultProperty(object body)
     {
         Assert.That(body.GetType().GetProperty("Result", BindingFlags.Public | BindingFlags.Instance), Is.Null);
