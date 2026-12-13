@@ -108,6 +108,7 @@ public class BackupService : IBackupService
                 var backupFileName = $"seedarr_backup_{version}_{timestamp}.zip";
                 var backupPath = Path.Combine(backupFolder, backupFileName);
                 var configPath = Path.Combine(_appFolderInfo.AppDataFolder, ConfigFileName);
+                var startedAt = DateTime.UtcNow;
 
                 if (_connectionStringFactory.DatabaseType == DatabaseType.SQLite)
                 {
@@ -250,6 +251,10 @@ public class BackupService : IBackupService
                 PruneBackups();
 
                 _eventAggregator?.PublishEvent(new BackupCreatedEvent(backupInfo.Path, backupInfo.Name, type, backupInfo.Size));
+                _eventAggregator?.PublishEvent(new BackupCompletedEvent(
+                    backupInfo.Name,
+                    backupInfo.Size,
+                    (long)Math.Max(0, (DateTime.UtcNow - startedAt).TotalMilliseconds)));
 
                 return backupInfo;
             }

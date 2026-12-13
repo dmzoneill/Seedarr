@@ -531,6 +531,9 @@ public class BackupServiceTest
             e.FileName == result.Name &&
             e.Path == result.Path &&
             e.Size == result.Size));
+        _eventAggregator.Received(1).PublishEvent(Arg.Is<BackupCompletedEvent>(e =>
+            e.BackupFileName == result.Name &&
+            e.SizeBytes == result.Size));
     }
 
     [Test]
