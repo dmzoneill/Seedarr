@@ -388,8 +388,9 @@ public class DiskSpaceService : IDiskSpaceService
                 }
 
                 var mountInfo = FindMountForPath(rootPath, mounts);
-                var isPhysicalOrNetwork = (driveType == DriveType.Fixed || driveType == DriveType.Network) ||
-                    (mountInfo != null && IsPhysicalOrNetworkDevice(mountInfo.Device, mountInfo.FileSystemType));
+                var isPhysicalOrNetwork = mountInfo != null
+                    ? IsPhysicalOrNetworkDevice(mountInfo.Device, mountInfo.FileSystemType)
+                    : driveType == DriveType.Fixed || driveType == DriveType.Network;
 
                 if (!isPhysicalOrNetwork)
                 {
@@ -405,7 +406,7 @@ public class DiskSpaceService : IDiskSpaceService
                     }
                 }
 
-                if (!TryGetDriveStats(drive, mountInfo, out var stats))
+                if (!TryGetDriveStats(drive, mountInfo, out var stats) || stats.TotalSpace <= 0)
                 {
                     continue;
                 }
@@ -665,7 +666,7 @@ public class DiskSpaceService : IDiskSpaceService
                 }
             }
 
-            if (!TryGetDriveStats(drive, mountInfo, out var stats))
+            if (!TryGetDriveStats(drive, mountInfo, out var stats) || stats.TotalSpace <= 0)
             {
                 return;
             }
@@ -1043,7 +1044,7 @@ public class DiskSpaceService : IDiskSpaceService
         return bestMatch;
     }
 
-    private static bool IsPhysicalOrNetworkDevice(string device, string fsType)
+    internal static bool IsPhysicalOrNetworkDevice(string device, string fsType)
     {
         if (string.IsNullOrWhiteSpace(device))
         {
@@ -1054,14 +1055,16 @@ public class DiskSpaceService : IDiskSpaceService
             device.Equals("tmpfs", StringComparison.OrdinalIgnoreCase) ||
             device.Equals("devtmpfs", StringComparison.OrdinalIgnoreCase) ||
             device.Equals("overlay", StringComparison.OrdinalIgnoreCase) ||
-            device.Equals("ramfs", StringComparison.OrdinalIgnoreCase))
+            device.Equals("ramfs", StringComparison.OrdinalIgnoreCase) ||
+            device.Equals("tracefs", StringComparison.OrdinalIgnoreCase) ||
+            device.Equals("debugfs", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
         if (!string.IsNullOrWhiteSpace(fsType))
         {
-            var pseudoFs = new[] { "tmpfs", "devtmpfs", "devpts", "proc", "sysfs", "cgroup", "cgroup2", "pstore", "bpf", "configfs", "selinuxfs", "autofs", "ramfs", "mqueue", "hugetlbfs", "fusectl", "nsfs" };
+            var pseudoFs = new[] { "tmpfs", "devtmpfs", "devpts", "proc", "sysfs", "cgroup", "cgroup2", "pstore", "bpf", "configfs", "selinuxfs", "autofs", "ramfs", "mqueue", "hugetlbfs", "fusectl", "nsfs", "tracefs", "debugfs", "securityfs", "efivarfs", "binfmt_misc", "rpc_pipefs" };
             if (pseudoFs.Any(p => string.Equals(p, fsType, StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
