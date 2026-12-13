@@ -26,8 +26,19 @@ public class PeerPortBindingCheck : IProvideHealthCheck
 
         var configuredPort = _configService?.ListeningPort ?? 0;
 
-        if (_peerServer.BindFailed || !_peerServer.IsListening ||
-            (_peerServer.ListeningPort > 0 && configuredPort > 0 && _peerServer.ListeningPort != configuredPort))
+        if (_peerServer.ListeningPort > 0 &&
+            configuredPort > 0 &&
+            _peerServer.ListeningPort != configuredPort &&
+            !_peerServer.BindFailed &&
+            _peerServer.IsListening)
+        {
+            return new HealthCheckResult(
+                GetType(),
+                HealthCheckResultType.Warning,
+                $"Peer listener is still on port {_peerServer.ListeningPort} while Network Settings use {configuredPort}. Seedarr is rebinding the listener. Incoming peers may fail until that completes.");
+        }
+
+        if (_peerServer.BindFailed || !_peerServer.IsListening)
         {
             var port = _peerServer.ListeningPort > 0 ? _peerServer.ListeningPort : configuredPort;
             var portStr = port > 0 ? $"Port {port}" : "Peer listening port";

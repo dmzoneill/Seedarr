@@ -137,6 +137,28 @@ public class PeerServerTest
     }
 
     [Test]
+    public void ConfigSaved_rebinding_when_listening_port_changes()
+    {
+        typeof(PeerServer).GetProperty(nameof(PeerServer.ListeningPort))!.SetValue(_server, 6881);
+        _configService.ListeningPort.Returns(18981);
+
+        _server.Handle(new ConfigSavedEvent());
+
+        Assert.That(GetRebindSignal(_server).CurrentCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ConfigSaved_does_not_rebind_when_listening_port_is_unchanged()
+    {
+        typeof(PeerServer).GetProperty(nameof(PeerServer.ListeningPort))!.SetValue(_server, 6881);
+        _configService.ListeningPort.Returns(6881);
+
+        _server.Handle(new ConfigSavedEvent());
+
+        Assert.That(GetRebindSignal(_server).CurrentCount, Is.EqualTo(0));
+    }
+
+    [Test]
     public async Task Dispose_does_not_fault_a_handshake_that_still_releases_its_slot()
     {
         var (clientTcp, serverTcp) = CreateRawTcpPair();
@@ -4924,5 +4946,12 @@ public class PeerServerTest
         Assert.That(handshakePeerId, Is.EqualTo(first.PeerId));
 
         server.Dispose();
+    }
+
+    private static SemaphoreSlim GetRebindSignal(PeerServer server)
+    {
+        return (SemaphoreSlim)typeof(PeerServer)
+            .GetField("_rebindSignal", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .GetValue(server)!;
     }
 }

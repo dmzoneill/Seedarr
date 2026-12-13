@@ -83,7 +83,9 @@ public class PeerPortBindingCheckTest
         var subject = new PeerPortBindingCheck(_peerServer, configService);
         var result = subject.Check();
 
-        Assert.That(result.Type, Is.EqualTo(HealthCheckResultType.Error));
-        Assert.That(result.Message, Does.Contain("Port 6881 failed to bind or is already in use by another application"));
+        Assert.That(result.Type, Is.EqualTo(HealthCheckResultType.Warning));
+        Assert.That(result.Message, Does.Contain("Peer listener is still on port 6881"));
+        Assert.That(result.Message, Does.Contain("Network Settings use 6882"));
+        Assert.That(result.Message, Does.Contain("rebinding"));
     }
 }
