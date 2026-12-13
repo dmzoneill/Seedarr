@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.25](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.25) - 2026-12-13
+
+### 🔧 Maintenance & Improvements
+- Rotate tracker scrapes and skip deferred failures. (#1489)
+- Persist VPN and disk-space pauses before status events (#1487)
+- Reject peer commits after handshake if VPN fail-closed engaged. (#1488)
+- Rebind peer listeners when listeningPort changes (#1486)
+- Re-validate automation HTTP redirects for SSRF (#1485)
+- Ignore pseudo filesystems in disk-space health checks (#1484)
+- Keep optional HttpClient seams off the factory client (#1483)
+
 ## [v3.0.24](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.24) - 2026-12-13
 
 ### 🔧 Maintenance & Improvements
