@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using DryIoc;
 using Microsoft.Extensions.Hosting;
@@ -14,7 +15,7 @@ public static class ContainerExtensions
         return rules
             .WithAutoConcreteTypeResolution(IsApplicationConcreteType)
             .WithDefaultReuse(Reuse.Singleton)
-            .With(Made.Of(FactoryMethod.ConstructorWithResolvableArguments, Parameters.Of.Details(UseDeclaredDefaultForOptionalDelegate)))
+            .With(Made.Of(FactoryMethod.ConstructorWithResolvableArguments, Parameters.Of.Details(UseDeclaredDefaultForOptionalTestSeam)))
             .WithoutThrowOnRegisteringDisposableTransient();
     }
 
@@ -158,11 +159,13 @@ public static class ContainerExtensions
 
     // Optional delegate parameters are test seams (`= null`). DryIoc can always build a Func wrapper,
     // which selects those seams and hands back a task that was never started.
-    private static ServiceDetails UseDeclaredDefaultForOptionalDelegate(Request request, ParameterInfo parameter)
+    // Optional HttpClient / HttpMessageHandler / primitive seams are the same: AddHttpClient()
+    // registers a resolvable factory client that follows redirects and uses a 100s timeout.
+    private static ServiceDetails UseDeclaredDefaultForOptionalTestSeam(Request request, ParameterInfo parameter)
     {
         _ = request;
 
-        if (!parameter.IsOptional || !typeof(Delegate).IsAssignableFrom(parameter.ParameterType))
+        if (!parameter.IsOptional || !IsOptionalTestSeamType(parameter.ParameterType))
         {
             return null;
         }
@@ -174,6 +177,35 @@ public static class ContainerExtensions
         }
 
         return ServiceDetails.Of(defaultValue);
+    }
+
+    private static bool IsOptionalTestSeamType(Type type)
+    {
+        if (type == null)
+        {
+            return false;
+        }
+
+        if (typeof(Delegate).IsAssignableFrom(type))
+        {
+            return true;
+        }
+
+        if (type == typeof(HttpClient) || typeof(HttpMessageHandler).IsAssignableFrom(type))
+        {
+            return true;
+        }
+
+        var underlying = Nullable.GetUnderlyingType(type) ?? type;
+
+        return underlying.IsPrimitive
+            || underlying.IsEnum
+            || underlying == typeof(string)
+            || underlying == typeof(decimal)
+            || underlying == typeof(TimeSpan)
+            || underlying == typeof(DateTime)
+            || underlying == typeof(DateTimeOffset)
+            || underlying == typeof(Guid);
     }
 
     // BCL types such as IPAddress, Task, and HttpClient are not services. Auto-constructing them

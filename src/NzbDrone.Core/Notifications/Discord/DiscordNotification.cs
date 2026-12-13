@@ -26,16 +26,10 @@ public class DiscordNotification : INotificationService
     public string Name => "Discord";
     public string WebhookUrl { get; set; } = "";
 
-    public DiscordNotification()
+    public DiscordNotification(HttpClient httpClient = null)
     {
         _logger = LogManager.GetCurrentClassLogger();
-        _httpClient = SharedHttpClient;
-    }
-
-    public DiscordNotification(HttpClient httpClient)
-    {
-        _logger = LogManager.GetCurrentClassLogger();
-        _httpClient = httpClient;
+        _httpClient = httpClient ?? SharedHttpClient;
     }
 
     public void OnTorrentAdded(string torrentName) => SendEmbedAsync("Torrent Added", torrentName, 0x35C5F4).GetAwaiter().GetResult();

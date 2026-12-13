@@ -32,16 +32,10 @@ public class PushoverNotification : INotificationService
     public string Sound { get; set; }
     public PushoverSettings Settings { get; set; }
 
-    public PushoverNotification()
+    public PushoverNotification(HttpClient httpClient = null)
     {
         _logger = LogManager.GetCurrentClassLogger();
-        _httpClient = SharedHttpClient;
-    }
-
-    public PushoverNotification(HttpClient httpClient)
-    {
-        _logger = LogManager.GetCurrentClassLogger();
-        _httpClient = httpClient;
+        _httpClient = httpClient ?? SharedHttpClient;
     }
 
     public PushoverNotification(PushoverSettings settings)

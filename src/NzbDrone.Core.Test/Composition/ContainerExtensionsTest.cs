@@ -272,6 +272,23 @@ public class ContainerExtensionsTest
     }
 
     [Test]
+    public void add_http_client_does_not_fill_optional_http_client_seams()
+    {
+        var container = new Container(rules => rules.WithNzbDroneRules());
+        container.AutoAddServices(new[] { typeof(ProbeDependency) });
+
+        var services = new ServiceCollection();
+        services.AddHttpClient();
+        var factory = new DryIocServiceProviderFactory(container);
+        using var adapted = factory.CreateBuilder(services);
+
+        var webhook = adapted.Container.Resolve<OptionalHttpClientService>();
+        Assert.That(webhook.Client, Is.Null);
+        Assert.That(webhook.Timeout, Is.Null);
+        Assert.That(webhook.AllowLoopback, Is.False);
+    }
+
+    [Test]
     public void microsoft_dependency_injection_adapter_keeps_optional_delegate_defaults()
     {
         var container = new Container(rules => rules.WithNzbDroneRules());
@@ -350,5 +367,21 @@ public class ContainerExtensionsTest
         }
 
         public bool UsedHttpClient { get; }
+    }
+
+    public class OptionalHttpClientService
+    {
+        public OptionalHttpClientService(HttpClient client = null, TimeSpan? timeout = null, bool allowLoopback = false)
+        {
+            Client = client;
+            Timeout = timeout;
+            AllowLoopback = allowLoopback;
+        }
+
+        public HttpClient Client { get; }
+
+        public TimeSpan? Timeout { get; }
+
+        public bool AllowLoopback { get; }
     }
 }
