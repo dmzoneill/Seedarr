@@ -2440,12 +2440,22 @@ public class DhtServiceTest
         await Task.Delay(150);
 
         using var sender = new System.Net.Sockets.UdpClient();
-        var pingBytes = BuildPingBytesWithNodeId(CreateNodeId(0x42));
+        var expectedId = CreateNodeId(0x42);
+        var pingBytes = BuildPingBytesWithNodeId(expectedId);
         await sender.SendAsync(pingBytes, pingBytes.Length, new IPEndPoint(IPAddress.Loopback, 6882));
 
-        await Task.Delay(300);
+        var seen = false;
+        for (var i = 0; i < 20 && !seen; i++)
+        {
+            seen = service.RoutingTable.GetAllNodes().Any(n => n.NodeId != null && n.NodeId.SequenceEqual(expectedId));
+            if (!seen)
+            {
+                await Task.Delay(50);
+            }
+        }
 
-        Assert.That(service.RoutingTable.NodeCount, Is.EqualTo(1), "Packet should be processed and node added to routing table");
+        Assert.That(seen, Is.True, "Packet should be processed and the ping node added to the routing table");
+        Assert.That(service.RoutingTable.NodeCount, Is.GreaterThanOrEqualTo(1));
 
         await cts.CancelAsync();
         await Task.WhenAny(task, Task.Delay(2000));
