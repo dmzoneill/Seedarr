@@ -21,6 +21,7 @@ using NzbDrone.Core.MediaInspection;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Network;
 using NzbDrone.Core.Network.Vpn;
+using NzbDrone.Core.Notifications;
 using NzbDrone.Core.Notifications.Telegram;
 using NzbDrone.Core.Peers;
 using NzbDrone.Core.Peers.Encryption;
@@ -76,6 +77,7 @@ public class ServiceRegistrationCoverageTest
             AssertRegistrationsSurviveRescan(container, typeof(IScheduledTask));
 
             var services = new ServiceCollection();
+            services.AddHttpClient();
             Startup.RegisterApplicationHostedServices(services);
 
             var factory = new DryIocServiceProviderFactory(container);
@@ -136,6 +138,13 @@ public class ServiceRegistrationCoverageTest
                 Is.SameAs(StaticField<HttpClient>(typeof(TelegramNotification), "SharedHttpClient")));
 
             Assert.That(Field<HttpClient>(adapted.Resolve<ExternalIpService>(), "_injectedClient"), Is.Null);
+
+            var webhookDispatcher = adapted.Resolve<IWebhookDispatcher>();
+            Assert.That(
+                Field<HttpClient>(webhookDispatcher, "_httpClient"),
+                Is.SameAs(StaticField<HttpClient>(typeof(WebhookDispatcher), "SharedDefaultClient")));
+            Assert.That(((WebhookDispatcher)webhookDispatcher).Timeout, Is.EqualTo(TimeSpan.FromSeconds(10)));
+
             Assert.That(adapted.Resolve<PortMappingController>(), Is.Not.Null);
 
             var toDispose = adapted;

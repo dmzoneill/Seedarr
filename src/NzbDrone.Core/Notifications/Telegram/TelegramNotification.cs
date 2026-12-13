@@ -25,16 +25,10 @@ public class TelegramNotification : INotificationService
     public string Name => "Telegram";
     public TelegramSettings Settings { get; set; } = new();
 
-    public TelegramNotification()
+    public TelegramNotification(HttpClient httpClient = null)
     {
         _logger = LogManager.GetCurrentClassLogger();
-        _httpClient = SharedHttpClient;
-    }
-
-    public TelegramNotification(HttpClient httpClient)
-    {
-        _logger = LogManager.GetCurrentClassLogger();
-        _httpClient = httpClient;
+        _httpClient = httpClient ?? SharedHttpClient;
     }
 
     public void OnTorrentAdded(string torrentName) => SendMessageAsync($"[Seedarr] Torrent Added\n{torrentName}").GetAwaiter().GetResult();
