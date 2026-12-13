@@ -312,6 +312,82 @@ public class ScriptHttpContextTest
         Assert.That(ex!.Message, Does.Contain("SSRF guard"));
     }
 
+    [Test]
+    public void Shared_handlers_should_disable_auto_redirect()
+    {
+        Assert.That(ScriptHttpContext.SharedSecureHandler.AllowAutoRedirect, Is.False);
+        Assert.That(ScriptHttpContext.SharedInsecureHandler.AllowAutoRedirect, Is.False);
+    }
+
+    [Test]
+    public void ClampTimeoutSeconds_should_cap_large_script_timeouts()
+    {
+        Assert.That(ScriptHttpContext.ClampTimeoutSeconds(0), Is.EqualTo(ScriptHttpContext.DefaultTimeoutSeconds));
+        Assert.That(ScriptHttpContext.ClampTimeoutSeconds(-1), Is.EqualTo(ScriptHttpContext.DefaultTimeoutSeconds));
+        Assert.That(ScriptHttpContext.ClampTimeoutSeconds(15), Is.EqualTo(15));
+        Assert.That(ScriptHttpContext.ClampTimeoutSeconds(999), Is.EqualTo(ScriptHttpContext.MaxTimeoutSeconds));
+    }
+
+    [Test]
+    public void SendAsync_should_follow_safe_redirects_after_revalidating_location()
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.EnqueueWithHeaders(
+            HttpStatusCode.Found,
+            string.Empty,
+            new Dictionary<string, string> { ["Location"] = "http://example.com/final" });
+        handler.Enqueue(HttpStatusCode.OK, "{\"ok\":true}");
+        using var client = new HttpClient(handler);
+        var context = new ScriptHttpContext(client);
+
+        var result = (Dictionary<string, object?>)context.get("http://example.com/start");
+
+        Assert.That(result["status"], Is.EqualTo(200));
+        Assert.That(handler.Requests, Has.Count.EqualTo(2));
+        Assert.That(handler.Requests[1].RequestUri!.ToString(), Is.EqualTo("http://example.com/final"));
+    }
+
+    [Test]
+    public void SendAsync_should_block_redirects_to_cloud_metadata()
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.EnqueueWithHeaders(
+            HttpStatusCode.Found,
+            string.Empty,
+            new Dictionary<string, string> { ["Location"] = "http://169.254.169.254/latest/meta-data" });
+        using var client = new HttpClient(handler);
+        var context = new ScriptHttpContext(client);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+        {
+            context.get("http://example.com/r");
+        });
+
+        Assert.That(ex!.Message, Does.Contain("SSRF guard"));
+        Assert.That(ex.Message, Does.Contain("169.254.169.254"));
+        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void SendAsync_should_block_redirects_to_private_networks_by_default()
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.EnqueueWithHeaders(
+            HttpStatusCode.Found,
+            string.Empty,
+            new Dictionary<string, string> { ["Location"] = "http://192.168.1.1/admin" });
+        using var client = new HttpClient(handler);
+        var context = new ScriptHttpContext(client);
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+        {
+            context.get("http://example.com/r");
+        });
+
+        Assert.That(ex!.Message, Does.Contain("SSRF guard"));
+        Assert.That(handler.Requests, Has.Count.EqualTo(1));
+    }
+
     private class TokenInspectingHandler : HttpMessageHandler
     {
         public CancellationToken ObservedToken { get; private set; }
