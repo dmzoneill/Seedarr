@@ -53,14 +53,6 @@ public class ScheduledTask : ModelBase
         return DateTime.SpecifyKind(next, DateTimeKind.Utc);
     }
 
-    private static DateTime GetDueCheckReference(DateTime lastUtc, int interval, DateTime now)
-    {
-        var normalizedInterval = interval <= 0 ? 15 : interval;
-        var lookbackSeconds = Math.Clamp(normalizedInterval * 60 / 4, 45, 180);
-        var reference = now.AddSeconds(-lookbackSeconds);
-        return reference < lastUtc ? lastUtc : reference;
-    }
-
     public static bool IsSchedulerDue(DateTime lastExecution, int interval, DateTime? utcNow = null)
     {
         var now = utcNow ?? DateTime.UtcNow;
@@ -70,10 +62,13 @@ public class ScheduledTask : ModelBase
             return true;
         }
 
-        var lastUtc = DateTime.SpecifyKind(lastExecution, DateTimeKind.Utc);
-        var reference = GetDueCheckReference(lastUtc, interval, now);
+        if (interval <= 0)
+        {
+            interval = 15;
+        }
 
-        return now >= CalculateNextExecution(lastExecution, interval, reference);
+        var lastUtc = DateTime.SpecifyKind(lastExecution, DateTimeKind.Utc);
+        return now >= lastUtc.AddMinutes(interval);
     }
 
     public static DateTime GetSchedulerOrderingKey(DateTime lastExecution, int interval, DateTime? utcNow = null)
@@ -85,14 +80,12 @@ public class ScheduledTask : ModelBase
             return DateTime.SpecifyKind(now, DateTimeKind.Utc);
         }
 
-        var lastUtc = DateTime.SpecifyKind(lastExecution, DateTimeKind.Utc);
-        var reference = GetDueCheckReference(lastUtc, interval, now);
-        var activeSlot = CalculateNextExecution(lastExecution, interval, reference);
-        if (now >= activeSlot)
+        if (interval <= 0)
         {
-            return activeSlot;
+            interval = 15;
         }
 
-        return CalculateNextExecution(lastExecution, interval, now);
+        var lastUtc = DateTime.SpecifyKind(lastExecution, DateTimeKind.Utc);
+        return lastUtc.AddMinutes(interval);
     }
 }

@@ -414,18 +414,31 @@ public class SchedulerTest
     }
 
     [Test]
-    public void IsSchedulerDue_should_align_with_calculate_next_execution_after_missed_intervals()
+    public void IsSchedulerDue_stays_true_after_interval_elapses_until_task_runs()
     {
         var baseTime = new DateTime(2026, 9, 17, 10, 0, 0, DateTimeKind.Utc);
-        var beforeSlot = baseTime.AddMinutes(65);
-        var atSlot = baseTime.AddMinutes(90);
+        var beforeInterval = baseTime.AddMinutes(29);
+        var atInterval = baseTime.AddMinutes(30);
+        var afterMissedAlignedSlot = baseTime.AddMinutes(65);
 
-        Assert.That(ScheduledTask.IsSchedulerDue(baseTime, 30, beforeSlot), Is.False);
-        Assert.That(ScheduledTask.IsSchedulerDue(baseTime, 30, atSlot), Is.True);
+        Assert.That(ScheduledTask.IsSchedulerDue(baseTime, 30, beforeInterval), Is.False);
+        Assert.That(ScheduledTask.IsSchedulerDue(baseTime, 30, atInterval), Is.True);
+        Assert.That(ScheduledTask.IsSchedulerDue(baseTime, 30, afterMissedAlignedSlot), Is.True);
     }
 
     [Test]
-    public async Task ExecuteAsync_should_not_execute_missed_interval_task_before_drift_free_next_execution()
+    public void IsSchedulerDue_is_true_on_30s_ticks_offset_from_interval_boundary()
+    {
+        var last = new DateTime(2026, 9, 17, 10, 0, 0, DateTimeKind.Utc);
+        const int intervalMinutes = 2;
+
+        Assert.That(ScheduledTask.IsSchedulerDue(last, intervalMinutes, last.AddSeconds(97)), Is.False);
+        Assert.That(ScheduledTask.IsSchedulerDue(last, intervalMinutes, last.AddSeconds(127)), Is.True);
+        Assert.That(ScheduledTask.IsSchedulerDue(last, intervalMinutes, last.AddSeconds(157)), Is.True);
+    }
+
+    [Test]
+    public async Task ExecuteAsync_should_execute_overdue_task_even_when_aligned_slot_was_missed()
     {
         var testTask = new TestScheduledTask();
         var scheduled = new ScheduledTask
@@ -435,7 +448,7 @@ public class SchedulerTest
             LastExecution = DateTime.UtcNow.AddMinutes(-65)
         };
 
-        _taskManager.GetNextScheduled().Returns(scheduled);
+        _taskManager.GetNextScheduled().Returns(scheduled, scheduled, (ScheduledTask)null);
         _subject = new Scheduler(_taskManager, new List<IScheduledTask> { testTask }, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromMilliseconds(10));
 
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
@@ -443,7 +456,7 @@ public class SchedulerTest
         await _subject.StartAsync(cts.Token);
         await Task.Delay(500);
 
-        Assert.That(testTask.ExecuteCount, Is.EqualTo(0));
+        Assert.That(testTask.ExecuteCount, Is.GreaterThanOrEqualTo(1));
     }
 
     [Test]
