@@ -280,7 +280,7 @@ public class ContainerExtensionsTest
         var factory = new DryIocServiceProviderFactory(container);
         using var adapted = factory.CreateBuilder(new ServiceCollection());
 
-        var service = adapted.Resolve<OptionalSeamService>();
+        var service = adapted.Container.Resolve<OptionalSeamService>();
         Assert.That(service.Dependency, Is.InstanceOf<ProbeDependency>());
         Assert.That(service.Probe, Is.Null);
     }

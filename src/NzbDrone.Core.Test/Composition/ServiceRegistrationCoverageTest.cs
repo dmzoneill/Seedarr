@@ -79,7 +79,7 @@ public class ServiceRegistrationCoverageTest
             Startup.RegisterApplicationHostedServices(services);
 
             var factory = new DryIocServiceProviderFactory(container);
-            adapted = factory.CreateBuilder(services);
+            adapted = factory.CreateBuilder(services).Container;
 
             AssertEveryImplementation(adapted, types, typeof(IHealthCheck));
             AssertEveryImplementation(adapted, types, typeof(IScheduledTask));
