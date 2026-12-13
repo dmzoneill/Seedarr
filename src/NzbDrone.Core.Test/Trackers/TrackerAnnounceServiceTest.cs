@@ -291,6 +291,36 @@ public class TrackerAnnounceServiceTest
     }
 
     [Test]
+    public void AnnounceTorrent_stopped_event_does_not_overlay_stale_status_onto_vpn_paused_torrent()
+    {
+        var torrent = new Torrent
+        {
+            Id = 51,
+            Name = "VpnPaused.Movie",
+            InfoHash = "0123456789abcdef0123456789abcdef01234567",
+            Status = TorrentStatus.Paused,
+            IsVpnPaused = true,
+            Active = false
+        };
+        _torrentService.Get(51).Returns(new Torrent
+        {
+            Id = 51,
+            Name = "VpnPaused.Movie",
+            InfoHash = "0123456789abcdef0123456789abcdef01234567",
+            Status = TorrentStatus.Downloading,
+            IsVpnPaused = false,
+            Active = true
+        });
+        _vpnKillSwitchService.IsFailClosedActive.Returns(true);
+
+        _service.AnnounceTorrent(torrent, force: true, AnnounceEvent.Stopped);
+
+        Assert.That(torrent.Status, Is.EqualTo(TorrentStatus.Paused));
+        Assert.That(torrent.IsVpnPaused, Is.True);
+        Assert.That(torrent.Active, Is.False);
+    }
+
+    [Test]
     public async Task HandleStoppedEventAsync_should_announce_stopped_event_to_trackers()
     {
         var torrent = new Torrent

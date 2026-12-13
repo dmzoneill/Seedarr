@@ -1792,11 +1792,16 @@ public class TrackerAnnounceService : ITrackerAnnounceService,
         }
 
         var callerStatus = torrent.Status;
+        var callerVpnPaused = torrent.IsVpnPaused;
+        var callerActive = torrent.Active;
         OverlayPersistedState(torrent, fresh);
 
         var intentionalTerminal = eventType == AnnounceEvent.Stopped || eventType == AnnounceEvent.Completed;
         if (intentionalTerminal)
         {
+            torrent.Status = callerStatus;
+            torrent.IsVpnPaused = callerVpnPaused;
+            torrent.Active = callerActive;
             return true;
         }
 
