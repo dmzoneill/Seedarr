@@ -42,3 +42,15 @@ public enum AutomationTrigger
     TaskFailed = 37,
     TorrentStallResolved = 38,
 }
+
+/// <summary>
+/// Advertised triggers that have a production publisher.
+/// BandwidthQuotaApproaching stays unpublished until a quota subsystem exists.
+/// </summary>
+public static class AutomationTriggerCatalog
+{
+    public static bool IsAdvertised(AutomationTrigger trigger)
+    {
+        return trigger != AutomationTrigger.BandwidthQuotaApproaching;
+    }
+}

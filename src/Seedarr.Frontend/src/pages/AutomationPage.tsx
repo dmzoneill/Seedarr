@@ -688,7 +688,7 @@ const getTriggerLabels = (t: TFunction): Record<string, string> => ({
   // Bandwidth & Speed
   SpeedThresholdExceeded: t("automation.triggers.onHighSpeedThresholdExceeded"),
   SpeedThresholdDropped: t("automation.triggers.onSpeedDropAlert"),
-  BandwidthQuotaApproaching: t("automation.triggers.onBandwidthQuotaThreshold"),
+  // BandwidthQuotaApproaching is unpublished: there is no quota subsystem yet.
 
   // Network & Security
   VpnDisconnected: t("automation.triggers.onVpnKillswitch"),
