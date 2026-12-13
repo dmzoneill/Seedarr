@@ -345,6 +345,11 @@ public class UdpTrackerProvider : ITrackerProvider
 
             return scrapeResponse;
         }
+        catch (OperationCanceledException)
+        {
+            EvictConnection(cacheKey);
+            throw;
+        }
         catch (Exception ex)
         {
             EvictConnection(cacheKey);
@@ -454,6 +459,11 @@ public class UdpTrackerProvider : ITrackerProvider
                         EvictConnection(cacheKey);
                     }
                 }
+                catch (OperationCanceledException)
+                {
+                    EvictConnection(cacheKey);
+                    throw;
+                }
                 catch (Exception ex)
                 {
                     EvictConnection(cacheKey);
@@ -468,6 +478,11 @@ public class UdpTrackerProvider : ITrackerProvider
                     }
                 }
             }
+        }
+        catch (OperationCanceledException)
+        {
+            EvictConnection(cacheKey);
+            throw;
         }
         catch (Exception ex)
         {

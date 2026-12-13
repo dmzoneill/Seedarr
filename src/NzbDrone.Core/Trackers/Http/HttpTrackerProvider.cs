@@ -344,6 +344,10 @@ public class HttpTrackerProvider : ITrackerProvider, IHandle<ConfigSavedEvent>
 
             return new TrackerScrapeResponse { Success = true };
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             _logger.Error(ex, "HTTP scrape failed for {0}", trackerUrl);
