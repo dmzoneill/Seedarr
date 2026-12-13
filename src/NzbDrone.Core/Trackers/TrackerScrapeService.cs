@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -14,7 +15,7 @@ namespace NzbDrone.Core.Trackers;
 public class TrackerScrapeService : ITrackerScrapeService
 {
     public static readonly TimeSpan DefaultCycleTimeout = TimeSpan.FromMinutes(8);
-    private const int MaxConcurrentTorrents = 4;
+    private const int DefaultMaxConcurrentTorrents = 4;
 
     private readonly IMultiTrackerManager _multiTracker;
     private readonly ITrackerEntryService _trackerEntryService;
@@ -36,10 +37,19 @@ public class TrackerScrapeService : ITrackerScrapeService
     }
 
     internal TimeSpan CycleTimeout { get; set; } = DefaultCycleTimeout;
+    internal int MaxConcurrentTorrents { get; set; } = DefaultMaxConcurrentTorrents;
 
     public async Task<TrackerScrapeResult> ScrapeTorrentAsync(
         int torrentId,
         CancellationToken cancellationToken = default)
+    {
+        return await ScrapeTorrentAsync(torrentId, cancellationToken, null);
+    }
+
+    internal async Task<TrackerScrapeResult> ScrapeTorrentAsync(
+        int torrentId,
+        CancellationToken cancellationToken,
+        ConcurrentDictionary<string, byte> skippedTrackerUrls)
     {
         var torrent = _torrentService.Get(torrentId);
         if (torrent == null)
@@ -113,6 +123,12 @@ public class TrackerScrapeService : ITrackerScrapeService
                 break;
             }
 
+            if (ShouldSkipTrackerUrl(entry.Url, skippedTrackerUrls))
+            {
+                _logger.Debug("Skipping tracker {0} for torrent {1}; URL already failed earlier in this scrape cycle", entry.Url, torrentId);
+                continue;
+            }
+
             var sw = Stopwatch.StartNew();
             TrackerScrapeResponse response = null;
             string error = null;
@@ -146,6 +162,27 @@ public class TrackerScrapeService : ITrackerScrapeService
 
             var responseTimeMs = sw.ElapsedMilliseconds;
             var isSuccess = response != null && response.Success;
+
+            if (!isSuccess && ShouldDeferScrapeFailure(error, cancellationToken))
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    throw new OperationCanceledException(cancellationToken);
+                }
+
+                itemResults.Add(new TrackerScrapeItemResult
+                {
+                    TrackerId = entry.Id,
+                    Url = entry.Url,
+                    Success = false,
+                    Seeders = entry.Seeders,
+                    Leechers = entry.Leechers,
+                    Completed = (int)entry.Downloaded,
+                    ResponseTimeMs = responseTimeMs,
+                    ErrorMessage = error
+                });
+                continue;
+            }
 
             entry.LastScrape = DateTime.UtcNow;
             entry.LastResponseTime = responseTimeMs;
@@ -189,6 +226,11 @@ public class TrackerScrapeService : ITrackerScrapeService
                     entry.Leechers,
                     0,
                     error);
+
+                if (!string.IsNullOrWhiteSpace(entry.Url))
+                {
+                    skippedTrackerUrls?.TryAdd(entry.Url, 0);
+                }
             }
 
             try
@@ -265,6 +307,10 @@ public class TrackerScrapeService : ITrackerScrapeService
         var torrents = _torrentService.GetAll() ?? new List<Torrent>();
         _logger.Info("Starting tracker scrape for all {0} torrents", torrents.Count);
 
+        torrents = OrderTorrentsByLeastRecentScrape(torrents);
+
+        var skippedTrackerUrls = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+
         using var cycleCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         if (CycleTimeout > TimeSpan.Zero)
         {
@@ -322,7 +368,7 @@ public class TrackerScrapeService : ITrackerScrapeService
                     return;
                 }
 
-                await ScrapeTorrentAsync(torrent.Id, cycleToken);
+                await ScrapeTorrentAsync(torrent.Id, cycleToken, skippedTrackerUrls);
                 Interlocked.Increment(ref scrapedCount);
             }
             catch (OperationCanceledException) when (cycleToken.IsCancellationRequested)
@@ -342,5 +388,56 @@ public class TrackerScrapeService : ITrackerScrapeService
                 semaphore.Release();
             }
         }
+    }
+
+    internal List<Torrent> OrderTorrentsByLeastRecentScrape(List<Torrent> torrents)
+    {
+        if (torrents == null || torrents.Count <= 1)
+        {
+            return torrents ?? new List<Torrent>();
+        }
+
+        Dictionary<int, DateTime> lastScrapes;
+        try
+        {
+            lastScrapes = (_trackerEntryService.All() ?? new List<TrackerEntry>())
+                .GroupBy(e => e.TorrentId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Min(e => e.LastScrape ?? DateTime.MinValue));
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn(ex, "Failed to load tracker entries for scrape ordering; using torrent id order");
+            return torrents;
+        }
+
+        return torrents
+            .OrderBy(t => lastScrapes.TryGetValue(t.Id, out var lastScrape) ? lastScrape : DateTime.MinValue)
+            .ThenBy(t => t.Id)
+            .ToList();
+    }
+
+    internal static bool ShouldDeferScrapeFailure(string failureReason, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return true;
+        }
+
+        if (string.IsNullOrWhiteSpace(failureReason))
+        {
+            return false;
+        }
+
+        return failureReason.Contains("scrape deferred", StringComparison.OrdinalIgnoreCase) ||
+            failureReason.Contains("VPN outage", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ShouldSkipTrackerUrl(string trackerUrl, ConcurrentDictionary<string, byte> skippedTrackerUrls)
+    {
+        return !string.IsNullOrWhiteSpace(trackerUrl) &&
+            skippedTrackerUrls != null &&
+            skippedTrackerUrls.ContainsKey(trackerUrl);
     }
 }

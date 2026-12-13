@@ -440,4 +440,158 @@ public class TrackerScrapeServiceTests
         var canceledCount = await _service.ScrapeAllTorrentsAsync(cts.Token);
         Assert.That(canceledCount, Is.EqualTo(0));
     }
+
+    [Test]
+    public async Task ScrapeAllTorrentsAsync_prioritizes_torrents_that_have_never_been_scraped()
+    {
+        var torrents = Enumerable.Range(1, 4)
+            .Select(i => new Torrent { Id = i, Name = $"Torrent {i}", InfoHash = $"{i:x40}" })
+            .ToList();
+        var entries = torrents.Select(t => new TrackerEntry
+        {
+            Id = t.Id * 10,
+            TorrentId = t.Id,
+            Url = $"http://tracker.example.com/{t.Id}",
+            Enabled = true,
+            LastScrape = t.Id <= 2 ? DateTime.UtcNow : null
+        }).ToList();
+
+        _torrentService.GetAll().Returns(torrents);
+        _trackerEntryService.All().Returns(entries);
+        foreach (var torrent in torrents)
+        {
+            _torrentService.Get(torrent.Id).Returns(torrent);
+            _trackerEntryService.GetByTorrentId(torrent.Id).Returns(entries.Where(e => e.TorrentId == torrent.Id).ToList());
+        }
+
+        var scrapedIds = new List<int>();
+        _multiTracker.ScrapeAsync(Arg.Any<TrackerEntry>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(callInfo =>
+            {
+                lock (scrapedIds)
+                {
+                    scrapedIds.Add(callInfo.ArgAt<TrackerEntry>(0).TorrentId);
+                }
+
+                return new TrackerScrapeResponse { Success = true, Complete = 1 };
+            });
+
+        _service.MaxConcurrentTorrents = 1;
+        await _service.ScrapeAllTorrentsAsync();
+
+        Assert.That(scrapedIds.Take(2), Is.EqualTo(new[] { 3, 4 }));
+    }
+
+    [Test]
+    public async Task ScrapeAllTorrentsAsync_skips_tracker_urls_that_already_failed_in_the_same_cycle()
+    {
+        const string deadUrl = "udp://127.0.0.1:19484/announce";
+        var torrents = Enumerable.Range(1, 3)
+            .Select(i => new Torrent { Id = i, Name = $"Torrent {i}", InfoHash = $"{i:x40}" })
+            .ToList();
+        var entries = torrents.Select(t => new TrackerEntry
+        {
+            Id = t.Id * 10,
+            TorrentId = t.Id,
+            Url = deadUrl,
+            Enabled = true,
+            ConsecutiveFailures = 0,
+            Status = TrackerStatus.Working
+        }).ToList();
+
+        _torrentService.GetAll().Returns(torrents);
+        _trackerEntryService.All().Returns(entries);
+        foreach (var torrent in torrents)
+        {
+            _torrentService.Get(torrent.Id).Returns(torrent);
+            _trackerEntryService.GetByTorrentId(torrent.Id).Returns(entries.Where(e => e.TorrentId == torrent.Id).ToList());
+        }
+
+        var scrapeCalls = 0;
+        _multiTracker.ScrapeAsync(Arg.Any<TrackerEntry>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                Interlocked.Increment(ref scrapeCalls);
+                return new TrackerScrapeResponse { Success = false, FailureReason = "Connection timed out" };
+            });
+
+        _service.MaxConcurrentTorrents = 1;
+        await _service.ScrapeAllTorrentsAsync();
+
+        Assert.That(scrapeCalls, Is.EqualTo(1));
+        Assert.That(entries[0].ConsecutiveFailures, Is.EqualTo(1));
+        Assert.That(entries[1].ConsecutiveFailures, Is.EqualTo(0));
+        Assert.That(entries[2].ConsecutiveFailures, Is.EqualTo(0));
+        _trackerEntryService.Received(1).Update(entries[0]);
+        _trackerEntryService.DidNotReceive().Update(entries[1]);
+        _trackerEntryService.DidNotReceive().Update(entries[2]);
+    }
+
+    [Test]
+    public async Task ScrapeTorrentAsync_does_not_record_vpn_deferral_as_tracker_failure()
+    {
+        var torrent = new Torrent { Id = 7, Name = "VPN Torrent", InfoHash = $"{7:x40}" };
+        var entry = new TrackerEntry
+        {
+            Id = 70,
+            TorrentId = 7,
+            Url = "http://tracker.example.com/announce",
+            Enabled = true,
+            ConsecutiveFailures = 0,
+            Status = TrackerStatus.Working,
+            LastScrape = null
+        };
+        _torrentService.Get(7).Returns(torrent);
+        _trackerEntryService.GetByTorrentId(7).Returns(new List<TrackerEntry> { entry });
+        _multiTracker.ScrapeAsync(entry, torrent.InfoHash, Arg.Any<CancellationToken>())
+            .Returns(new TrackerScrapeResponse { Success = false, FailureReason = "VPN outage: scrape deferred" });
+
+        var result = await _service.ScrapeTorrentAsync(7);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(entry.ConsecutiveFailures, Is.EqualTo(0));
+        Assert.That(entry.Status, Is.EqualTo(TrackerStatus.Working));
+        Assert.That(entry.LastScrape, Is.Null);
+        _trackerEntryService.DidNotReceive().Update(entry);
+        _trackerMetricService.DidNotReceive().RecordScrape(
+            Arg.Any<string>(),
+            Arg.Any<long>(),
+            Arg.Any<bool>(),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<int>(),
+            Arg.Any<string>());
+    }
+
+    [Test]
+    public async Task ScrapeTorrentAsync_does_not_record_cancellation_as_tracker_failure()
+    {
+        var torrent = new Torrent { Id = 8, Name = "Cancel Torrent", InfoHash = $"{8:x40}" };
+        var entry = new TrackerEntry
+        {
+            Id = 80,
+            TorrentId = 8,
+            Url = "udp://tracker.example.com:1337/announce",
+            Enabled = true,
+            ConsecutiveFailures = 2,
+            Status = TrackerStatus.Working,
+            LastScrape = null
+        };
+        _torrentService.Get(8).Returns(torrent);
+        _trackerEntryService.GetByTorrentId(8).Returns(new List<TrackerEntry> { entry });
+
+        using var cts = new CancellationTokenSource();
+        _multiTracker.ScrapeAsync(entry, torrent.InfoHash, cts.Token)
+            .Returns(_ =>
+            {
+                cts.Cancel();
+                return new TrackerScrapeResponse { Success = false, FailureReason = "The operation was canceled." };
+            });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _service.ScrapeTorrentAsync(8, cts.Token));
+        Assert.That(entry.ConsecutiveFailures, Is.EqualTo(2));
+        Assert.That(entry.Status, Is.EqualTo(TrackerStatus.Working));
+        Assert.That(entry.LastScrape, Is.Null);
+        _trackerEntryService.DidNotReceive().Update(entry);
+    }
 }

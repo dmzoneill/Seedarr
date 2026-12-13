@@ -495,6 +495,10 @@ public class MultiTrackerManager : IMultiTrackerManager
             var isNetwork = IsNetworkError(response?.FailureReason);
             return (response, isNetwork);
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
             sw.Stop();
