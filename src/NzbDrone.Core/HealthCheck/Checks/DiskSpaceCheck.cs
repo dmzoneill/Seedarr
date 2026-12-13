@@ -94,7 +94,7 @@ public class DiskSpaceCheck : IHealthCheck
             {
                 foreach (var disk in diskSpaces)
                 {
-                    if (disk == null || string.IsNullOrWhiteSpace(disk.Path))
+                    if (disk == null || string.IsNullOrWhiteSpace(disk.Path) || disk.TotalSpace <= 0)
                     {
                         continue;
                     }
@@ -104,20 +104,32 @@ public class DiskSpaceCheck : IHealthCheck
                         continue;
                     }
 
+                    var matchingPaths = pathsToCheck.Where(p => PathIsOnVolume(p.Path, disk.Path)).ToList();
+                    if (matchingPaths.Count == 0)
+                    {
+                        continue;
+                    }
+
                     string role;
-                    if (string.Equals(disk.Label, "AppData", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(disk.Label, "Root Drive", StringComparison.OrdinalIgnoreCase) ||
+                        disk.Path.Equals("/") ||
+                        disk.Path.StartsWith("C:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        role = "system volume";
+                    }
+                    else if (string.Equals(disk.Label, "AppData", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(disk.Label, "Startup", StringComparison.OrdinalIgnoreCase) ||
+                        matchingPaths.Any(p => p.VolumeRole == "app data volume"))
                     {
                         role = "app data volume";
                     }
-                    else if (string.Equals(disk.Label, "Startup", StringComparison.OrdinalIgnoreCase))
-                    {
-                        role = "app data volume";
-                    }
-                    else if (!string.Equals(disk.Label, "Root Drive", StringComparison.OrdinalIgnoreCase) &&
-                        !disk.Path.Equals("/") &&
-                        !disk.Path.StartsWith("C:", StringComparison.OrdinalIgnoreCase))
+                    else if (matchingPaths.Any(p => p.VolumeRole == "download volume"))
                     {
                         role = "download volume";
+                    }
+                    else if (matchingPaths.Any(p => p.VolumeRole == "watch folder volume"))
+                    {
+                        role = "watch folder volume";
                     }
                     else
                     {
@@ -295,6 +307,25 @@ public class DiskSpaceCheck : IHealthCheck
         }
 
         return bestMatch ?? diskSpaces.FirstOrDefault(d => d.Path == "/" || d.Path.StartsWith("C:", StringComparison.OrdinalIgnoreCase)) ?? diskSpaces.FirstOrDefault();
+    }
+
+    internal static bool PathIsOnVolume(string path, string volumePath)
+    {
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(volumePath))
+        {
+            return false;
+        }
+
+        var fullPath = path.Replace('\\', '/');
+        var volume = volumePath.Replace('\\', '/');
+        if (volume == "/")
+        {
+            return fullPath.StartsWith('/');
+        }
+
+        var checkVolume = volume.EndsWith('/') ? volume : volume + "/";
+        var checkPath = fullPath.EndsWith('/') ? fullPath : fullPath + "/";
+        return checkPath.StartsWith(checkVolume, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool DriveExistsForPath(string path, List<DiskSpaceInfo> diskSpaces = null)

@@ -203,6 +203,9 @@ public class DiskSpaceCheckTest
     {
         _appFolderInfo.AppDataFolder.Returns("/var/lib/seedarr");
 
+        var configService = Substitute.For<IConfigService>();
+        configService.DefaultSavePath.Returns("/mnt/storage/movies");
+
         var diskSpaceService = Substitute.For<IDiskSpaceService>();
         diskSpaceService.GetDiskSpace().Returns(new List<DiskSpaceInfo>
         {
@@ -211,7 +214,7 @@ public class DiskSpaceCheckTest
             new() { Path = "/mnt/storage", Label = "Movies", FreeSpace = 300L * 1024 * 1024, TotalSpace = 2000L * 1024 * 1024 * 1024 },
         });
 
-        var subject = new DiskSpaceCheck(_appFolderInfo, diskSpaceService: diskSpaceService);
+        var subject = new DiskSpaceCheck(_appFolderInfo, configService, diskSpaceService);
 
         var result = subject.Check();
 
@@ -239,5 +242,26 @@ public class DiskSpaceCheckTest
 
         Assert.That(result.Type, Is.EqualTo(HealthCheckResultType.Ok));
         Assert.That(result.Source, Is.EqualTo("DiskSpace"));
+    }
+
+    [Test]
+    public void Check_should_ignore_zero_size_pseudo_filesystems_that_are_not_configured_volumes()
+    {
+        _appFolderInfo.AppDataFolder.Returns("/var/lib/seedarr");
+
+        var diskSpaceService = Substitute.For<IDiskSpaceService>();
+        diskSpaceService.GetDiskSpace().Returns(new List<DiskSpaceInfo>
+        {
+            new() { Path = "/", Label = "Root Drive", FreeSpace = 20L * 1024 * 1024 * 1024, TotalSpace = 50L * 1024 * 1024 * 1024 },
+            new() { Path = "/var/lib/seedarr", Label = "AppData", FreeSpace = 20L * 1024 * 1024 * 1024, TotalSpace = 50L * 1024 * 1024 * 1024 },
+            new() { Path = "/sys/kernel/tracing", Label = "tracefs", FreeSpace = 0, TotalSpace = 0, FileSystemType = "tracefs" },
+        });
+
+        var subject = new DiskSpaceCheck(_appFolderInfo, diskSpaceService: diskSpaceService);
+
+        var result = subject.Check();
+
+        Assert.That(result.Type, Is.EqualTo(HealthCheckResultType.Ok));
+        Assert.That(result.Message, Is.Null.Or.Empty);
     }
 }

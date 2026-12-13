@@ -885,4 +885,38 @@ public class DiskSpaceServiceTest
         Assert.That(match.Path, Is.EqualTo("/downloads"));
         Assert.That(match.FreeSpace, Is.EqualTo(100L * 1024 * 1024 * 1024));
     }
+
+    [Test]
+    public void GetDiskSpace_should_exclude_tracefs_even_when_reported_as_a_fixed_drive()
+    {
+        var tracingDrive = new DriveInfo("/sys/kernel/tracing");
+        var rootDrive = new DriveInfo("/");
+
+        _subject.DrivesProvider = () => new[] { tracingDrive, rootDrive };
+        _subject.ProcMountsProvider = () =>
+            "/dev/sda1 / ext4 rw,relatime 0 0\n" +
+            "tracefs /sys/kernel/tracing tracefs rw,relatime 0 0\n";
+
+        _subject.DriveStatsReader = drive => new DriveSpaceStats
+        {
+            FreeSpace = drive.Name.Contains("tracing") ? 0 : 20L * 1024 * 1024 * 1024,
+            TotalSpace = drive.Name.Contains("tracing") ? 0 : 50L * 1024 * 1024 * 1024,
+            VolumeLabel = drive.Name,
+            FileSystemType = drive.Name.Contains("tracing") ? "tracefs" : "ext4",
+        };
+
+        var result = _subject.GetDiskSpace(forceRefresh: true);
+
+        Assert.That(result.Any(d => d.Path.Contains("tracing", StringComparison.OrdinalIgnoreCase)), Is.False);
+        Assert.That(result.Any(d => string.Equals(d.FileSystemType, "tracefs", StringComparison.OrdinalIgnoreCase)), Is.False);
+    }
+
+    [TestCase("tracefs", "tracefs")]
+    [TestCase("none", "debugfs")]
+    [TestCase("none", "securityfs")]
+    [TestCase("none", "efivarfs")]
+    public void IsPhysicalOrNetworkDevice_should_reject_pseudo_filesystems(string device, string fsType)
+    {
+        Assert.That(DiskSpaceService.IsPhysicalOrNetworkDevice(device, fsType), Is.False);
+    }
 }
