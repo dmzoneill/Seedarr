@@ -4140,7 +4140,7 @@ public class PeerServerTest
     }
 
     [Test]
-    [CancelAfter(5000)]
+    [CancelAfter(10000)]
     public async Task Outbound_connection_in_prefer_encrypted_mode_falls_back_to_plaintext_when_mse_rejected()
     {
         var config = Substitute.For<IConfigService>();
@@ -4221,13 +4221,24 @@ public class PeerServerTest
 
         await serverTask;
 
-        // Wait for connection to be added to connection manager
-        for (var i = 0; i < 50; i++)
+        // Wait for the plaintext fallback Add. Earlier calls such as IsPeerBanned must not count.
+        var addedPlaintext = false;
+        for (var i = 0; i < 100; i++)
         {
-            if (_connectionManager.ReceivedCalls().Any()) break;
+            addedPlaintext = _connectionManager.ReceivedCalls().Any(call =>
+                call.GetMethodInfo().Name == nameof(IConnectionManager.Add) &&
+                call.GetArguments().FirstOrDefault() is PeerConnection added &&
+                !added.IsEncrypted &&
+                added.EncryptionMethod == CryptoMethod.PlainText);
+            if (addedPlaintext)
+            {
+                break;
+            }
+
             await Task.Delay(20);
         }
 
+        Assert.That(addedPlaintext, Is.True, "plaintext fallback connection was not added");
         _connectionManager.Received(1).Add(Arg.Is<PeerConnection>(c => !c.IsEncrypted && c.EncryptionMethod == CryptoMethod.PlainText));
         _peerDiscovery.Received(1).MarkAttempted(infoHash, candidate.Ip, candidate.Port, true);
 
