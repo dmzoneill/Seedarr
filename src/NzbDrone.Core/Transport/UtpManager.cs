@@ -26,7 +26,7 @@ public interface IUtpManager
     void StopListener();
 }
 
-public class UtpManager : BackgroundService, IUtpManager, IHandle<VpnKillSwitchTriggeredEvent>, IHandle<VpnInterfaceRestoredEvent>, IHandle<VpnRestoredEvent>
+public class UtpManager : BackgroundService, IUtpManager, IHandle<VpnKillSwitchTriggeredEvent>, IHandle<VpnInterfaceRestoredEvent>, IHandle<VpnRestoredEvent>, IHandle<ConfigSavedEvent>
 {
     private readonly IConfigService _configService;
     private readonly IVpnKillSwitchService _vpnKillSwitchService;
@@ -38,6 +38,7 @@ public class UtpManager : BackgroundService, IUtpManager, IHandle<VpnKillSwitchT
     private CancellationTokenSource _listenerCts;
     private UdpClient _listener;
     private bool _isVpnDropped;
+    private int _boundPort;
 
     public event Action<IUtpConnection> OnConnectionAccepted;
 
@@ -101,6 +102,26 @@ public class UtpManager : BackgroundService, IUtpManager, IHandle<VpnKillSwitchT
     public void Handle(VpnRestoredEvent message)
     {
         OnVpnRestored(message?.InterfaceName);
+    }
+
+    public void Handle(ConfigSavedEvent message)
+    {
+        if (!_configService.UtpEnabled)
+        {
+            if (_listener != null)
+            {
+                StopListener();
+            }
+
+            return;
+        }
+
+        var configuredPort = _configService.ListeningPort;
+        if (_boundPort > 0 && configuredPort > 0 && configuredPort != _boundPort)
+        {
+            _logger.Info("Listening port changed from {0} to {1}. Rebinding uTP listener.", _boundPort, configuredPort);
+            TriggerRebind();
+        }
     }
 
     private void OnVpnDropped(string iface)
@@ -354,6 +375,7 @@ public class UtpManager : BackgroundService, IUtpManager, IHandle<VpnKillSwitchT
                 linkedToken = _listenerCts.Token;
             }
 
+            _boundPort = listenPort;
             _logger.Info("uTP manager listening on port {0}", listenPort);
 
             try

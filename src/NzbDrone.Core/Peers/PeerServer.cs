@@ -467,6 +467,13 @@ public class PeerServer : BackgroundService, IDisposable, IPeerServer, IHandle<V
     public void Handle(ConfigSavedEvent message)
     {
         ApplyConnectionLimits();
+
+        var configuredPort = _configService.ListeningPort;
+        if (configuredPort > 0 && ListeningPort > 0 && configuredPort != ListeningPort)
+        {
+            _logger.Info("Listening port changed from {0} to {1}. Rebinding peer listener.", ListeningPort, configuredPort);
+            TriggerRebind();
+        }
     }
 
     public void Handle(VpnInterfaceRestoredEvent message)

@@ -112,6 +112,30 @@ public class UtpManagerTest
         Assert.That(_subject.TcpFallbackEnabled, Is.True);
     }
 
+    [Test]
+    public void Handle_ConfigSavedEvent_rebinding_when_listening_port_changes()
+    {
+        typeof(UtpManager).GetField("_boundPort", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(_subject, 6881);
+        _configService.ListeningPort.Returns(18981);
+
+        _subject.Handle(new ConfigSavedEvent());
+
+        var signal = (SemaphoreSlim)typeof(UtpManager).GetField("_rebindSignal", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_subject)!;
+        Assert.That(signal.CurrentCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void Handle_ConfigSavedEvent_does_not_rebind_when_listening_port_is_unchanged()
+    {
+        typeof(UtpManager).GetField("_boundPort", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(_subject, 6881);
+        _configService.ListeningPort.Returns(6881);
+
+        _subject.Handle(new ConfigSavedEvent());
+
+        var signal = (SemaphoreSlim)typeof(UtpManager).GetField("_rebindSignal", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(_subject)!;
+        Assert.That(signal.CurrentCount, Is.EqualTo(0));
+    }
+
     // --- CreateConnection tests ---
 
     [Test]
