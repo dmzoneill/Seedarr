@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.26](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.26) - 2026-12-13
+
+### 🔧 Maintenance & Improvements
+- Publish advertised automation events from real pause and start paths (#1490)
+
 ## [v3.0.25](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.25) - 2026-12-13
 
 ### 🔧 Maintenance & Improvements
