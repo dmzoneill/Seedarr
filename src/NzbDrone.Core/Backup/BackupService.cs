@@ -435,8 +435,8 @@ public class BackupService : IBackupService
     private static bool IsManagedBackupFileName(string fileName)
     {
         return !string.IsNullOrWhiteSpace(fileName)
-               && fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
-               && fileName.StartsWith(ManagedBackupFilePrefix, StringComparison.OrdinalIgnoreCase);
+            && fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+            && fileName.StartsWith(ManagedBackupFilePrefix, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void EnsureManagedBackupFileName(string fileName)
