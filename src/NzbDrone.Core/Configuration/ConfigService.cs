@@ -455,8 +455,14 @@ public class ConfigService : IConfigService
     public string UiTheme => GetValue("UiTheme", ThemeStyle);
     public string UiAccent => GetValue("UiAccent", ColorScheme);
     public bool CsrfProtectionEnabled => GetValueBoolean("CsrfProtectionEnabled", true);
-    public bool HostHeaderValidationEnabled => GetValueBoolean("HostHeaderValidationEnabled", false);
-    public string AllowedHosts => GetValue("AllowedHosts", "");
+    public bool HostHeaderValidationEnabled =>
+        GetValueBoolean("HostHeaderValidationEnabled", false) ||
+        string.Equals(Environment.GetEnvironmentVariable("SEEDARR__HOST_HEADER_VALIDATION_ENABLED"), "true", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Environment.GetEnvironmentVariable("SEEDARR_HOST_HEADER_VALIDATION_ENABLED"), "true", StringComparison.OrdinalIgnoreCase);
+    public string AllowedHosts =>
+        Environment.GetEnvironmentVariable("SEEDARR__ALLOWED_HOSTS") ??
+        Environment.GetEnvironmentVariable("SEEDARR_ALLOWED_HOSTS") ??
+        GetValue("AllowedHosts", "");
     public string WebhookBaseUrl => GetValue("WebhookBaseUrl", "");
     public string UrlBase => GetValue("UrlBase", string.Empty);
 
