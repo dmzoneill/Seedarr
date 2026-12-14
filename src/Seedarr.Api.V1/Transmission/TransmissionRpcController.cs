@@ -1191,7 +1191,9 @@ public class TransmissionRpcController : ControllerBase, IHandle<TorrentDeletedE
     {
         var targetPath = request.Arguments != null && request.Arguments.TryGetValue("path", out var p) ? p.GetString() : (_configService?.WatchFolderPath ?? "/downloads");
         var localPath = !string.IsNullOrWhiteSpace(targetPath) ? RemapRemoteToLocal(targetPath) : (_configService?.WatchFolderPath ?? "/downloads");
-        var freeBytes = GetFreeDiskSpace(localPath);
+        var freeBytes = _configService?.SimulationStorageMode == true
+            ? 100L * 1024 * 1024 * 1024 * 1024
+            : GetFreeDiskSpace(localPath);
 
         return Ok(new TransmissionRpcResponse
         {

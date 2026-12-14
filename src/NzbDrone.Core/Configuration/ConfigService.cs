@@ -207,6 +207,7 @@ public interface IConfigService
 
     // Simulation
     bool SimulationModeEnabled { get; }
+    bool SimulationStorageMode { get; }
     bool ClientBehaviorEngineEnabled { get; }
     string PrimaryClient { get; }
     double BehaviorVariation { get; }
@@ -686,6 +687,10 @@ public class ConfigService : IConfigService
 
     // Simulation
     public bool SimulationModeEnabled => GetValueBoolean("SimulationModeEnabled", false);
+    public bool SimulationStorageMode =>
+        GetValueBoolean("SimulationStorageMode", false) ||
+        string.Equals(Environment.GetEnvironmentVariable("SEEDARR__SIMULATION_STORAGE_MODE"), "true", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Environment.GetEnvironmentVariable("SEEDARR_SIMULATION_STORAGE_MODE"), "true", StringComparison.OrdinalIgnoreCase);
     public bool ClientBehaviorEngineEnabled => GetValueBoolean("ClientBehaviorEngineEnabled", true);
     public string PrimaryClient => GetValue("PrimaryClient", "qBittorrent");
     public double BehaviorVariation => GetValueDouble("BehaviorVariation", 0.3);

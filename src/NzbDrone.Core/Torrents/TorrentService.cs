@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Core.Datastore;
 using NzbDrone.Core.Datastore.Events;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.DiskSpace;
 using NzbDrone.Core.Exceptions;
 using NzbDrone.Core.Hnr;
@@ -65,6 +66,7 @@ public class TorrentService : ITorrentService,
     private readonly Lazy<IFastResumeService> _fastResumeService;
     private readonly IHnrPolicyGate _hnrPolicyGate;
     private readonly IDownloadHistoryService _downloadHistoryService;
+    private readonly IConfigService _configService;
     private readonly object _sortOrderLock = new();
     private readonly Logger _logger;
 
@@ -134,7 +136,8 @@ public class TorrentService : ITorrentService,
         ITorrentEventLogService torrentEventLogService = null,
         Lazy<IFastResumeService> fastResumeService = null,
         IHnrPolicyGate hnrPolicyGate = null,
-        IDownloadHistoryService downloadHistoryService = null)
+        IDownloadHistoryService downloadHistoryService = null,
+        IConfigService configService = null)
     {
         _repository = repository;
         _torrentFileService = torrentFileService;
@@ -149,6 +152,7 @@ public class TorrentService : ITorrentService,
         _fastResumeService = fastResumeService;
         _hnrPolicyGate = hnrPolicyGate;
         _downloadHistoryService = downloadHistoryService;
+        _configService = configService;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -908,7 +912,7 @@ public class TorrentService : ITorrentService,
 
     public void ValidateDiskSpaceForTorrent(Torrent torrent)
     {
-        if (torrent == null || DiskSpaceService == null)
+        if (torrent == null || DiskSpaceService == null || _configService?.SimulationStorageMode == true)
         {
             return;
         }

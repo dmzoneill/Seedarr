@@ -2169,7 +2169,9 @@ public class QBittorrentApiController : ControllerBase, IActionFilter
             var totalDl = torrents.Sum(t => t.Downloaded);
             var totalUl = torrents.Sum(t => t.Uploaded);
             var globalRatio = totalDl > 0 ? (double)totalUl / totalDl : 0.0;
-            var freeSpace = GetFreeDiskSpace(localDefaultPath);
+            var freeSpace = _configService?.SimulationStorageMode == true
+                ? 100L * 1024 * 1024 * 1024 * 1024
+                : GetFreeDiskSpace(localDefaultPath);
 
             var serverState = new
             {

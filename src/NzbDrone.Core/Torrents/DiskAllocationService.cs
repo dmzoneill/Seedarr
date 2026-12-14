@@ -38,6 +38,12 @@ public class DiskAllocationService : IDiskAllocationService
     {
         ArgumentNullException.ThrowIfNull(torrent);
 
+        if (_configService?.SimulationStorageMode == true)
+        {
+            _logger.Debug("Simulation storage mode is enabled; skipping disk preallocation for torrent '{0}'", torrent.Name);
+            return;
+        }
+
         var mode = _configService?.PreallocationMode ?? PreallocationMode.Sparse;
         if (mode == PreallocationMode.None)
         {

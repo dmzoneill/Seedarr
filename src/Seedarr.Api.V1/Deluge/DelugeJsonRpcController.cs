@@ -1109,6 +1109,11 @@ public class DelugeJsonRpcController : ControllerBase
 
     private long GetAvailableFreeSpace(string path = null)
     {
+        if (_configService?.SimulationStorageMode == true)
+        {
+            return 100L * 1024 * 1024 * 1024 * 1024;
+        }
+
         var targetPath = path;
         if (!string.IsNullOrWhiteSpace(targetPath))
         {

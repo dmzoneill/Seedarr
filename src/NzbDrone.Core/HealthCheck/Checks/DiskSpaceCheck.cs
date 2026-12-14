@@ -45,6 +45,11 @@ public class DiskSpaceCheck : IHealthCheck
 
     public HealthCheckResult Check()
     {
+        if (_configService?.SimulationStorageMode == true)
+        {
+            return HealthCheckResult.Ok("DiskSpace");
+        }
+
         try
         {
             var pathsToCheck = new List<(string Path, string VolumeRole)>();
