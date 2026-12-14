@@ -141,6 +141,7 @@ export interface IngestionOptions {
   paused?: boolean;
   sequentialDownload?: boolean;
   firstLastPiecePrio?: boolean;
+  forceComplete?: boolean;
 }
 
 export type AddTorrentInput =
@@ -402,6 +403,8 @@ export function useAddTorrent() {
             "firstLastPiecePrio",
             String(input.firstLastPiecePrio),
           );
+        if (input.forceComplete !== undefined)
+          formData.append("forceComplete", String(input.forceComplete));
         return apiClient.postForm<AddTorrentResult>(
           "/torrent/upload",
           formData,
@@ -413,6 +416,7 @@ export function useAddTorrent() {
         savePath: input.savePath,
         sequentialDownload: input.sequentialDownload,
         firstLastPiecePrio: input.firstLastPiecePrio,
+        forceCompleted: input.forceComplete,
         status: input.paused ? "Paused" : undefined,
       });
     },

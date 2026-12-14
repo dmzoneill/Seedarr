@@ -104,7 +104,7 @@ public class AddTorrentCommandExecutor : IExecute<AddTorrentCommand>
             SavePath = ResolveSavePath(),
             DateAdded = DateTime.UtcNow,
             Progress = command.Progress ?? 0.0,
-            ForceCompleted = command.ForceCompleted ?? false
+            ForceCompleted = command.ForceCompleted ?? _configService.ForceCompleteOnAdd
         };
 
         var initialStatus = TorrentStatus.Stopped;

@@ -205,6 +205,8 @@ public interface IConfigService
     string DhtBootstrapNodes { get; set; }
     string DhtNodeIdHex { get; set; }
 
+    bool ForceCompleteOnAdd { get; }
+
     // Simulation
     bool SimulationModeEnabled { get; }
     bool SimulationStorageMode { get; }
@@ -690,6 +692,8 @@ public class ConfigService : IConfigService
         get => GetValue("DhtNodeIdHex", string.Empty);
         set => SaveConfigDictionary(new Dictionary<string, object> { { "DhtNodeIdHex", value } }, false);
     }
+
+    public bool ForceCompleteOnAdd => GetValueBoolean("ForceCompleteOnAdd", false);
 
     // Simulation
     public bool SimulationModeEnabled => GetValueBoolean("SimulationModeEnabled", false);

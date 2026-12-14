@@ -14,6 +14,7 @@ public class BitTorrentConfigResource : RestResource
     public int AnnounceIntervalSeconds { get; set; }
     public int MinAnnounceIntervalSeconds { get; set; }
     public int ScrapeIntervalSeconds { get; set; }
+    public bool ForceCompleteOnAdd { get; set; }
 
     // Lifecycle Scripts
     public string OnDownloadCompleteScript { get; set; }
@@ -39,6 +40,7 @@ public static class BitTorrentConfigResourceMapper
             AnnounceIntervalSeconds = model.AnnounceIntervalSeconds,
             MinAnnounceIntervalSeconds = model.MinAnnounceIntervalSeconds,
             ScrapeIntervalSeconds = model.ScrapeIntervalSeconds,
+            ForceCompleteOnAdd = model.ForceCompleteOnAdd,
             OnDownloadCompleteScript = model.OnDownloadCompleteScript,
             OnSeedGoalReachedScript = model.OnSeedGoalReachedScript,
             ScriptTorrentDoneFilename = model.ScriptTorrentDoneFilename,

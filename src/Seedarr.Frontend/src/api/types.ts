@@ -536,6 +536,7 @@ export interface BitTorrentConfig {
   announceIntervalSeconds: number;
   minAnnounceIntervalSeconds: number;
   scrapeIntervalSeconds: number;
+  forceCompleteOnAdd: boolean;
 
   // Swarm & Scripts
   onDownloadCompleteScript?: string;

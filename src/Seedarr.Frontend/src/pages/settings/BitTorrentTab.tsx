@@ -25,6 +25,7 @@ export function BitTorrentTab() {
     announceIntervalSeconds: 1800,
     minAnnounceIntervalSeconds: 300,
     scrapeIntervalSeconds: 900,
+    forceCompleteOnAdd: false,
   });
   const [dirty, setDirty] = useState(false);
 
@@ -157,6 +158,17 @@ export function BitTorrentTab() {
           min={60}
           suffix="seconds"
           hint="Periodic scrape frequency for seed/peer counts"
+        />
+      </SectionCard>
+      <SectionCard
+        title="Torrent Add Behavior"
+        description="Defaults applied to torrents added through API clients"
+      >
+        <Toggle
+          label="Force Complete on Add"
+          checked={form.forceCompleteOnAdd}
+          onChange={(v) => { set("forceCompleteOnAdd", v); }}
+          hint="Mark API-added torrents as complete and start them in seeding mode"
         />
       </SectionCard>
     </div>

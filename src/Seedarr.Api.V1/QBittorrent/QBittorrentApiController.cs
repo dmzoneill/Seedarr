@@ -849,6 +849,12 @@ public class QBittorrentApiController : ControllerBase, IActionFilter
             needsUpdate = true;
         }
 
+        if (_configService?.ForceCompleteOnAdd == true)
+        {
+            added.MarkForceCompleted();
+            needsUpdate = true;
+        }
+
         if (request.IsPaused)
         {
             added.Pause();

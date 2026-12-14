@@ -63,6 +63,7 @@ export function AddTorrentForm({
   const [startPaused, setStartPaused] = useState<boolean>(false);
   const [sequentialDownload, setSequentialDownload] = useState<boolean>(false);
   const [firstLastPiecePrio, setFirstLastPiecePrio] = useState<boolean>(false);
+  const [forceComplete, setForceComplete] = useState<boolean>(false);
 
   const activeCategoryObj = useMemo(
     () => categories?.find((c) => c.name === selectedCategory),
@@ -97,6 +98,7 @@ export function AddTorrentForm({
           paused: startPaused,
           sequentialDownload,
           firstLastPiecePrio,
+          forceComplete,
         },
         {
           onSuccess: (result: AddTorrentResult) => {
@@ -165,6 +167,7 @@ export function AddTorrentForm({
           paused: startPaused,
           sequentialDownload,
           firstLastPiecePrio,
+          forceComplete,
         },
         {
           onSuccess: () => {
@@ -490,6 +493,23 @@ export function AddTorrentForm({
                   "Prioritize First & Last Pieces",
                 )}
               </span>
+            </label>
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.4rem",
+                fontSize: "0.85rem",
+                cursor: "pointer",
+                userSelect: "none",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={forceComplete}
+                onChange={(e) => { setForceComplete(e.target.checked); }}
+              />
+              <span>✅ {t("torrents.forceCompleteOnAdd", "Force Complete")}</span>
             </label>
           </div>
         </div>

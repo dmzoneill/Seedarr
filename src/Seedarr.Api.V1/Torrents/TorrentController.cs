@@ -1382,6 +1382,12 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
                     shouldUpdate = true;
                 }
 
+                if (_configService?.ForceCompleteOnAdd == true || resource.ForceCompleted)
+                {
+                    imported.MarkForceCompleted();
+                    shouldUpdate = true;
+                }
+
                 if (string.Equals(resource.Status, "Paused", StringComparison.OrdinalIgnoreCase))
                 {
                     imported.Status = TorrentStatus.Paused;
@@ -1535,6 +1541,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
         [FromForm] string savePath = null,
         [FromForm] bool? sequentialDownload = null,
         [FromForm] bool? firstLastPiecePrio = null,
+        [FromForm] bool? forceComplete = null,
         [FromForm] bool? paused = null)
     {
         if (files == null || files.Count == 0)
@@ -1607,6 +1614,12 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
                 if (firstLastPiecePrio == true)
                 {
                     torrent.FirstLastPiecePrio = true;
+                    shouldUpdate = true;
+                }
+
+                if (forceComplete == true || _configService?.ForceCompleteOnAdd == true)
+                {
+                    torrent.MarkForceCompleted();
                     shouldUpdate = true;
                 }
 
