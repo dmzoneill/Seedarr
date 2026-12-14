@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.28](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.28) - 2026-12-14
+
+### ✨ Features
+- Add force complete on torrent add option
+
+### 🐛 Bug Fixes
+- fix(ci): satisfy StyleCop using order
+
+### 🔧 Maintenance & Improvements
+- chore(deps): refresh frontend packages
+- Support compose-managed allowed hosts
+- Allow unlimited storage in simulation mode
+
 ## [v3.0.27](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.27) - 2026-12-13
 
 ### 🔧 Maintenance & Improvements
