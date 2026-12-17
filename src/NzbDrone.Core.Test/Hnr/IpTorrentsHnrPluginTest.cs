@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
+using NSubstitute;
 using NUnit.Framework;
 using NzbDrone.Core.Hnr;
 using NzbDrone.Core.Hnr.Plugins;
+using NzbDrone.Core.Torrents;
 
 namespace NzbDrone.Core.Test.Hnr;
 
@@ -456,6 +458,81 @@ public class IpTorrentsHnrPluginTest
     }
 
     private const long DefaultRequiredSeconds = IpTorrentsHnrPlugin.DefaultRequiredHours * 3600;
+    [Test]
+    public void delete_cleared_torrents_is_disabled_by_default()
+    {
+        var field = new IpTorrentsHnrPlugin().ExtraSettingsSchema.Single(f => f.Key == "deleteClearedTorrents");
+
+        Assert.That(field.DefaultValue, Is.EqualTo("false"));
+    }
+
+    [Test]
+    public void coordinator_deletes_only_external_id_matched_requirement_met_torrent_when_enabled()
+    {
+        var plugin = new CleanupFixturePlugin();
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.Get("iptorrents").Returns(plugin);
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        var instance = new HnrPluginInstance
+        {
+            PluginId = "iptorrents",
+            ExtraSettingsJson = "{\"deleteClearedTorrents\":\"true\"}"
+        };
+        instances.GetByPluginId("iptorrents").Returns(instance);
+        var obligation = new HnrObligation { PluginId = "iptorrents", ExternalId = "6930129", TorrentId = 42 };
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("iptorrents").Returns(new List<HnrObligation> { obligation });
+        var torrent = new Torrent
+        {
+            Id = 42,
+            Name = "1923 S02 1080p BluRay x264-OFT",
+            TrackerUrl = "https://www.iptorrents.com/announce",
+            Status = TorrentStatus.Seeding
+        };
+        var torrentService = Substitute.For<ITorrentService>();
+        torrentService.GetAll().Returns(new List<Torrent> { torrent });
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrentService);
+
+        var result = coordinator.Refresh("iptorrents");
+
+        Assert.That(result.CleanupCandidates, Has.Count.EqualTo(1));
+        Assert.That(result.CleanupCandidates[0].Eligible, Is.True);
+        Assert.That(result.CleanupCandidates[0].Deleted, Is.True);
+        Assert.That(result.CleanupCandidates[0].SeedarrState, Is.EqualTo("deleted"));
+        torrentService.Received(1).Delete(42, deleteFiles: false, overrideHnr: true);
+    }
+
+    private sealed class CleanupFixturePlugin : HnrPluginBase
+    {
+        public override string Id => "iptorrents";
+        public override string DisplayName => "IPTorrents";
+        public override IReadOnlyList<string> Hosts => new[] { "iptorrents.com" };
+        public override string DefaultHnrUrl => "https://www.iptorrents.com/seeding_required.php";
+        public override HnrClearanceRule DefaultClearanceRule => HnrClearanceRule.Time(1);
+
+        public override HnrListResult FetchList(HnrPluginInstance settings, HnrDebugTrace trace)
+        {
+            return new HnrListResult { Success = true, Rows = new List<HnrRow>() };
+        }
+
+        public override HnrCleanupResult FetchCleanupList(HnrPluginInstance settings, HnrDebugTrace trace)
+        {
+            return new HnrCleanupResult
+            {
+                Success = true,
+                Rows = new List<HnrCleanupRow>
+                {
+                    new() { ExternalId = "6930129", Name = "1923 S02 1080p BluRay x264-OFT", RequirementMet = true }
+                }
+            };
+        }
+
+        protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+        {
+            return new List<HnrRow>();
+        }
+    }
+
 
     private static HnrRow ParseSeedRow(
         string seedText,
