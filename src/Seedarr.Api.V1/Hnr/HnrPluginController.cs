@@ -221,6 +221,41 @@ public class HnrPluginController : ControllerBase
         return Ok(items);
     }
 
+    [HttpGet("queue/active")]
+    [Authorize(Policy = Policies.Reader)]
+    public ActionResult<List<HnrActiveQueueItemResource>> ActiveQueue()
+    {
+        var obligations = _coordinator.GetQueue() ?? new List<HnrObligation>();
+        var items = new List<HnrActiveQueueItemResource>();
+        foreach (var plugin in _registry.GetAll())
+        {
+            var poll = _coordinator.GetLastPoll(plugin.Id);
+            if (poll?.Cleanup?.Success != true || poll.Cleanup.Rows == null)
+            {
+                continue;
+            }
+
+            var pluginObligations = obligations
+                .Where(o => string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            foreach (var row in poll.Cleanup.Rows)
+            {
+                if (row == null || string.IsNullOrWhiteSpace(row.ExternalId))
+                {
+                    continue;
+                }
+
+                var candidate = poll.CleanupCandidates?.FirstOrDefault(c =>
+                    string.Equals(c?.Row?.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase));
+                var obligation = pluginObligations.FirstOrDefault(o =>
+                    string.Equals(o.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase));
+                items.Add(ToActiveQueueItem(plugin, poll, row, candidate, obligation));
+            }
+        }
+
+        return Ok(items);
+    }
+
     private HnrPluginCatalogResource ToCatalog(IHnrPlugin plugin, HnrPluginInstance instance, IReadOnlyList<HnrObligation> queue = null)
     {
         var cookiePresent = !string.IsNullOrWhiteSpace(instance?.Cookie);
@@ -332,6 +367,89 @@ public class HnrPluginController : ControllerBase
             Rating = mapped?.Rating > 0 ? mapped.Rating : null,
             Genres = mapped?.Genres,
             Source = mapped?.ArrType
+        };
+    }
+
+    private HnrActiveQueueItemResource ToActiveQueueItem(
+        IHnrPlugin plugin,
+        HnrPollResult poll,
+        HnrCleanupRow row,
+        HnrCleanupCandidateResource candidate,
+        HnrObligation obligation)
+    {
+        var torrentId = candidate?.TorrentId ?? obligation?.TorrentId;
+        Torrent torrent = null;
+        if (torrentId.HasValue)
+        {
+            try
+            {
+                torrent = _torrents?.Get(torrentId.Value);
+            }
+            catch
+            {
+                torrent = null;
+            }
+        }
+
+        var media = torrentId.HasValue ? _media?.GetMetadata(torrentId.Value) : null;
+        var mapped = media == null ? null : Seedarr.Api.V1.MediaCover.MediaMetadataResourceMapper.ToResource(media, _config?.UrlBase);
+        if (mapped != null && !TorrentMediaTitle.Matches(torrent?.Name ?? row.Name, mapped.Title))
+        {
+            mapped = null;
+        }
+
+        var requirementLabel = string.IsNullOrWhiteSpace(row.RequirementLabel)
+            ? (row.RequirementMet ? "Requirement met" : "Unknown")
+            : row.RequirementLabel;
+        var localState = candidate?.SeedarrState;
+        if (string.IsNullOrWhiteSpace(localState) && obligation != null)
+        {
+            localState = obligation.StateEnum.ToString();
+        }
+
+        return new HnrActiveQueueItemResource
+        {
+            Id = obligation?.Id ?? 0,
+            QueueKey = $"{plugin.Id}:{row.ExternalId}",
+            IsActive = true,
+            PluginId = plugin.Id,
+            Name = row.Name,
+            TorrentId = torrentId,
+            State = row.RequirementMet ? "RequirementMet" : "RequirementRemaining",
+            RemainingSeedSeconds = 0,
+            RemainingLabel = requirementLabel,
+            RequiredSeedSeconds = plugin.DefaultClearanceRule?.RequiredSeedSeconds ?? 0,
+            Ratio = torrent?.Ratio,
+            LastActionAt = obligation?.LastActionAt,
+            LastSyncedAt = poll.Trace?.FinishedAt ?? DateTime.UtcNow,
+            PluginDisplayName = plugin.DisplayName,
+            PluginFaviconUrl = HnrSiteUrl.FaviconApiPath(plugin.Id, _config?.UrlBase),
+            TrackerHost = plugin.Hosts?.FirstOrDefault(),
+            ExternalId = row.ExternalId,
+            InfoHash = torrent?.InfoHash ?? row.InfoHash ?? obligation?.InfoHash,
+            TorrentStatus = torrent?.Status.ToString(),
+            Category = torrent?.Category ?? torrent?.Label,
+            SizeBytes = torrent?.TotalSize,
+            Uploaded = torrent?.Uploaded,
+            Downloaded = torrent?.Downloaded,
+            TorrentRatio = torrent?.Ratio,
+            SeedingTime = torrent?.SeedingTime,
+            Progress = null,
+            PosterUrl = mapped?.PosterUrl,
+            FanartUrl = mapped?.BackdropUrl,
+            MediaTitle = mapped?.Title,
+            Year = mapped?.Year > 0 ? mapped.Year : null,
+            Overview = mapped?.Overview,
+            Rating = mapped?.Rating > 0 ? mapped.Rating : null,
+            Genres = mapped?.Genres,
+            Source = mapped?.ArrType,
+            TrackerStatus = row.Status,
+            RequirementLabel = requirementLabel,
+            RequirementMet = row.RequirementMet,
+            LocalState = localState ?? "Unmatched",
+            MatchReason = candidate?.MatchReason,
+            CleanupEligible = candidate?.Eligible == true,
+            BlockedReason = candidate?.BlockedReason
         };
     }
 

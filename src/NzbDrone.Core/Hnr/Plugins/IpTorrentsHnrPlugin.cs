@@ -707,7 +707,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
 
             var status = NormalizeName(row?.QuerySelector("td[data-label='Status']")?.TextContent);
             var requirementCell = row?.QuerySelector("td[data-label='Seeding']");
-            var requirementLabel = NormalizeName(requirementCell?.TextContent);
+            var requirementLabel = NormalizeRequirementLabel(requirementCell?.TextContent);
             var requirementMet = requirementLabel?.Contains("Requirement met", StringComparison.OrdinalIgnoreCase) == true;
 
             rows.Add(new HnrCleanupRow
@@ -722,6 +722,24 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
 
         return rows;
+    }
+
+    private static string NormalizeRequirementLabel(string label)
+    {
+        var normalized = NormalizeName(label);
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return normalized;
+        }
+
+        const string marker = "Requirement met";
+        var markerIndex = normalized.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        if (markerIndex > 0 && !char.IsWhiteSpace(normalized[markerIndex - 1]))
+        {
+            normalized = normalized.Insert(markerIndex, " ");
+        }
+
+        return normalized;
     }
 
     protected static int ParseLastActivePage(string html, Uri baseUri)

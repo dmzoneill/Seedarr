@@ -184,7 +184,7 @@ public class IpTorrentsHnrPluginTest
         Assert.That(rows[0].Name, Is.EqualTo("1923 S02 1080p BluRay x264-OFT"));
         Assert.That(rows[0].Status, Is.EqualTo("Seeding"));
         Assert.That(rows[0].RequirementMet, Is.True);
-        Assert.That(rows[0].RequirementLabel, Does.Contain("Requirement met"));
+        Assert.That(rows[0].RequirementLabel, Is.EqualTo("13 days Requirement met"));
         Assert.That(rows[1].ExternalId, Is.EqualTo("7925480"));
         Assert.That(rows[1].Name, Is.EqualTo("[Knight-Subs] Bleach Thousand-Year Blood War - E47v2 - THE END 2"));
         Assert.That(rows[1].RequirementMet, Is.False);

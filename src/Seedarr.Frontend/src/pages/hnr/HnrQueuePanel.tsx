@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { useHnrPlugins, useHnrQueue, type HnrQueueItem } from "../../api/hnr";
+import {
+  useHnrActiveQueue,
+  useHnrPlugins,
+  type HnrActiveQueueItem,
+} from "../../api/hnr";
 import MediaArtwork from "../../components/MediaArtwork";
 import { TableIcon, GridIcon } from "../../components/icons/UIIcons";
 import { formatBytes } from "../../utils/formatters";
@@ -9,7 +13,6 @@ import {
   formatAgo,
   formatRatioTarget,
   readHnrView,
-  remainingPercent,
   stateBadgeClass,
   writeHnrView,
   type HnrViewMode,
@@ -29,12 +32,20 @@ function stateLabel(state: string): string {
       return "Needs review";
     case "CleanupPending":
       return "Ready to remove";
+    case "ready to remove":
+      return "Ready to remove";
+    case "needs review":
+      return "Needs review";
+    case "missing":
+      return "Missing local torrent";
+    case "Unmatched":
+      return "Not matched";
     default:
       return state;
   }
 }
 
-function displayTitle(item: HnrQueueItem): string {
+function displayTitle(item: HnrActiveQueueItem): string {
   const title = item.mediaTitle || item.name;
   return item.year ? `${title} (${item.year})` : title;
 }
@@ -43,7 +54,7 @@ function QueueMeta({
   item,
   compact = false,
 }: {
-  item: HnrQueueItem;
+  item: HnrActiveQueueItem;
   compact?: boolean;
 }) {
   const title = displayTitle(item);
@@ -76,21 +87,22 @@ function QueueMeta({
   );
 }
 
-function RemainingBar({ item }: { item: HnrQueueItem }) {
-  const pct = remainingPercent(
-    item.progress,
-    item.remainingSeedSeconds,
-    item.requiredSeedSeconds,
-  );
+function RequirementStatus({ item }: { item: HnrActiveQueueItem }) {
+  const pct = item.requirementMet ? 100 : 0;
   return (
     <div className="hnr-remaining">
-      <div className="hnr-remaining-bar" title={`${pct}% seeded`}>
+      <div
+        className="hnr-remaining-bar"
+        title={item.requirementLabel || "Requirement status unknown"}
+      >
         <div
           className={`hnr-remaining-fill${pct >= 100 ? " complete" : ""}`}
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span className="hnr-remaining-label">{item.remainingLabel}</span>
+      <span className="hnr-remaining-label">
+        {item.requirementLabel || "Unknown"}
+      </span>
     </div>
   );
 }
@@ -98,12 +110,15 @@ function RemainingBar({ item }: { item: HnrQueueItem }) {
 export function HnrQueuePanel() {
   const navigate = useNavigate();
   const { data: plugins } = useHnrPlugins();
-  const { data: queue, isLoading } = useHnrQueue();
+  const { data: queue, isLoading } = useHnrActiveQueue();
   const [view, setView] = useState<HnrViewMode>(() =>
     readHnrView(VIEW_KEY, "list"),
   );
   const pluginList = Array.isArray(plugins) ? plugins : [];
-  const items = useMemo(() => (Array.isArray(queue) ? queue : []), [queue]);
+  const items = useMemo(
+    () => (Array.isArray(queue) ? queue : []),
+    [queue],
+  );
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
@@ -112,12 +127,10 @@ export function HnrQueuePanel() {
 
   const totals = useMemo(() => {
     return {
-      queue: items.length,
-      missing: items.filter(
-        (item) => item.state === "Missing" || item.state === "FilesMissing",
-      ).length,
-      locked: items.filter((item) => item.state === "Obligated").length,
-      cleanup: items.filter((item) => item.state === "CleanupPending").length,
+      active: items.length,
+      met: items.filter((item) => item.requirementMet).length,
+      remaining: items.filter((item) => !item.requirementMet).length,
+      cleanup: items.filter((item) => item.cleanupEligible).length,
     };
   }, [items]);
 
@@ -145,9 +158,9 @@ export function HnrQueuePanel() {
           <p
             style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
           >
-            {totals.queue} obligated · {totals.locked} locked · {totals.missing}{" "}
-            missing · {totals.cleanup} ready to remove. Added torrents stay on the Torrents page. This list is the
-            tracker HnR page until the row disappears.
+            {totals.active} active · {totals.met} requirement met · {totals.remaining}{" "}
+            days remaining · {totals.cleanup} ready to remove. This mirrors the
+            tracker active torrents page. Added torrents stay on the Torrents page.
           </p>
         </div>
         <div className="view-toggle">
@@ -177,9 +190,8 @@ export function HnrQueuePanel() {
       ) : items.length === 0 ? (
         <div className="card">
           <p>
-            No obligated torrents in the queue. Enable a plugin, paste a site
-            cookie, then Refresh. Torrents the plugin already added are on the
-            Torrents page.
+            No active tracker rows are available. Enable a plugin, paste a site
+            cookie, then Refresh.
           </p>
         </div>
       ) : view === "list" ? (
@@ -190,7 +202,8 @@ export function HnrQueuePanel() {
                 <th className="hnr-table-poster"></th>
                 <th>Title</th>
                 <th>Tracker</th>
-                <th>Remaining</th>
+                <th>Requirement</th>
+                <th>Local status</th>
                 <th>Ratio</th>
                 <th>Last action</th>
                 <th>Status</th>
@@ -199,7 +212,7 @@ export function HnrQueuePanel() {
             <tbody>
               {items.map((item) => (
                 <tr
-                  key={item.id}
+                  key={item.queueKey}
                   onClick={() => {
                     if (item.torrentId) {
                       navigate(`/torrents?select=${item.torrentId}`);
@@ -234,7 +247,12 @@ export function HnrQueuePanel() {
                     </div>
                   </td>
                   <td>
-                    <RemainingBar item={item} />
+                    <RequirementStatus item={item} />
+                  </td>
+                  <td>
+                    <span className={stateBadgeClass(item.localState || "Unmatched")}>
+                      {stateLabel(item.localState || "Unmatched")}
+                    </span>
                   </td>
                   <td>
                     {formatRatioTarget(
@@ -247,7 +265,7 @@ export function HnrQueuePanel() {
                   </td>
                   <td>
                     <span className={stateBadgeClass(item.state)}>
-                      {stateLabel(item.state)}
+                      {item.trackerStatus || "Unknown"}
                     </span>
                   </td>
                 </tr>
@@ -259,7 +277,7 @@ export function HnrQueuePanel() {
         <div className="hnr-card-grid">
           {items.map((item) => (
             <button
-              key={item.id}
+              key={item.queueKey}
               type="button"
               className="card hnr-card"
               onClick={() => {
@@ -288,11 +306,13 @@ export function HnrQueuePanel() {
                 {item.overview ? (
                   <p className="hnr-card-overview">{item.overview}</p>
                 ) : null}
-                <RemainingBar item={item} />
+                <RequirementStatus item={item} />
                 <div className="hnr-card-meta">
                   <span className={stateBadgeClass(item.state)}>
-                    {stateLabel(item.state)}
+                    {stateLabel(item.localState || "Unmatched")}
                   </span>
+                  {" · "}
+                  {item.trackerStatus || "Unknown"}
                   {" · "}
                   {formatRatioTarget(
                     item.ratio ?? item.torrentRatio,

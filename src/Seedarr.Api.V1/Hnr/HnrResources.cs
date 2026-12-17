@@ -272,3 +272,24 @@ public class HnrQueueItemResource
 
     public string Source { get; set; }
 }
+
+public class HnrActiveQueueItemResource : HnrQueueItemResource
+{
+    public string QueueKey { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public string TrackerStatus { get; set; }
+
+    public string RequirementLabel { get; set; }
+
+    public bool RequirementMet { get; set; }
+
+    public string LocalState { get; set; }
+
+    public string MatchReason { get; set; }
+
+    public bool CleanupEligible { get; set; }
+
+    public string BlockedReason { get; set; }
+}

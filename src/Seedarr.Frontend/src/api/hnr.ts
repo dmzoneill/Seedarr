@@ -208,6 +208,18 @@ export interface HnrQueueItem {
   source?: string | null;
 }
 
+export interface HnrActiveQueueItem extends HnrQueueItem {
+  queueKey: string;
+  isActive: boolean;
+  trackerStatus?: string | null;
+  requirementLabel?: string | null;
+  requirementMet: boolean;
+  localState?: string | null;
+  matchReason?: string | null;
+  cleanupEligible: boolean;
+  blockedReason?: string | null;
+}
+
 export function useHnrPlugins() {
   return useQuery({
     queryKey: ["hnr", "plugins"],
@@ -256,5 +268,13 @@ export function useHnrQueue() {
   return useQuery({
     queryKey: ["hnr", "queue"],
     queryFn: () => apiClient.get<HnrQueueItem[]>("/hnr/queue"),
+  });
+}
+
+export function useHnrActiveQueue() {
+  return useQuery({
+    queryKey: ["hnr", "queue", "active"],
+    queryFn: () =>
+      apiClient.get<HnrActiveQueueItem[]>("/hnr/queue/active"),
   });
 }
