@@ -226,6 +226,10 @@ public class HnrPluginController : ControllerBase
     public ActionResult<List<HnrActiveQueueItemResource>> ActiveQueue()
     {
         var obligations = _coordinator.GetQueue() ?? new List<HnrObligation>();
+        var torrents = _torrents?.GetAll() ?? new List<Torrent>();
+        var torrentsById = torrents
+            .GroupBy(t => t.Id)
+            .ToDictionary(group => group.Key, group => group.First());
         var items = new List<HnrActiveQueueItemResource>();
         foreach (var plugin in _registry.GetAll())
         {
@@ -238,6 +242,9 @@ public class HnrPluginController : ControllerBase
             var pluginObligations = obligations
                 .Where(o => string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
                 .ToList();
+            var nameMatchAccepted = bool.TryParse(
+                HnrExtraSettings.Get(_instances.GetByPluginId(plugin.Id), "matchByName"),
+                out var configuredNameMatch) && configuredNameMatch;
             foreach (var row in poll.Cleanup.Rows)
             {
                 if (row == null || string.IsNullOrWhiteSpace(row.ExternalId))
@@ -249,7 +256,9 @@ public class HnrPluginController : ControllerBase
                     string.Equals(c?.Row?.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase));
                 var obligation = pluginObligations.FirstOrDefault(o =>
                     string.Equals(o.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase));
-                items.Add(ToActiveQueueItem(plugin, poll, row, candidate, obligation));
+                var parsed = poll.Rows?.FirstOrDefault(p => MatchesActiveRow(row, p?.Row));
+                var activeMatch = MatchActiveRow(plugin.Id, row, torrents, pluginObligations);
+                items.Add(ToActiveQueueItem(plugin, poll, row, candidate, obligation, parsed, activeMatch, nameMatchAccepted, torrentsById));
             }
         }
 
@@ -375,19 +384,19 @@ public class HnrPluginController : ControllerBase
         HnrPollResult poll,
         HnrCleanupRow row,
         HnrCleanupCandidateResource candidate,
-        HnrObligation obligation)
+        HnrObligation obligation,
+        HnrParsedRowResource parsed,
+        HnrMatchResult activeMatch,
+        bool nameMatchAccepted,
+        IReadOnlyDictionary<int, Torrent> torrentsById)
     {
-        var torrentId = candidate?.TorrentId ?? obligation?.TorrentId;
+        var torrentId = candidate?.TorrentId ?? obligation?.TorrentId ?? parsed?.TorrentId ?? activeMatch?.Torrent?.Id;
         Torrent torrent = null;
         if (torrentId.HasValue)
         {
-            try
+            if (torrentsById != null)
             {
-                torrent = _torrents?.Get(torrentId.Value);
-            }
-            catch
-            {
-                torrent = null;
+                torrentsById.TryGetValue(torrentId.Value, out torrent);
             }
         }
 
@@ -405,6 +414,20 @@ public class HnrPluginController : ControllerBase
         if (string.IsNullOrWhiteSpace(localState) && obligation != null)
         {
             localState = obligation.StateEnum.ToString();
+        }
+
+        if (string.IsNullOrWhiteSpace(localState) && parsed != null)
+        {
+            localState = parsed.SeedarrState;
+        }
+
+        if (string.IsNullOrWhiteSpace(localState) && activeMatch?.Torrent != null)
+        {
+            localState = activeMatch.Kind == HnrMatchKind.Name && !nameMatchAccepted
+                ? "needs review"
+                : activeMatch.Torrent.Status is TorrentStatus.Paused or TorrentStatus.Stopped
+                    ? "paused"
+                    : "seeding";
         }
 
         return new HnrActiveQueueItemResource
@@ -447,10 +470,39 @@ public class HnrPluginController : ControllerBase
             RequirementLabel = requirementLabel,
             RequirementMet = row.RequirementMet,
             LocalState = localState ?? "Unmatched",
-            MatchReason = candidate?.MatchReason,
+            MatchReason = candidate?.MatchReason ?? parsed?.MatchReason ?? activeMatch?.Reason,
             CleanupEligible = candidate?.Eligible == true,
             BlockedReason = candidate?.BlockedReason
         };
+    }
+
+    private static bool MatchesActiveRow(HnrCleanupRow cleanupRow, HnrRow hnrRow)
+    {
+        if (cleanupRow == null || hnrRow == null)
+        {
+            return false;
+        }
+
+        return (!string.IsNullOrWhiteSpace(cleanupRow.ExternalId) &&
+                string.Equals(cleanupRow.ExternalId, hnrRow.ExternalId, StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(cleanupRow.InfoHash) &&
+                string.Equals(cleanupRow.InfoHash, hnrRow.InfoHash, StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(cleanupRow.Name) &&
+                string.Equals(HnrMatcher.NormalizeName(cleanupRow.Name), HnrMatcher.NormalizeName(hnrRow.Name), StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static HnrMatchResult MatchActiveRow(
+        string pluginId,
+        HnrCleanupRow row,
+        IReadOnlyList<Torrent> torrents,
+        IReadOnlyList<HnrObligation> obligations)
+    {
+        return new HnrMatcher().Match(new HnrRow
+        {
+            ExternalId = row?.ExternalId,
+            Name = row?.Name,
+            InfoHash = row?.InfoHash
+        }, pluginId, torrents, obligations);
     }
 
     private HnrPluginDetailResource ToDetail(IHnrPlugin plugin, HnrPluginInstance instance, HnrPollResult poll = null)

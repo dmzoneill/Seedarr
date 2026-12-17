@@ -303,6 +303,63 @@ public class HnrPluginControllerTest
     }
 
     [Test]
+    public void ActiveQueue_reconciles_unique_name_matches_with_local_torrents()
+    {
+        var plugin = Substitute.For<IHnrPlugin>();
+        plugin.Id.Returns("iptorrents");
+        plugin.DisplayName.Returns("IPTorrents");
+        plugin.Hosts.Returns(new[] { "iptorrents.com" });
+        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.Time(14 * 24 * 3600));
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.GetAll().Returns(new[] { plugin });
+
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("iptorrents").Returns(new HnrPluginInstance { PluginId = "iptorrents" });
+
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        coordinator.GetQueue().Returns(new List<HnrObligation>());
+        coordinator.GetLastPoll("iptorrents").Returns(new HnrPollResult
+        {
+            PluginId = "iptorrents",
+            Cleanup = new HnrCleanupResult
+            {
+                Success = true,
+                Rows = new List<HnrCleanupRow>
+                {
+                    new()
+                    {
+                        ExternalId = "6474589",
+                        Name = "X-Men Days of Future Past 2014 1080p DSNP WEB-DL DDP 5 1 H 264-PiRaTeS",
+                        RequirementLabel = "8 days to go"
+                    }
+                }
+            }
+        });
+
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent>
+        {
+            new()
+            {
+                Id = 8849,
+                Name = "X-Men Days of Future Past 2014 1080p DSNP WEB-DL DDP 5 1 H 264-PiRaTeS",
+                TrackerUrl = "https://routing.bgp.technology/announce",
+                Status = TorrentStatus.Seeding
+            }
+        });
+
+        var controller = new HnrPluginController(registry, instances, coordinator, torrents: torrents);
+        var result = controller.ActiveQueue();
+        var ok = result.Result as OkObjectResult;
+        var items = ok?.Value as List<HnrActiveQueueItemResource>;
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].TorrentId, Is.EqualTo(8849));
+        Assert.That(items[0].LocalState, Is.EqualTo("needs review"));
+        Assert.That(items[0].MatchReason, Is.EqualTo("name-only"));
+    }
+
+    [Test]
     public void Save_refreshes_when_plugin_is_enabled_with_cookie()
     {
         var plugin = Substitute.For<IHnrPlugin>();

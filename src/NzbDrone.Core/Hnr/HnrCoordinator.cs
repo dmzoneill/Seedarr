@@ -189,11 +189,20 @@ public class HnrCoordinator : IHnrCoordinator
             var match = _matcher.Match(row, plugin.Id, torrents, existing);
             var resource = new HnrParsedRowResource { Row = row, MatchReason = match.Reason, TorrentId = match.Torrent?.Id };
             var state = MapState(match);
+            var nameMatchAccepted = match.Kind == HnrMatchKind.Name && CleanupMatchEnabled(instance, "matchByName", false);
 
             if (match.Kind == HnrMatchKind.Name)
             {
-                state = "needs review";
-                trace.Match.NeedsReview++;
+                if (nameMatchAccepted)
+                {
+                    state = DescribeTorrentState(match.Torrent);
+                    trace.Match.Matched++;
+                }
+                else
+                {
+                    state = "needs review";
+                    trace.Match.NeedsReview++;
+                }
             }
             else if (match.Kind is HnrMatchKind.InfoHash or HnrMatchKind.ExternalId)
             {
@@ -236,7 +245,7 @@ public class HnrCoordinator : IHnrCoordinator
                     }
                 }
 
-                if (match.Kind == HnrMatchKind.Name)
+                if (match.Kind == HnrMatchKind.Name && !nameMatchAccepted)
                 {
                     UpsertObligation(plugin, instance, row, match.Torrent, HnrObligationState.NeedsReview);
                 }
@@ -627,15 +636,34 @@ public class HnrCoordinator : IHnrCoordinator
             }
         }
 
-        var nameMatches = torrents?.Where(t =>
+        var trackerNameMatches = torrents?.Where(t =>
                 !string.IsNullOrWhiteSpace(t.Name) &&
                 !string.IsNullOrWhiteSpace(row.Name) &&
                 HnrMatcher.NormalizeName(t.Name) == HnrMatcher.NormalizeName(row.Name) &&
                 plugin.MatchesHost(t.TrackerUrl))
             .ToList() ?? new List<Torrent>();
+        if (trackerNameMatches.Count == 1)
+        {
+            return new HnrMatchResult { Kind = HnrMatchKind.Name, Torrent = trackerNameMatches[0], Reason = "tracker-name" };
+        }
+
+        if (trackerNameMatches.Count > 1)
+        {
+            return new HnrMatchResult { Kind = HnrMatchKind.None, Reason = "tracker-name-ambiguous" };
+        }
+
+        // Torrent clients may expose a proxy or VPN tracker URL rather than the
+        // tracker host configured by the plugin. An exact, unique release name
+        // is still useful for active-queue display and can be promoted to a
+        // deletion match only when the user enables name matching.
+        var nameMatches = torrents?.Where(t =>
+                !string.IsNullOrWhiteSpace(t.Name) &&
+                !string.IsNullOrWhiteSpace(row.Name) &&
+                HnrMatcher.NormalizeName(t.Name) == HnrMatcher.NormalizeName(row.Name))
+            .ToList() ?? new List<Torrent>();
         return nameMatches.Count == 1
-            ? new HnrMatchResult { Kind = HnrMatchKind.Name, Torrent = nameMatches[0], Reason = "tracker-name" }
-            : new HnrMatchResult { Kind = HnrMatchKind.None, Reason = nameMatches.Count > 1 ? "tracker-name-ambiguous" : "no match" };
+            ? new HnrMatchResult { Kind = HnrMatchKind.Name, Torrent = nameMatches[0], Reason = "name-only" }
+            : new HnrMatchResult { Kind = HnrMatchKind.None, Reason = nameMatches.Count > 1 ? "name-ambiguous" : "no match" };
     }
 
     private static bool IsStillOnHnrList(HnrCleanupRow cleanupRow, IReadOnlyList<HnrRow> hnrRows)

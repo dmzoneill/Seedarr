@@ -575,6 +575,42 @@ public class IpTorrentsHnrPluginTest
         torrentService.Received(1).Delete(43, deleteFiles: false, overrideHnr: true);
     }
 
+    [Test]
+    public void coordinator_matches_unique_name_when_torrent_tracker_url_is_a_proxy()
+    {
+        var plugin = new CleanupFixturePlugin();
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.Get("iptorrents").Returns(plugin);
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("iptorrents").Returns(new HnrPluginInstance
+        {
+            PluginId = "iptorrents",
+            ExtraSettingsJson = "{\"matchByName\":\"true\"}"
+        });
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("iptorrents").Returns(new List<HnrObligation>());
+        var torrentService = Substitute.For<ITorrentService>();
+        torrentService.GetAll().Returns(new List<Torrent>
+        {
+            new()
+            {
+                Id = 44,
+                Name = "X-Men Days of Future Past 2014 1080p DSNP WEB-DL DDP 5 1 H 264-PiRaTeS",
+                TrackerUrl = "https://routing.bgp.technology/announce",
+                Status = TorrentStatus.Seeding
+            }
+        });
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrentService);
+
+        var result = coordinator.Refresh("iptorrents");
+
+        Assert.That(result.CleanupCandidates, Has.Count.EqualTo(1));
+        Assert.That(result.CleanupCandidates[0].TorrentId, Is.EqualTo(44));
+        Assert.That(result.CleanupCandidates[0].MatchReason, Is.EqualTo("name-only"));
+        Assert.That(result.CleanupCandidates[0].Eligible, Is.True);
+        Assert.That(result.CleanupCandidates[0].Deleted, Is.False);
+    }
+
     private sealed class CleanupFixturePlugin : HnrPluginBase
     {
         public override string Id => "iptorrents";

@@ -97,7 +97,7 @@ public class HnrMatcher : IHnrMatcher
         return new HnrMatchResult { Kind = HnrMatchKind.None, Reason = "no match" };
     }
 
-    internal static string NormalizeName(string name)
+    public static string NormalizeName(string name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
