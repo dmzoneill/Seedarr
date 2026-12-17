@@ -11,6 +11,7 @@ import {
 import Dashboard from "./pages/Dashboard";
 import TorrentIndex from "./pages/TorrentIndex";
 import TorrentDetails from "./pages/TorrentDetails";
+import { HnrQueuePanel } from "./pages/hnr/HnrQueuePanel";
 import Activity from "./pages/Activity";
 import TrackerServer from "./pages/TrackerServer";
 import Settings from "./pages/Settings";
@@ -882,6 +883,14 @@ function App() {
                   <span>{t("nav.addTorrent", undefined, "Add Torrent")}</span>
                 </NavLink>
               )}
+              <NavLink
+                to="/torrents/hnr"
+                className="sidebar-nav-item sidebar-nav-sub"
+                title="Hit and Run"
+              >
+                <span style={{ fontSize: "1.1rem", lineHeight: 1 }}>⚑</span>{" "}
+                <span>Hit and Run</span>
+              </NavLink>
             </>
           )}
 
@@ -1678,6 +1687,7 @@ function App() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/torrents" element={<TorrentIndex />} />
               <Route path="/torrents/add" element={<AddTorrentPage />} />
+              <Route path="/torrents/hnr" element={<HnrQueuePanel />} />
               <Route
                 path="/add-torrent"
                 element={<Navigate to="/torrents/add" replace />}
@@ -1685,7 +1695,7 @@ function App() {
               <Route path="/torrents/:id" element={<TorrentDetails />} />
               <Route
                 path="/hnr"
-                element={<Navigate to="/settings/hnr" replace />}
+                element={<Navigate to="/torrents/hnr" replace />}
               />
 
               <Route
