@@ -356,6 +356,14 @@ function TorrentGrid({
           >
       {rowItems.map((torrent) => {
         const displayTitle = torrent.mediaTitle || torrent.name;
+        const rawName =
+          torrent.mediaTitle && torrent.mediaTitle !== torrent.name
+            ? torrent.name
+            : undefined;
+        const titleWithYear =
+          torrent.year && !displayTitle.includes(`(${torrent.year})`)
+            ? `${displayTitle} (${torrent.year})`
+            : displayTitle;
         const isSelected =
           selectedTorrentId === torrent.id ||
           (selectedIds?.has(torrent.id) ?? false);
@@ -676,8 +684,23 @@ function TorrentGrid({
                   }}
                   title={displayTitle}
                 >
-                  {displayTitle} {torrent.year ? `(${torrent.year})` : ""}
+                  {titleWithYear}
                 </h4>
+                {rawName && (
+                  <div
+                    style={{
+                      marginTop: "0.2rem",
+                      fontSize: "0.72rem",
+                      color: "var(--text-muted, #888)",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                    title={rawName}
+                  >
+                    {rawName}
+                  </div>
+                )}
                 {torrent.overview && (
                   <p
                     style={{
