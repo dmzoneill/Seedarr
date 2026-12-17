@@ -5510,6 +5510,12 @@ html[dir="rtl"] .topbar-getting-started {
   font-size: 0.8rem;
 }
 
+.hnr-action-message {
+  margin: -0.35rem 0 1rem;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
 .hnr-table tr:hover td {
   background-color: var(--table-row-hover);
 }

@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useBulkTorrentAction } from "../../api/hooks";
 import {
   useHnrActiveQueue,
   useHnrPlugins,
@@ -229,6 +231,8 @@ function matchesLocalFilter(item: HnrActiveQueueItem, filter: HnrLocalFilter): b
 
 export function HnrQueuePanel() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const bulkAction = useBulkTorrentAction();
   const { data: plugins } = useHnrPlugins();
   const { data: queue, isLoading } = useHnrActiveQueue();
   const [view, setView] = useState<HnrViewMode>(() =>
@@ -240,6 +244,7 @@ export function HnrQueuePanel() {
     useState<HnrRequirementFilter>("all");
   const [localFilter, setLocalFilter] = useState<HnrLocalFilter>("all");
   const [trackerFilter, setTrackerFilter] = useState("all");
+  const [actionMessage, setActionMessage] = useState<string | null>(null);
   const pluginList = Array.isArray(plugins) ? plugins : [];
   const items = useMemo(
     () => (Array.isArray(queue) ? queue : []),
@@ -314,6 +319,39 @@ export function HnrQueuePanel() {
     setTrackerFilter("all");
   };
 
+  const clearDoneSeeding = async () => {
+    const ids = items
+      .filter((item) => item.cleanupEligible && item.torrentId)
+      .map((item) => item.torrentId as number);
+    if (ids.length === 0 || bulkAction.isPending) return;
+    if (
+      !window.confirm(
+        `Remove ${ids.length} torrent${ids.length === 1 ? "" : "s"} that completed the HnR requirement? Files will be kept.`,
+      )
+    ) {
+      return;
+    }
+
+    setActionMessage(null);
+    try {
+      const result = await bulkAction.mutateAsync({
+        torrentIds: ids,
+        action: "delete",
+        deleteFiles: false,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["hnr"] });
+      setActionMessage(
+        result.failedCount > 0
+          ? `Removed ${result.successCount}; ${result.failedCount} could not be removed.`
+          : `Removed ${result.successCount} completed torrent${result.successCount === 1 ? "" : "s"}. Files were kept.`,
+      );
+    } catch (error) {
+      setActionMessage(
+        error instanceof Error ? error.message : "Failed to clear completed torrents.",
+      );
+    }
+  };
+
   const totals = useMemo(() => {
     return {
       active: items.length,
@@ -356,6 +394,23 @@ export function HnrQueuePanel() {
         <div className="view-toggle">
           <button
             type="button"
+            className="btn btn-small"
+            onClick={() => void queryClient.invalidateQueries({ queryKey: ["hnr"] })}
+            title="Refresh the HnR queue"
+          >
+            Refresh
+          </button>
+          <button
+            type="button"
+            className="btn btn-small btn-danger"
+            onClick={() => void clearDoneSeeding()}
+            disabled={bulkAction.isPending || !items.some((item) => item.cleanupEligible && item.torrentId)}
+            title="Remove completed torrents without deleting their files"
+          >
+            Clear done seeding
+          </button>
+          <button
+            type="button"
             className={`view-toggle-btn${view === "list" ? " active" : ""}`}
             onClick={() => setMode("list")}
             title="List view"
@@ -374,6 +429,11 @@ export function HnrQueuePanel() {
           </button>
         </div>
       </div>
+      {actionMessage ? (
+        <p className="hnr-action-message" role="status">
+          {actionMessage}
+        </p>
+      ) : null}
 
       <div className="hnr-filter-bar" role="search" aria-label="Filter HnR queue">
         <label className="hnr-filter-label">
