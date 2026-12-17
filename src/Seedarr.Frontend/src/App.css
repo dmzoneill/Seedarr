@@ -5721,6 +5721,19 @@ html[dir="rtl"] .topbar-getting-started {
   font-weight: 600;
 }
 
+.hnr-snapshot-audit {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.hnr-snapshot-audit.good {
+  color: #86efac;
+}
+
+.hnr-snapshot-audit.warn {
+  color: #fbbf24;
+}
+
 .hnr-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

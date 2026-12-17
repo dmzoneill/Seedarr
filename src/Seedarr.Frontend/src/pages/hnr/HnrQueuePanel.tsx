@@ -81,6 +81,20 @@ function formatDuration(seconds: number | null | undefined): string {
   return `${Math.max(1, minutes)}m`;
 }
 
+function snapshotAudit(item: HnrActiveQueueItem): { label: string; tone: "good" | "warn" | "muted"; detail: string } {
+  const warning = item.parserWarnings?.[0];
+  if (warning) {
+    return { label: "Snapshot warning", tone: "warn", detail: warning };
+  }
+  if (item.snapshotComplete === false) {
+    return { label: "Incomplete snapshot", tone: "warn", detail: "Tracker data was not complete when this row was synced." };
+  }
+  if (item.snapshotAt) {
+    return { label: "Audited snapshot", tone: "good", detail: `Tracker snapshot ${formatAgo(item.snapshotAt)}` };
+  }
+  return { label: "Snapshot time unavailable", tone: "muted", detail: "No tracker snapshot timestamp was returned." };
+}
+
 function matchEvidence(item: HnrActiveQueueItem): { method: string; confidence: string } {
   const reason = item.matchReason?.trim();
   const normalized = reason?.toLowerCase() || "";
@@ -469,6 +483,20 @@ export function HnrQueuePanel() {
     );
   };
 
+  const snapshotSummary = useMemo(() => {
+    const timestamps = items
+      .map((item) => item.snapshotAt)
+      .filter((value): value is string => Boolean(value))
+      .sort();
+    const warningCount = items.filter(
+      (item) => item.snapshotComplete === false || (item.parserWarnings?.length ?? 0) > 0,
+    ).length;
+    return {
+      latest: timestamps[timestamps.length - 1] || null,
+      warningCount,
+    };
+  }, [items]);
+
   const freshness = freshnessMessage(plugins);
   const snapshotWarning = useMemo(() => {
     const warningItem = items.find(
@@ -561,6 +589,7 @@ export function HnrQueuePanel() {
         <div className="hnr-summary-card"><span>Still requiring seeding</span><strong>{totals.remaining}</strong><small>Tracker requirement remains</small></div>
         <div className="hnr-summary-card"><span>Ready to remove</span><strong>{totals.cleanup}</strong><small>Cleanup eligible locally</small></div>
         <div className="hnr-summary-card"><span>Matched locally</span><strong>{totals.matched}</strong><small>{totals.active - totals.matched} need match review</small></div>
+        <div className="hnr-summary-card"><span>Audit snapshot</span><strong>{snapshotSummary.latest ? formatAgo(snapshotSummary.latest) : "Unknown"}</strong><small>{snapshotSummary.warningCount ? `${snapshotSummary.warningCount} row${snapshotSummary.warningCount === 1 ? "" : "s"} need review` : "Latest returned tracker snapshot"}</small></div>
       </div>
       {freshness ? <div className={`hnr-freshness-message ${freshness.tone}`} role="status">{freshness.text}</div> : null}
       {snapshotWarning ? <div className="hnr-freshness-message warn" role="alert">{snapshotWarning}</div> : null}
@@ -739,6 +768,7 @@ export function HnrQueuePanel() {
                     <div className="hnr-match-evidence">
                       <span className={stateBadgeClass(item.localState || "Unmatched")}>{stateLabel(item.localState || "Unmatched")}</span>
                       <small title={matchEvidence(item).method}>{matchEvidence(item).method} · {matchEvidence(item).confidence}</small>
+                      <small title={snapshotAudit(item).detail} className={`hnr-snapshot-audit ${snapshotAudit(item).tone}`}>{snapshotAudit(item).label}{item.snapshotAt ? ` · ${formatAgo(item.snapshotAt)}` : ""}</small>
                     </div>
                   </td>
                   <td>
@@ -811,6 +841,9 @@ export function HnrQueuePanel() {
                 <div className="hnr-match-evidence hnr-card-evidence">
                   <span>{matchEvidence(item).method}</span>
                   <strong>{matchEvidence(item).confidence}</strong>
+                </div>
+                <div className={`hnr-snapshot-audit ${snapshotAudit(item).tone}`} title={snapshotAudit(item).detail}>
+                  {snapshotAudit(item).label}{item.snapshotAt ? ` · ${formatAgo(item.snapshotAt)}` : ""}
                 </div>
               </div>
             </button>
