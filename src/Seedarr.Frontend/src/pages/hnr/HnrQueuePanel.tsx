@@ -326,7 +326,7 @@ export function HnrQueuePanel() {
     if (ids.length === 0 || bulkAction.isPending) return;
     if (
       !window.confirm(
-        `Remove ${ids.length} torrent${ids.length === 1 ? "" : "s"} that completed the HnR requirement? Files will be kept.`,
+        `Remove ${ids.length} torrent${ids.length === 1 ? "" : "s"} that completed the HnR requirement?`,
       )
     ) {
       return;
@@ -343,7 +343,7 @@ export function HnrQueuePanel() {
       setActionMessage(
         result.failedCount > 0
           ? `Removed ${result.successCount}; ${result.failedCount} could not be removed.`
-          : `Removed ${result.successCount} completed torrent${result.successCount === 1 ? "" : "s"}. Files were kept.`,
+          : `Removed ${result.successCount} completed torrent${result.successCount === 1 ? "" : "s"}.`,
       );
     } catch (error) {
       setActionMessage(
@@ -405,7 +405,7 @@ export function HnrQueuePanel() {
             className="btn btn-small btn-danger"
             onClick={() => void clearDoneSeeding()}
             disabled={bulkAction.isPending || !items.some((item) => item.cleanupEligible && item.torrentId)}
-            title="Remove completed torrents without deleting their files"
+            title="Remove completed torrents from Seedarr"
           >
             Clear done seeding
           </button>
