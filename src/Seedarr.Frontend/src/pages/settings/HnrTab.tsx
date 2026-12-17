@@ -5,6 +5,7 @@ import {
   useRefreshHnrPlugin,
   useSaveHnrPlugin,
   useTestHnrPlugin,
+  useHnrQueue,
   type HnrPluginSettings,
   type HnrPollResponse,
 } from "../../api/hnr";
@@ -63,6 +64,7 @@ function HnrPluginPage({
   onBack: () => void;
 }) {
   const { data, isLoading } = useHnrPlugin(pluginId);
+  const { data: cleanupQueue } = useHnrQueue();
   const save = useSaveHnrPlugin(pluginId);
   const test = useTestHnrPlugin(pluginId);
   const refresh = useRefreshHnrPlugin(pluginId);
@@ -84,7 +86,30 @@ function HnrPluginPage({
   const columns = data?.listColumns || [];
   const extraSchema = data?.extraSettingsSchema || [];
   const rows = poll?.rows || [];
-  const cleanupCandidates = poll?.cleanupCandidates || [];
+  const persistedCleanupCandidates = (cleanupQueue || [])
+    .filter((item) => item.pluginId === data?.id && item.state === "CleanupPending")
+    .map((item) => ({
+      externalId: item.externalId,
+      name: item.name,
+      status: item.torrentStatus || "Seeding",
+      requirementLabel: "Requirement met",
+      requirementMet: true,
+      torrentId: item.torrentId,
+      seedarrState: "cleanup pending",
+      matchReason: "persisted obligation",
+      eligible: true,
+      deleted: false,
+      blockedReason: undefined,
+    }));
+  const cleanupCandidates = [
+    ...(poll?.cleanupCandidates || []),
+    ...persistedCleanupCandidates.filter(
+      (persisted) =>
+        !(poll?.cleanupCandidates || []).some(
+          (candidate) => candidate.externalId === persisted.externalId,
+        ),
+    ),
+  ];
   const cleanupEnabled = settings?.extra.deleteClearedTorrents === "true";
 
   const health = useMemo(() => {
