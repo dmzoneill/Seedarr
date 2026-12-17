@@ -8,7 +8,7 @@ using NzbDrone.Core.Validation;
 
 namespace NzbDrone.Core.Hnr;
 
-public abstract class HnrPluginBase : IHnrPlugin, IDisposable
+public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
 {
     private readonly object _clientLock = new();
     private CookieContainer _cookies;
@@ -171,6 +171,11 @@ public abstract class HnrPluginBase : IHnrPlugin, IDisposable
 
         EnsureSession(settings, trace);
         return GetBytes(uri.ToString(), trace, out _);
+    }
+
+    public virtual HnrCleanupResult FetchCleanupList(HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        return new HnrCleanupResult { Success = true };
     }
 
     protected virtual HnrSessionResult LoginIfNeeded(HnrPluginInstance settings, HnrDebugTrace trace)

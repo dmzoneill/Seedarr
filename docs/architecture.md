@@ -225,13 +225,13 @@ flowchart TD
 
 | Layer | Responsibility |
 | --- | --- |
-| `HnrCoordinator` | Poll, match, add via `AddTorrentCommand`, lock, release |
-| `HnrPluginBase` | Cookie/session, HTTP, pagination, `.torrent` download, debug |
-| Concrete `IHnrPlugin` | One class per tracker website: `ParseRows`, hosts, clearance rule |
+| `HnrCoordinator` | Poll, match, add via `AddTorrentCommand`, lock, release, and apply opt-in cleanup candidates |
+| `HnrPluginBase` | Cookie/session, HTTP, pagination, `.torrent` download, cleanup-page access, debug |
+| Concrete `IHnrPlugin` | One class per tracker website: `ParseRows`, hosts, clearance rule, optional cleanup list |
 | `BtnHnrPlugin` | BroadcastTheNet Hit and Runs page (`119 / 120 hours`, cookie session) |
-| `IpTorrentsHnrPlugin` | IPTorrents `seeding_required.php` (cookie session, 14 days or 1.0 ratio, announce hosts `routing.bgp.technology` / `ssl.empirehost.me` / `localhost.stackoverflow.tec` / `localhost.stackoverflow.tech`) |
+| `IpTorrentsHnrPlugin` | IPTorrents `seeding_required.php` plus `/peers` active-torrent status (cookie session, 14 days or 1.0 ratio, announce hosts `routing.bgp.technology` / `ssl.empirehost.me` / `localhost.stackoverflow.tec` / `localhost.stackoverflow.tech`); deletion of rows marked `Requirement met` is opt-in and disabled by default |
 | `HnrPolicyGate` | Blocks stop/pause/delete for obligated torrents |
-| Settings > Hit and Run | Per-plugin settings, parsed list, debug, and the HnR queue |
+| Settings > Hit and Run | Per-plugin settings, parsed list, active cleanup candidates, debug, and the HnR queue |
 
 ## Code Analysis
 

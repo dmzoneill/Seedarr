@@ -161,8 +161,8 @@ graph TD
 | GET    | `/hnr/plugins`               | Catalog of concrete HnR plugins (enabled, health, last scrape, row count)   |
 | GET    | `/hnr/plugins/{id}`          | Plugin settings schema, extra fields, list columns, and masked credentials  |
 | PUT    | `/hnr/plugins/{id}`          | Save plugin settings (cookie/login, indexer, auto-add, payload cap)         |
-| POST   | `/hnr/plugins/{id}/test`     | Fetch and parse the tracker HnR page without adding torrents or taking locks |
-| POST   | `/hnr/plugins/{id}/refresh`  | Poll, match, lock, re-add missing `.torrent` files, and release cleared rows |
+| POST   | `/hnr/plugins/{id}/test`     | Fetch and parse the tracker HnR and plugin cleanup pages without adding torrents or taking locks |
+| POST   | `/hnr/plugins/{id}/refresh`  | Poll, match, lock, re-add missing `.torrent` files, and process cleared active-torrent cleanup |
 | GET    | `/hnr/plugins/{id}/debug`    | Last redacted scrape trace (session, HTTP, parse, match)                    |
 | GET    | `/hnr/queue`                 | Active HnR obligations across plugins                                       |
 

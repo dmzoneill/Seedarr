@@ -19,9 +19,13 @@ public class HnrPollResult
 
     public HnrListResult List { get; set; }
 
+    public HnrCleanupResult Cleanup { get; set; }
+
     public HnrDebugTrace Trace { get; set; }
 
     public List<HnrParsedRowResource> Rows { get; set; } = new();
+
+    public List<HnrCleanupCandidateResource> CleanupCandidates { get; set; } = new();
 }
 
 public class HnrParsedRowResource
@@ -159,12 +163,21 @@ public class HnrCoordinator : IHnrCoordinator
         var torrents = _torrentService?.GetAll() ?? new List<Torrent>();
         var existing = _obligationRepository.GetByPluginId(plugin.Id);
         var parsed = new List<HnrParsedRowResource>();
+        var cleanupCandidates = new List<HnrCleanupCandidateResource>();
 
         if (!list.Success)
         {
             trace.Complete(false, list.Error);
             PersistHealth(instance, trace, list, success: false);
-            var failed = new HnrPollResult { PluginId = plugin.Id, List = list, Trace = trace, Rows = parsed };
+            var failed = new HnrPollResult
+            {
+                PluginId = plugin.Id,
+                List = list,
+                Cleanup = new HnrCleanupResult { Success = false, Error = "Cleanup list was not fetched because the HnR scrape failed" },
+                Trace = trace,
+                Rows = parsed,
+                CleanupCandidates = cleanupCandidates
+            };
             _traces[plugin.Id] = trace;
             _polls[plugin.Id] = failed;
             return failed;
@@ -260,6 +273,20 @@ public class HnrCoordinator : IHnrCoordinator
             _policyGate?.InvalidateCache();
         }
 
+        var cleanup = FetchCleanupList(plugin, instance, trace);
+        if (cleanup?.Success == true)
+        {
+            cleanupCandidates = ApplyCleanup(
+                plugin,
+                instance,
+                list.Rows,
+                cleanup.Rows,
+                torrents,
+                existing,
+                apply,
+                trace);
+        }
+
         trace.Complete(true);
         PersistHealth(instance, trace, list, success: true);
         var result = new HnrPollResult
@@ -267,8 +294,10 @@ public class HnrCoordinator : IHnrCoordinator
             PluginId = plugin.Id,
             Applied = apply,
             List = list,
+            Cleanup = cleanup,
             Trace = trace,
-            Rows = parsed
+            Rows = parsed,
+            CleanupCandidates = cleanupCandidates
         };
         _traces[plugin.Id] = trace;
         _polls[plugin.Id] = result;
@@ -429,7 +458,7 @@ public class HnrCoordinator : IHnrCoordinator
 
         foreach (var obligation in existing)
         {
-            if (obligation.Ignored || obligation.StateEnum == HnrObligationState.Released)
+            if (obligation.Ignored || obligation.StateEnum is HnrObligationState.Released or HnrObligationState.CleanupPending)
             {
                 continue;
             }
@@ -453,6 +482,208 @@ public class HnrCoordinator : IHnrCoordinator
             obligation.LastSyncedAt = DateTime.UtcNow;
             _obligationRepository.Update(obligation);
         }
+    }
+
+    private HnrCleanupResult FetchCleanupList(IHnrPlugin plugin, HnrPluginInstance instance, HnrDebugTrace trace)
+    {
+        if (plugin is not IHnrCleanupPlugin cleanupPlugin)
+        {
+            return null;
+        }
+
+        try
+        {
+            return cleanupPlugin.FetchCleanupList(instance, trace) ?? new HnrCleanupResult { Success = true };
+        }
+        catch (Exception ex)
+        {
+            trace.Line("Cleanup list fetch failed: " + ex.Message);
+            return new HnrCleanupResult { Success = false, Error = ex.Message };
+        }
+    }
+
+    private List<HnrCleanupCandidateResource> ApplyCleanup(
+        IHnrPlugin plugin,
+        HnrPluginInstance instance,
+        IReadOnlyList<HnrRow> hnrRows,
+        IReadOnlyList<HnrCleanupRow> cleanupRows,
+        IReadOnlyList<Torrent> torrents,
+        IReadOnlyList<HnrObligation> existing,
+        bool apply,
+        HnrDebugTrace trace)
+    {
+        var candidates = new List<HnrCleanupCandidateResource>();
+        if (cleanupRows == null)
+        {
+            return candidates;
+        }
+
+        foreach (var row in cleanupRows.Where(r => r?.RequirementMet == true))
+        {
+            var match = FindCleanupTorrent(plugin, row, torrents, existing);
+            var candidate = new HnrCleanupCandidateResource
+            {
+                Row = row,
+                TorrentId = match.Torrent?.Id,
+                MatchReason = match.Reason,
+                SeedarrState = "ready to remove"
+            };
+
+            if (match.Torrent == null)
+            {
+                candidate.SeedarrState = "missing";
+                candidate.BlockedReason = "No local torrent matched the active tracker row";
+                candidates.Add(candidate);
+                continue;
+            }
+
+            if (match.Kind == HnrMatchKind.Name)
+            {
+                candidate.SeedarrState = "needs review";
+                candidate.BlockedReason = "Only a title match was found. Refresh the HnR page first to establish the tracker id match.";
+                candidates.Add(candidate);
+                continue;
+            }
+
+            if (IsStillOnHnrList(row, hnrRows))
+            {
+                candidate.SeedarrState = "still obligated";
+                candidate.BlockedReason = "The torrent is still present on the tracker HnR list";
+                candidates.Add(candidate);
+                continue;
+            }
+
+            candidate.Eligible = true;
+            if (!apply)
+            {
+                candidates.Add(candidate);
+                continue;
+            }
+
+            var obligation = UpsertCleanupObligation(plugin, row, match.Torrent, HnrObligationState.CleanupPending);
+            candidate.SeedarrState = "cleanup pending";
+            if (CleanupDeleteEnabled(instance))
+            {
+                if (_torrentService == null)
+                {
+                    candidate.BlockedReason = "Torrent service is not available";
+                    candidates.Add(candidate);
+                    continue;
+                }
+
+                try
+                {
+                    _torrentService.Delete(match.Torrent.Id, deleteFiles: false, overrideHnr: true);
+                    MarkCleanupReleased(obligation);
+                    candidate.Deleted = true;
+                    candidate.SeedarrState = "deleted";
+                    trace.Line($"Removed cleared IPTorrents torrent {match.Torrent.Name} (#{match.Torrent.Id})");
+                }
+                catch (Exception ex)
+                {
+                    candidate.BlockedReason = ex.Message;
+                    trace.Line($"Could not remove cleared torrent {match.Torrent.Name}: {ex.Message}");
+                }
+            }
+
+            candidates.Add(candidate);
+        }
+
+        return candidates;
+    }
+
+    private HnrMatchResult FindCleanupTorrent(
+        IHnrPlugin plugin,
+        HnrCleanupRow row,
+        IReadOnlyList<Torrent> torrents,
+        IReadOnlyList<HnrObligation> existing)
+    {
+        var obligation = existing?.FirstOrDefault(o =>
+            string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase) &&
+            !string.IsNullOrWhiteSpace(row.ExternalId) &&
+            string.Equals(o.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase) &&
+            o.TorrentId.HasValue);
+        if (obligation?.TorrentId != null)
+        {
+            var byObligation = torrents?.FirstOrDefault(t => t.Id == obligation.TorrentId.Value);
+            if (byObligation != null)
+            {
+                return new HnrMatchResult { Kind = HnrMatchKind.ExternalId, Torrent = byObligation, ExistingObligation = obligation, Reason = "externalId" };
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(row.InfoHash))
+        {
+            var byHash = torrents?.FirstOrDefault(t =>
+                string.Equals(t.InfoHash, row.InfoHash, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(t.InfoHashV2, row.InfoHash, StringComparison.OrdinalIgnoreCase));
+            if (byHash != null)
+            {
+                return new HnrMatchResult { Kind = HnrMatchKind.InfoHash, Torrent = byHash, Reason = "infohash" };
+            }
+        }
+
+        var nameMatches = torrents?.Where(t =>
+                !string.IsNullOrWhiteSpace(t.Name) &&
+                !string.IsNullOrWhiteSpace(row.Name) &&
+                HnrMatcher.NormalizeName(t.Name) == HnrMatcher.NormalizeName(row.Name) &&
+                plugin.MatchesHost(t.TrackerUrl))
+            .ToList() ?? new List<Torrent>();
+        return nameMatches.Count == 1
+            ? new HnrMatchResult { Kind = HnrMatchKind.Name, Torrent = nameMatches[0], Reason = "tracker-name" }
+            : new HnrMatchResult { Kind = HnrMatchKind.None, Reason = nameMatches.Count > 1 ? "tracker-name-ambiguous" : "no match" };
+    }
+
+    private static bool IsStillOnHnrList(HnrCleanupRow cleanupRow, IReadOnlyList<HnrRow> hnrRows)
+    {
+        return hnrRows?.Any(row =>
+            (!string.IsNullOrWhiteSpace(cleanupRow.ExternalId) && string.Equals(row.ExternalId, cleanupRow.ExternalId, StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(cleanupRow.InfoHash) && string.Equals(row.InfoHash, cleanupRow.InfoHash, StringComparison.OrdinalIgnoreCase)) ||
+            (!string.IsNullOrWhiteSpace(cleanupRow.Name) && string.Equals(HnrMatcher.NormalizeName(row.Name), HnrMatcher.NormalizeName(cleanupRow.Name), StringComparison.OrdinalIgnoreCase))) == true;
+    }
+
+    private HnrObligation UpsertCleanupObligation(IHnrPlugin plugin, HnrCleanupRow row, Torrent torrent, HnrObligationState state)
+    {
+        var obligation = _obligationRepository.GetByPluginAndExternalId(plugin.Id, row.ExternalId) ??
+            _obligationRepository.GetByPluginAndTorrentId(plugin.Id, torrent.Id) ??
+            new HnrObligation { PluginId = plugin.Id };
+        obligation.PluginId = plugin.Id;
+        obligation.TorrentId = torrent.Id;
+        obligation.TrackerHost = plugin.Hosts is { Count: > 0 } ? plugin.Hosts[0] : null;
+        obligation.ExternalId = row.ExternalId;
+        obligation.Name = row.Name ?? torrent.Name;
+        obligation.InfoHash = row.InfoHash ?? torrent.InfoHash;
+        obligation.LastSyncedAt = DateTime.UtcNow;
+        obligation.StateEnum = state;
+        if (obligation.Id > 0)
+        {
+            _obligationRepository.Update(obligation);
+        }
+        else
+        {
+            _obligationRepository.Insert(obligation);
+        }
+
+        return obligation;
+    }
+
+    private void MarkCleanupReleased(HnrObligation obligation)
+    {
+        if (obligation == null)
+        {
+            return;
+        }
+
+        obligation.StateEnum = HnrObligationState.Released;
+        obligation.RemainingSeedSeconds = 0;
+        obligation.LastSyncedAt = DateTime.UtcNow;
+        _obligationRepository.Update(obligation);
+        _policyGate?.InvalidateCache();
+    }
+
+    private static bool CleanupDeleteEnabled(HnrPluginInstance instance)
+    {
+        return bool.TryParse(HnrExtraSettings.Get(instance, "deleteClearedTorrents"), out var enabled) && enabled;
     }
 
     private void ResumeIfNeeded(Torrent torrent, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)

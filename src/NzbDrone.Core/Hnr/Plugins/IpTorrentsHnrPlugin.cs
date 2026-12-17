@@ -12,6 +12,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
 {
     public const long DefaultRequiredHours = 336;
     public const double DefaultRequiredRatio = 1.0;
+    public const string DefaultActiveUrl = "https://www.iptorrents.com/peers";
 
     private static readonly HtmlParser HtmlParser = new();
     private static readonly Regex TorrentIdPath = new(
@@ -83,7 +84,17 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             "requiredRatio",
             "Required ratio",
             "IPTorrents also clears a row at 1.0 ratio. Set 0 to use time only.",
-            DefaultRequiredRatio.ToString("0.0", CultureInfo.InvariantCulture))
+            DefaultRequiredRatio.ToString("0.0", CultureInfo.InvariantCulture)),
+        HnrSettingsField.String(
+            "activeUrl",
+            "Active torrents URL",
+            "IPTorrents peers page used to find torrents whose requirement is met.",
+            DefaultActiveUrl),
+        HnrSettingsField.Boolean(
+            "deleteClearedTorrents",
+            "Delete cleared torrents from Seedarr",
+            "When enabled, matched torrents marked Requirement met are removed from Seedarr. This is off by default.",
+            false)
     };
 
     public override IReadOnlyList<HnrListColumn> ListColumns => new[]
@@ -139,6 +150,51 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
 
         trace.Line($"Downloaded .torrent from {uri.AbsolutePath}");
         return bytes;
+    }
+
+    public override HnrCleanupResult FetchCleanupList(HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        trace ??= new HnrDebugTrace();
+        var session = EnsureSession(settings, trace);
+        if (!session.Success)
+        {
+            return new HnrCleanupResult { Success = false, Error = session.Error };
+        }
+
+        var configuredUrl = HnrExtraSettings.Get(settings, "activeUrl");
+        var activeUrl = string.IsNullOrWhiteSpace(configuredUrl) ? DefaultActiveUrl : configuredUrl;
+        if (!TryResolveUrl(activeUrl, settings, out var uri, out var error))
+        {
+            trace.Line(error);
+            return new HnrCleanupResult { Success = false, Error = error };
+        }
+
+        var html = GetHtml(uri.ToString(), trace, out var status);
+        if (string.IsNullOrWhiteSpace(html) || status >= 400)
+        {
+            var message = $"IPTorrents active torrents page returned HTTP {status}.";
+            trace.Line(message);
+            return new HnrCleanupResult { Success = false, Error = message };
+        }
+
+        if (LooksLikeLoginPage(html))
+        {
+            const string message = "IPTorrents returned the login page for the active torrents list. Paste a fresh site cookie.";
+            trace.Line(message);
+            return new HnrCleanupResult { Success = false, Error = message };
+        }
+
+        try
+        {
+            var rows = ParseCleanupRows(html, trace);
+            trace.Line($"Parsed {rows.Count} active IPTorrents row(s)");
+            return new HnrCleanupResult { Success = true, Rows = rows };
+        }
+        catch (Exception ex)
+        {
+            trace.Line($"Could not parse IPTorrents active torrents page: {ex.Message}");
+            return new HnrCleanupResult { Success = false, Error = ex.Message };
+        }
     }
 
     protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
@@ -569,6 +625,63 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
 
         return null;
+    }
+
+    protected static List<HnrCleanupRow> ParseCleanupRows(string html, HnrDebugTrace trace)
+    {
+        var document = HtmlParser.ParseDocument(html);
+        var rows = new List<HnrCleanupRow>();
+        var torrentCells = document.QuerySelectorAll("td[data-label='Torrent'], td.pr-c-torrent")
+            .OfType<IElement>()
+            .ToList();
+        if (torrentCells.Count == 0)
+        {
+            if (LooksLikeEmptyActiveList(html))
+            {
+                return rows;
+            }
+
+            throw new InvalidOperationException("Could not find the IPTorrents active torrents table.");
+        }
+
+        foreach (var torrentCell in torrentCells)
+        {
+            var row = torrentCell.Closest("tr");
+            var titleLink = torrentCell.QuerySelector("a.pr-name") ??
+                            torrentCell.QuerySelector("a[href*='/t/']");
+            var name = NormalizeName(titleLink?.GetAttribute("title") ?? titleLink?.TextContent);
+            var detailsUrl = titleLink?.GetAttribute("href");
+            var externalId = ExtractTorrentId(detailsUrl);
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(externalId))
+            {
+                trace.Line("Skipped an IPTorrents active row without a torrent name or id");
+                continue;
+            }
+
+            var status = NormalizeName(row?.QuerySelector("td[data-label='Status']")?.TextContent);
+            var requirementCell = row?.QuerySelector("td[data-label='Seeding']");
+            var requirementLabel = NormalizeName(requirementCell?.TextContent);
+            var requirementMet = requirementLabel?.Contains("Requirement met", StringComparison.OrdinalIgnoreCase) == true;
+
+            rows.Add(new HnrCleanupRow
+            {
+                ExternalId = externalId,
+                Name = name,
+                DetailsUrl = detailsUrl,
+                Status = status,
+                RequirementLabel = requirementLabel,
+                RequirementMet = requirementMet
+            });
+        }
+
+        return rows;
+    }
+
+    private static bool LooksLikeEmptyActiveList(string html)
+    {
+        return html.Contains("0 active torrents", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("No active torrents", StringComparison.OrdinalIgnoreCase) ||
+            html.Contains("no torrents are seeding", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string ExtractLineId(string rowId)

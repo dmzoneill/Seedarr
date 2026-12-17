@@ -7,5 +7,6 @@ public enum HnrObligationState
     Missing = 2,
     FilesMissing = 3,
     Released = 4,
-    Ignored = 5
+    Ignored = 5,
+    CleanupPending = 6
 }

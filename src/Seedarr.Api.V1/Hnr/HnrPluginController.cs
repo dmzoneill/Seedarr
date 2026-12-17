@@ -252,6 +252,7 @@ public class HnrPluginController : ControllerBase
                 MissingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.Missing),
                 FilesMissingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.FilesMissing),
                 NeedsReviewCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.NeedsReview),
+                CleanupPendingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.CleanupPending),
                 QueueCount = pluginQueue.Count,
                 LastScrapedAt = instance?.LastScrapedAt,
                 LastHealth = instance?.LastHealth,
@@ -402,7 +403,31 @@ public class HnrPluginController : ControllerBase
                 SeedarrState = r.SeedarrState,
                 TorrentId = r.TorrentId,
                 MatchReason = r.MatchReason
-            }).ToList()
+            }).ToList(),
+            Cleanup = result.Cleanup == null ? null : new HnrCleanupResponse
+            {
+                Success = result.Cleanup.Success,
+                Error = result.Cleanup.Error,
+                RowCount = result.Cleanup.Rows?.Count ?? 0
+            },
+            CleanupCandidates = (result.CleanupCandidates ?? new List<HnrCleanupCandidateResource>())
+                .Select(c => new HnrCleanupCandidateDto
+                {
+                    ExternalId = c.Row?.ExternalId,
+                    Name = c.Row?.Name,
+                    InfoHash = c.Row?.InfoHash,
+                    DetailsUrl = c.Row?.DetailsUrl,
+                    Status = c.Row?.Status,
+                    RequirementLabel = c.Row?.RequirementLabel,
+                    RequirementMet = c.Row?.RequirementMet == true,
+                    TorrentId = c.TorrentId,
+                    SeedarrState = c.SeedarrState,
+                    MatchReason = c.MatchReason,
+                    Eligible = c.Eligible,
+                    Deleted = c.Deleted,
+                    BlockedReason = c.BlockedReason
+                })
+                .ToList()
         };
     }
 }

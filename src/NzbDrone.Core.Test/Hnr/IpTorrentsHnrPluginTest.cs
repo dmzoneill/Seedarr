@@ -96,6 +96,33 @@ public class IpTorrentsHnrPluginTest
         </html>
         """;
 
+    private const string ActivePeersFixture = """
+        <html>
+            <a href="/lout.php">Logout</a>
+            <table class="peer-table">
+                <thead>
+                    <tr><th class="pr-c-torrent">Torrent</th><th>Status</th><th>Uploaded</th><th>Downloaded</th><th>Seeding</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td class="pr-c-torrent" data-label="Torrent"><a class="pr-name" href="/t/6930129" title="1923 S02 1080p BluRay x264-OFT">1923 S02 1080p BluRay x264-OFT</a> 19.2 GB</td>
+                        <td data-label="Status">Seeding</td>
+                        <td data-label="Uploaded">-</td>
+                        <td data-label="Downloaded">26.4 GB</td>
+                        <td data-label="Seeding">13 days<span class="requirement">Requirement met</span></td>
+                    </tr>
+                    <tr>
+                        <td class="pr-c-torrent" data-label="Torrent"><a class="pr-name" href="/t/7897879" title="Bleach Thousand-Year Blood War - E47v2">Bleach Thousand-Year Blood War - E47v2</a> 1.51 GB</td>
+                        <td data-label="Status">Seeding</td>
+                        <td data-label="Uploaded">-</td>
+                        <td data-label="Downloaded">2.56 GB</td>
+                        <td data-label="Seeding">13 days to go</td>
+                    </tr>
+                </tbody>
+            </table>
+        </html>
+        """;
+
     private sealed class ExposedIpTorrentsPlugin : IpTorrentsHnrPlugin
     {
         public System.Collections.Generic.List<HnrRow> Parse(string html, HnrPluginInstance settings = null, HnrDebugTrace trace = null)
@@ -117,6 +144,27 @@ public class IpTorrentsHnrPluginTest
         {
             return BuildDownloadUrl(externalId, name);
         }
+
+        public static System.Collections.Generic.List<HnrCleanupRow> ParseCleanup(string html)
+        {
+            return ParseCleanupRows(html, new HnrDebugTrace());
+        }
+    }
+
+    [Test]
+    public void parses_active_peers_requirement_markers()
+    {
+        var rows = ExposedIpTorrentsPlugin.ParseCleanup(ActivePeersFixture);
+
+        Assert.That(rows.Count, Is.EqualTo(2));
+        Assert.That(rows[0].ExternalId, Is.EqualTo("6930129"));
+        Assert.That(rows[0].Name, Is.EqualTo("1923 S02 1080p BluRay x264-OFT"));
+        Assert.That(rows[0].Status, Is.EqualTo("Seeding"));
+        Assert.That(rows[0].RequirementMet, Is.True);
+        Assert.That(rows[0].RequirementLabel, Does.Contain("Requirement met"));
+        Assert.That(rows[1].ExternalId, Is.EqualTo("7897879"));
+        Assert.That(rows[1].RequirementMet, Is.False);
+        Assert.That(rows[1].RequirementLabel, Does.Contain("13 days to go"));
     }
 
     [Test]

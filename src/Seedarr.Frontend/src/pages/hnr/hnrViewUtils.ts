@@ -54,6 +54,7 @@ export function pluginStats(plugin: HnrPluginCatalogItem): HnrPluginStats {
       missingCount: 0,
       filesMissingCount: 0,
       needsReviewCount: 0,
+      cleanupPendingCount: 0,
       queueCount: 0,
       lastScrapedAt: plugin.lastScrapedAt,
       lastHealth: plugin.lastHealth,
@@ -140,6 +141,9 @@ export function stateBadgeClass(state: string): string {
   }
   if (value === "needsreview") {
     return "hnr-state-badge review";
+  }
+  if (value === "cleanuppending" || value === "readytoremove") {
+    return "hnr-state-badge cleanup";
   }
   return "hnr-state-badge";
 }

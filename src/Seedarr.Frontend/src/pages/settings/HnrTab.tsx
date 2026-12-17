@@ -84,6 +84,8 @@ function HnrPluginPage({
   const columns = data?.listColumns || [];
   const extraSchema = data?.extraSettingsSchema || [];
   const rows = poll?.rows || [];
+  const cleanupCandidates = poll?.cleanupCandidates || [];
+  const cleanupEnabled = settings?.extra.deleteClearedTorrents === "true";
 
   const health = useMemo(() => {
     if (poll?.trace) {
@@ -367,6 +369,54 @@ function HnrPluginPage({
                         {row.seedarrState || "-"}
                       </span>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      <section className="card" style={{ marginBottom: "1.5rem" }}>
+        <h3>IPTorrents active torrents cleanup</h3>
+        <p>
+          {cleanupEnabled
+            ? "Deletion is enabled. Eligible torrents marked Requirement met are removed from Seedarr during Refresh."
+            : "Deletion is off. Eligible torrents are listed here and will remain in Seedarr until you enable deletion and Refresh."}
+        </p>
+        {poll?.cleanup?.success === false ? (
+          <p className="text-danger">
+            Active torrents list was not available: {poll.cleanup.error || "unknown error"}.
+          </p>
+        ) : cleanupCandidates.length === 0 ? (
+          <p>No cleared active torrents were found in the latest scrape.</p>
+        ) : (
+          <div className="hnr-table-wrap">
+            <table className="hnr-table">
+              <thead>
+                <tr>
+                  <th>Torrent</th>
+                  <th>Tracker</th>
+                  <th>Seedarr</th>
+                  <th>Match</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cleanupCandidates.map((candidate) => (
+                  <tr key={`${candidate.externalId}-${candidate.name}`}>
+                    <td className="hnr-table-title">
+                      <div className="hnr-title-primary">{candidate.name || "Unknown torrent"}</div>
+                      {candidate.externalId ? <small>IPT #{candidate.externalId}</small> : null}
+                    </td>
+                    <td>
+                      <div>{candidate.status || "-"}</div>
+                      <small>{candidate.requirementLabel || "Requirement met"}</small>
+                    </td>
+                    <td>
+                      <span className={stateBadgeClass(candidate.seedarrState || "")}>{candidate.deleted ? "deleted" : candidate.seedarrState || "-"}</span>
+                      {candidate.blockedReason ? <div><small>{candidate.blockedReason}</small></div> : null}
+                    </td>
+                    <td>{candidate.matchReason || "-"}</td>
                   </tr>
                 ))}
               </tbody>

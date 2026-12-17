@@ -49,6 +49,8 @@ public class HnrPluginStatsResource
 
     public int NeedsReviewCount { get; set; }
 
+    public int CleanupPendingCount { get; set; }
+
     public int QueueCount { get; set; }
 
     public DateTime? LastScrapedAt { get; set; }
@@ -130,7 +132,49 @@ public class HnrPollResponse
 
     public List<HnrParsedRowDto> Rows { get; set; } = new();
 
+    public HnrCleanupResponse Cleanup { get; set; }
+
+    public List<HnrCleanupCandidateDto> CleanupCandidates { get; set; } = new();
+
     public HnrDebugTrace Trace { get; set; }
+}
+
+public class HnrCleanupResponse
+{
+    public bool Success { get; set; }
+
+    public string Error { get; set; }
+
+    public int RowCount { get; set; }
+}
+
+public class HnrCleanupCandidateDto
+{
+    public string ExternalId { get; set; }
+
+    public string Name { get; set; }
+
+    public string InfoHash { get; set; }
+
+    public string DetailsUrl { get; set; }
+
+    public string Status { get; set; }
+
+    public string RequirementLabel { get; set; }
+
+    public bool RequirementMet { get; set; }
+
+    public int? TorrentId { get; set; }
+
+    public string SeedarrState { get; set; }
+
+    public string MatchReason { get; set; }
+
+    public bool Eligible { get; set; }
+
+    public bool Deleted { get; set; }
+
+    public string BlockedReason { get; set; }
 }
 
 public class HnrParsedRowDto

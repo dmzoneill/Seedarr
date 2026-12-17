@@ -40,6 +40,7 @@ void describe("hnrViewUtils", () => {
         missingCount: 0,
         filesMissingCount: 0,
         needsReviewCount: 0,
+        cleanupPendingCount: 0,
         queueCount: 1,
         pollIntervalMinutes: 45,
         autoAddTorrent: true,
@@ -72,5 +73,6 @@ void describe("hnrViewUtils", () => {
     assert.equal(stateBadgeClass("FilesMissing"), "hnr-state-badge files");
     assert.equal(stateBadgeClass("files missing"), "hnr-state-badge files");
     assert.equal(stateBadgeClass("missing"), "hnr-state-badge missing");
+    assert.equal(stateBadgeClass("CleanupPending"), "hnr-state-badge cleanup");
   });
 });

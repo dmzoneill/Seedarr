@@ -27,6 +27,8 @@ function stateLabel(state: string): string {
       return "Files missing";
     case "NeedsReview":
       return "Needs review";
+    case "CleanupPending":
+      return "Ready to remove";
     default:
       return state;
   }
@@ -115,6 +117,7 @@ export function HnrQueuePanel() {
         (item) => item.state === "Missing" || item.state === "FilesMissing",
       ).length,
       locked: items.filter((item) => item.state === "Obligated").length,
+      cleanup: items.filter((item) => item.state === "CleanupPending").length,
     };
   }, [items]);
 
@@ -143,7 +146,7 @@ export function HnrQueuePanel() {
             style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
           >
             {totals.queue} obligated · {totals.locked} locked · {totals.missing}{" "}
-            missing. Added torrents stay on the Torrents page. This list is the
+            missing · {totals.cleanup} ready to remove. Added torrents stay on the Torrents page. This list is the
             tracker HnR page until the row disappears.
           </p>
         </div>

@@ -5562,6 +5562,11 @@ html[dir="rtl"] .topbar-getting-started {
   color: #60a5fa;
 }
 
+.hnr-state-badge.cleanup {
+  background: rgb(192 132 252 / 16%);
+  color: #c084fc;
+}
+
 .hnr-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));

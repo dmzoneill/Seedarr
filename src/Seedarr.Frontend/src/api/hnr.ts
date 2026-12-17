@@ -36,6 +36,7 @@ export interface HnrPluginStats {
   missingCount: number;
   filesMissingCount: number;
   needsReviewCount: number;
+  cleanupPendingCount: number;
   queueCount: number;
   lastScrapedAt?: string | null;
   lastHealth?: string | null;
@@ -139,12 +140,36 @@ export interface HnrDebugTrace {
   htmlPreview?: string | null;
 }
 
+export interface HnrCleanupResponse {
+  success: boolean;
+  error?: string | null;
+  rowCount: number;
+}
+
+export interface HnrCleanupCandidate {
+  externalId?: string | null;
+  name?: string | null;
+  infoHash?: string | null;
+  detailsUrl?: string | null;
+  status?: string | null;
+  requirementLabel?: string | null;
+  requirementMet: boolean;
+  torrentId?: number | null;
+  seedarrState?: string | null;
+  matchReason?: string | null;
+  eligible: boolean;
+  deleted: boolean;
+  blockedReason?: string | null;
+}
+
 export interface HnrPollResponse {
   pluginId: string;
   applied: boolean;
   success: boolean;
   error?: string | null;
   rows: HnrParsedRow[];
+  cleanup?: HnrCleanupResponse | null;
+  cleanupCandidates: HnrCleanupCandidate[];
   trace: HnrDebugTrace;
 }
 
