@@ -413,7 +413,8 @@ function HnrPluginPage({
           <p className="text-danger">
             Active torrents list was not available: {poll.cleanup.error || "unknown error"}.
           </p>
-        ) : cleanupCandidates.length === 0 ? (
+        ) : null}
+        {cleanupCandidates.length === 0 ? (
           <p>No cleared active torrents were found in the latest scrape.</p>
         ) : (
           <div className="hnr-table-wrap">
