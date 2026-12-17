@@ -170,6 +170,14 @@ public class HnrCleanupCandidateDto
 
     public string MatchReason { get; set; }
 
+    public DateTime? SnapshotAt { get; set; }
+
+    public bool SnapshotComplete { get; set; }
+
+    public List<string> ParserWarnings { get; set; } = new();
+
+    public bool SafetyEligible { get; set; }
+
     public bool Eligible { get; set; }
 
     public bool Deleted { get; set; }
@@ -196,6 +204,12 @@ public class HnrParsedRowDto
     public string RemainingLabel { get; set; }
 
     public double? Ratio { get; set; }
+
+    public long? CurrentSeedSeconds { get; set; }
+
+    public double? RatioTarget { get; set; }
+
+    public double? RatioCurrent { get; set; }
 
     public DateTime? LastActionAt { get; set; }
 

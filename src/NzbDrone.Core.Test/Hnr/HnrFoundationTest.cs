@@ -309,7 +309,7 @@ public class HnrPluginControllerTest
         plugin.Id.Returns("iptorrents");
         plugin.DisplayName.Returns("IPTorrents");
         plugin.Hosts.Returns(new[] { "iptorrents.com" });
-        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.Time(14 * 24 * 3600));
+        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.TimeOrRatio(14 * 24 * 3600, 1.5));
         var registry = Substitute.For<IHnrPluginRegistry>();
         registry.GetAll().Returns(new[] { plugin });
 
@@ -330,7 +330,12 @@ public class HnrPluginControllerTest
                     {
                         ExternalId = "6474589",
                         Name = "X-Men Days of Future Past 2014 1080p DSNP WEB-DL DDP 5 1 H 264-PiRaTeS",
-                        RequirementLabel = "8 days to go"
+                        RequirementLabel = "8 days to go",
+                        CurrentSeedSeconds = 6 * 24 * 3600,
+                        RequiredSeedSeconds = 14 * 24 * 3600,
+                        RemainingSeedSeconds = 8 * 24 * 3600,
+                        RatioCurrent = 1.2,
+                        RatioTarget = 1.5
                     }
                 }
             }
@@ -357,6 +362,11 @@ public class HnrPluginControllerTest
         Assert.That(items[0].TorrentId, Is.EqualTo(8849));
         Assert.That(items[0].LocalState, Is.EqualTo("needs review"));
         Assert.That(items[0].MatchReason, Is.EqualTo("name-only"));
+        Assert.That(items[0].CurrentSeedSeconds, Is.EqualTo(6 * 24 * 3600));
+        Assert.That(items[0].RequiredSeedSeconds, Is.EqualTo(14 * 24 * 3600));
+        Assert.That(items[0].RemainingSeedSeconds, Is.EqualTo(8 * 24 * 3600));
+        Assert.That(items[0].RatioCurrent, Is.EqualTo(1.2));
+        Assert.That(items[0].RatioTarget, Is.EqualTo(1.5));
     }
 
     [Test]

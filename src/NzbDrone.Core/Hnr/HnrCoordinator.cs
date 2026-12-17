@@ -285,6 +285,11 @@ public class HnrCoordinator : IHnrCoordinator
         var cleanup = FetchCleanupList(plugin, instance, trace);
         if (cleanup?.Success == true)
         {
+            EnrichCleanupRows(cleanup.Rows, list.Rows);
+            var parserWarnings = trace.Parse.Warnings.Concat(trace.Parse.UnmappedColumns.Select(column => $"Unmapped column: {column}")).ToList();
+            var snapshotComplete = list.Success && parserWarnings.Count == 0 &&
+                (trace.Parse.RowsFound <= 0 || trace.Parse.RowsFound == trace.Parse.RowsEmitted);
+            var snapshotAt = trace.FinishedAt ?? DateTime.UtcNow;
             cleanupCandidates = ApplyCleanup(
                 plugin,
                 instance,
@@ -293,7 +298,10 @@ public class HnrCoordinator : IHnrCoordinator
                 torrents,
                 existing,
                 apply,
-                trace);
+                trace,
+                snapshotAt,
+                snapshotComplete,
+                parserWarnings);
         }
 
         trace.Complete(true);
@@ -311,6 +319,28 @@ public class HnrCoordinator : IHnrCoordinator
         _traces[plugin.Id] = trace;
         _polls[plugin.Id] = result;
         return result;
+    }
+
+    private static void EnrichCleanupRows(IReadOnlyList<HnrCleanupRow> cleanupRows, IReadOnlyList<HnrRow> snapshotRows)
+    {
+        foreach (var cleanupRow in cleanupRows ?? Array.Empty<HnrCleanupRow>())
+        {
+            var snapshot = snapshotRows?.FirstOrDefault(row =>
+                (!string.IsNullOrWhiteSpace(cleanupRow.ExternalId) &&
+                 string.Equals(cleanupRow.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase)) ||
+                (!string.IsNullOrWhiteSpace(cleanupRow.Name) &&
+                 string.Equals(HnrMatcher.NormalizeName(cleanupRow.Name), HnrMatcher.NormalizeName(row.Name), StringComparison.OrdinalIgnoreCase)));
+            if (snapshot == null)
+            {
+                continue;
+            }
+
+            cleanupRow.CurrentSeedSeconds = snapshot.CurrentSeedSeconds;
+            cleanupRow.RequiredSeedSeconds = snapshot.RequiredSeedSeconds;
+            cleanupRow.RemainingSeedSeconds = snapshot.RemainingSeedSeconds;
+            cleanupRow.RatioCurrent = snapshot.Ratio;
+            cleanupRow.RatioTarget = snapshot.ClearanceRule?.RequiredRatio;
+        }
     }
 
     private Torrent TryAddTorrent(IHnrPlugin plugin, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)
@@ -519,7 +549,10 @@ public class HnrCoordinator : IHnrCoordinator
         IReadOnlyList<Torrent> torrents,
         IReadOnlyList<HnrObligation> existing,
         bool apply,
-        HnrDebugTrace trace)
+        HnrDebugTrace trace,
+        DateTime snapshotAt,
+        bool snapshotComplete,
+        IReadOnlyList<string> parserWarnings)
     {
         var candidates = new List<HnrCleanupCandidateResource>();
         if (cleanupRows == null)
@@ -535,7 +568,10 @@ public class HnrCoordinator : IHnrCoordinator
                 Row = row,
                 TorrentId = match.Torrent?.Id,
                 MatchReason = match.Reason,
-                SeedarrState = "ready to remove"
+                SeedarrState = "ready to remove",
+                SnapshotAt = snapshotAt,
+                SnapshotComplete = snapshotComplete,
+                ParserWarnings = parserWarnings?.ToList() ?? new List<string>()
             };
 
             if (match.Torrent == null)
@@ -562,7 +598,18 @@ public class HnrCoordinator : IHnrCoordinator
                 continue;
             }
 
+            if (!snapshotComplete)
+            {
+                candidate.SeedarrState = "needs review";
+                candidate.BlockedReason = parserWarnings?.Count > 0
+                    ? "Cleanup snapshot has parser warnings or unmapped columns"
+                    : "Cleanup snapshot is incomplete";
+                candidates.Add(candidate);
+                continue;
+            }
+
             candidate.Eligible = true;
+            candidate.SafetyEligible = true;
             if (!apply)
             {
                 candidates.Add(candidate);
@@ -810,7 +857,11 @@ public class HnrCoordinator : IHnrCoordinator
             return;
         }
 
-        instance.LastScrapedAt = DateTime.UtcNow;
+        if (success)
+        {
+            instance.LastScrapedAt = DateTime.UtcNow;
+        }
+
         instance.LastHealth = success ? "ok" : "error";
         instance.LastError = success ? null : list?.Error ?? trace.Error;
         instance.LastHttpStatus = trace.Http.LastOrDefault()?.Status;

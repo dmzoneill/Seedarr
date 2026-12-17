@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace NzbDrone.Core.Hnr;
@@ -17,6 +18,16 @@ public class HnrCleanupRow
     public string RequirementLabel { get; set; }
 
     public bool RequirementMet { get; set; }
+
+    public long? CurrentSeedSeconds { get; set; }
+
+    public long? RequiredSeedSeconds { get; set; }
+
+    public long? RemainingSeedSeconds { get; set; }
+
+    public double? RatioTarget { get; set; }
+
+    public double? RatioCurrent { get; set; }
 }
 
 public class HnrCleanupResult
@@ -37,6 +48,14 @@ public class HnrCleanupCandidateResource
     public string SeedarrState { get; set; }
 
     public string MatchReason { get; set; }
+
+    public DateTime? SnapshotAt { get; set; }
+
+    public bool SnapshotComplete { get; set; }
+
+    public List<string> ParserWarnings { get; set; } = new();
+
+    public bool SafetyEligible { get; set; }
 
     public bool Eligible { get; set; }
 

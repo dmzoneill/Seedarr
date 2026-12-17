@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 
+const HNR_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+
 export interface HnrSettingsField {
   key: string;
   label: string;
@@ -182,6 +184,9 @@ export interface HnrQueueItem {
   remainingSeedSeconds: number;
   remainingLabel: string;
   requiredSeedSeconds: number;
+  currentSeedSeconds?: number | null;
+  ratioTarget?: number | null;
+  ratioCurrent?: number | null;
   ratio?: number | null;
   lastActionAt?: string | null;
   lastSyncedAt?: string | null;
@@ -224,6 +229,8 @@ export function useHnrPlugins() {
   return useQuery({
     queryKey: ["hnr", "plugins"],
     queryFn: () => apiClient.get<HnrPluginCatalogItem[]>("/hnr/plugins"),
+    refetchInterval: HNR_REFRESH_INTERVAL_MS,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -276,5 +283,7 @@ export function useHnrActiveQueue() {
     queryKey: ["hnr", "queue", "active"],
     queryFn: () =>
       apiClient.get<HnrActiveQueueItem[]>("/hnr/queue/active"),
+    refetchInterval: HNR_REFRESH_INTERVAL_MS,
+    refetchOnWindowFocus: true,
   });
 }
