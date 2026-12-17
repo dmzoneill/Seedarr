@@ -50,6 +50,18 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 
+    private static readonly Regex PageCount = new(
+        @"Page\s+\d+\s+of\s+(?<pages>\d+)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private static readonly Regex PageQuery = new(
+        @"(?:^|&)p=(?<page>\d+)(?:&|$)",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+
+    private const int MaxActivePages = 100;
+
     public override string Id => "iptorrents";
 
     public override string DisplayName => "IPTorrents";
@@ -169,30 +181,65 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             return new HnrCleanupResult { Success = false, Error = error };
         }
 
-        var html = GetHtml(uri.ToString(), trace, out var status);
-        if (string.IsNullOrWhiteSpace(html) || status >= 400)
-        {
-            var message = $"IPTorrents active torrents page returned HTTP {status}.";
-            trace.Line(message);
-            return new HnrCleanupResult { Success = false, Error = message };
-        }
-
-        if (LooksLikeLoginPage(html))
-        {
-            const string message = "IPTorrents returned the login page for the active torrents list. Paste a fresh site cookie.";
-            trace.Line(message);
-            return new HnrCleanupResult { Success = false, Error = message };
-        }
-
         try
         {
-            var rows = ParseCleanupRows(html, trace);
-            trace.Line($"Parsed {rows.Count} active IPTorrents row(s)");
+            var firstUrl = BuildActivePageUrl(uri, 1);
+            var firstHtml = GetHtml(firstUrl, trace, out var firstStatus);
+            if (string.IsNullOrWhiteSpace(firstHtml) || firstStatus >= 400)
+            {
+                var message = $"IPTorrents active torrents page returned HTTP {firstStatus} for page 1.";
+                trace.Line(message);
+                return new HnrCleanupResult { Success = false, Error = message };
+            }
+
+            if (LooksLikeLoginPage(firstHtml))
+            {
+                const string message = "IPTorrents returned the login page for the active torrents list. Paste a fresh site cookie.";
+                trace.Line(message);
+                return new HnrCleanupResult { Success = false, Error = message };
+            }
+
+            var lastPage = ParseLastActivePage(firstHtml, uri);
+            if (lastPage > MaxActivePages)
+            {
+                var message = $"IPTorrents active torrents page reported too many pages ({lastPage}).";
+                trace.Line(message);
+                return new HnrCleanupResult { Success = false, Error = message };
+            }
+
+            var rowsById = new Dictionary<string, HnrCleanupRow>(StringComparer.OrdinalIgnoreCase);
+            AddCleanupRows(rowsById, ParseCleanupRows(firstHtml, trace));
+            trace.Line($"IPTorrents active list has {lastPage} page(s)");
+
+            for (var page = 2; page <= lastPage; page++)
+            {
+                var pageUrl = BuildActivePageUrl(uri, page);
+                var pageHtml = GetHtml(pageUrl, trace, out var pageStatus);
+                if (string.IsNullOrWhiteSpace(pageHtml) || pageStatus >= 400)
+                {
+                    var message = $"IPTorrents active torrents page returned HTTP {pageStatus} for page {page}.";
+                    trace.Line(message);
+                    return new HnrCleanupResult { Success = false, Error = message };
+                }
+
+                if (LooksLikeLoginPage(pageHtml))
+                {
+                    var message = $"IPTorrents returned the login page for active torrents page {page}.";
+                    trace.Line(message);
+                    return new HnrCleanupResult { Success = false, Error = message };
+                }
+
+                AddCleanupRows(rowsById, ParseCleanupRows(pageHtml, trace));
+                trace.Line($"Parsed active IPTorrents page {page}/{lastPage}");
+            }
+
+            var rows = rowsById.Values.ToList();
+            trace.Line($"Parsed {rows.Count} active IPTorrents row(s) across {lastPage} page(s)");
             return new HnrCleanupResult { Success = true, Rows = rows };
         }
         catch (Exception ex)
         {
-            trace.Line($"Could not parse IPTorrents active torrents page: {ex.Message}");
+            trace.Line($"Could not parse IPTorrents active torrents pages: {ex.Message}");
             return new HnrCleanupResult { Success = false, Error = ex.Message };
         }
     }
@@ -675,6 +722,96 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         }
 
         return rows;
+    }
+
+    protected static int ParseLastActivePage(string html, Uri baseUri)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return 1;
+        }
+
+        var document = HtmlParser.ParseDocument(html);
+        var lastPage = 1;
+        var pageText = NormalizeName(document.DocumentElement?.TextContent) ?? string.Empty;
+        try
+        {
+            var pageMatch = PageCount.Match(pageText);
+            if (pageMatch.Success &&
+                int.TryParse(pageMatch.Groups["pages"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pageCount) &&
+                pageCount > 0)
+            {
+                lastPage = pageCount;
+            }
+        }
+        catch (RegexMatchTimeoutException)
+        {
+        }
+
+        foreach (var link in document.QuerySelectorAll("nav.pr-pager a[href], a[href*='p=']"))
+        {
+            if (!Uri.TryCreate(baseUri, link.GetAttribute("href"), out var resolved))
+            {
+                continue;
+            }
+
+            var page = ExtractPageNumber(resolved.Query);
+            if (page.HasValue)
+            {
+                lastPage = Math.Max(lastPage, page.Value);
+            }
+        }
+
+        return lastPage;
+    }
+
+    protected static string BuildActivePageUrl(Uri baseUri, int page)
+    {
+        if (baseUri == null)
+        {
+            throw new ArgumentNullException(nameof(baseUri));
+        }
+
+        var queryParts = (baseUri.Query ?? string.Empty)
+            .TrimStart('?')
+            .Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(part => !part.StartsWith("p=", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        queryParts.Add("p=" + page.ToString(CultureInfo.InvariantCulture));
+
+        var builder = new UriBuilder(baseUri)
+        {
+            Query = string.Join("&", queryParts)
+        };
+        return builder.Uri.ToString();
+    }
+
+    private static int? ExtractPageNumber(string query)
+    {
+        try
+        {
+            var match = PageQuery.Match((query ?? string.Empty).TrimStart('?'));
+            return match.Success &&
+                   int.TryParse(match.Groups["page"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var page) &&
+                   page > 0
+                ? page
+                : null;
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return null;
+        }
+    }
+
+    private static void AddCleanupRows(Dictionary<string, HnrCleanupRow> rowsById, IEnumerable<HnrCleanupRow> rows)
+    {
+        foreach (var row in rows ?? Enumerable.Empty<HnrCleanupRow>())
+        {
+            if (row != null && !string.IsNullOrWhiteSpace(row.ExternalId))
+            {
+                rowsById[row.ExternalId] = row;
+            }
+        }
     }
 
     private static bool LooksLikeEmptyActiveList(string html)

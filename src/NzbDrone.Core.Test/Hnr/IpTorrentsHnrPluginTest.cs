@@ -125,6 +125,17 @@ public class IpTorrentsHnrPluginTest
         </html>
         """;
 
+    private const string ActivePeersPaginationFixture = """
+        <html>
+            <nav class="pr-pager" aria-label="Pages">
+                <span>1-100 of 753</span>
+                <span>Page 1 of 8</span>
+                <a href="?p=2" rel="next">Next</a>
+                <a href="?p=8">Last</a>
+            </nav>
+        </html>
+        """;
+
     private sealed class ExposedIpTorrentsPlugin : IpTorrentsHnrPlugin
     {
         public System.Collections.Generic.List<HnrRow> Parse(string html, HnrPluginInstance settings = null, HnrDebugTrace trace = null)
@@ -151,6 +162,16 @@ public class IpTorrentsHnrPluginTest
         {
             return ParseCleanupRows(html, new HnrDebugTrace());
         }
+
+        public static int LastActivePage(string html, string baseUrl)
+        {
+            return ParseLastActivePage(html, new Uri(baseUrl));
+        }
+
+        public static string ActivePageUrl(string baseUrl, int page)
+        {
+            return BuildActivePageUrl(new Uri(baseUrl), page);
+        }
     }
 
     [Test]
@@ -168,6 +189,19 @@ public class IpTorrentsHnrPluginTest
         Assert.That(rows[1].Name, Is.EqualTo("[Knight-Subs] Bleach Thousand-Year Blood War - E47v2 - THE END 2"));
         Assert.That(rows[1].RequirementMet, Is.False);
         Assert.That(rows[1].RequirementLabel, Does.Contain("13 days to go"));
+    }
+
+    [Test]
+    public void discovers_last_active_peers_page_and_preserves_filters()
+    {
+        Assert.That(
+            ExposedIpTorrentsPlugin.LastActivePage(ActivePeersPaginationFixture, "https://www.iptorrents.com/peers?filter=all"),
+            Is.EqualTo(8));
+
+        var pageUrl = ExposedIpTorrentsPlugin.ActivePageUrl("https://www.iptorrents.com/peers?filter=all&p=3", 8);
+        Assert.That(pageUrl, Does.Contain("filter=all"));
+        Assert.That(pageUrl, Does.Contain("p=8"));
+        Assert.That(pageUrl, Does.Not.Contain("p=3"));
     }
 
     [Test]
