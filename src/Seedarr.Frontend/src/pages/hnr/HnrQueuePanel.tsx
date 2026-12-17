@@ -19,6 +19,11 @@ import {
   writeHnrView,
   type HnrViewMode,
 } from "./hnrViewUtils";
+import {
+  freshnessMessage,
+  isCleanupSelectable,
+  snapshotAudit,
+} from "./hnrQueueUtils";
 
 const VIEW_KEY = "seedarr.hnr.queueView";
 
@@ -81,20 +86,6 @@ function formatDuration(seconds: number | null | undefined): string {
   return `${Math.max(1, minutes)}m`;
 }
 
-function snapshotAudit(item: HnrActiveQueueItem): { label: string; tone: "good" | "warn" | "muted"; detail: string } {
-  const warning = item.parserWarnings?.[0];
-  if (warning) {
-    return { label: "Snapshot warning", tone: "warn", detail: warning };
-  }
-  if (item.snapshotComplete === false) {
-    return { label: "Incomplete snapshot", tone: "warn", detail: "Tracker data was not complete when this row was synced." };
-  }
-  if (item.snapshotAt) {
-    return { label: "Audited snapshot", tone: "good", detail: `Tracker snapshot ${formatAgo(item.snapshotAt)}` };
-  }
-  return { label: "Snapshot time unavailable", tone: "muted", detail: "No tracker snapshot timestamp was returned." };
-}
-
 function matchEvidence(item: HnrActiveQueueItem): { method: string; confidence: string } {
   const reason = item.matchReason?.trim();
   const normalized = reason?.toLowerCase() || "";
@@ -111,28 +102,6 @@ function matchEvidence(item: HnrActiveQueueItem): { method: string; confidence: 
     return { method: reason || "Title/name", confidence: "Review suggested" };
   }
   return { method: reason || "Matched local torrent", confidence: "Matched" };
-}
-
-function freshnessMessage(
-  pluginList: ReturnType<typeof useHnrPlugins>["data"],
-): { tone: "good" | "warn" | "error"; text: string } | null {
-  const plugins = Array.isArray(pluginList) ? pluginList.filter((plugin) => plugin.enabled) : [];
-  if (plugins.length === 0) return { tone: "warn", text: "No enabled HnR tracker plugins are configured." };
-  const failed = plugins.filter((plugin) => plugin.lastError || (plugin.lastHealth && !/^(ok|healthy|success)$/i.test(plugin.lastHealth)));
-  const stale = plugins.filter((plugin) => {
-    if (!plugin.lastScrapedAt) return true;
-    const interval = (plugin.pollIntervalMinutes || plugin.stats?.pollIntervalMinutes || 60) * 60_000;
-    return Date.now() - Date.parse(plugin.lastScrapedAt) > interval * 2;
-  });
-  if (failed.length > 0) {
-    return { tone: "error", text: `${failed.length} tracker${failed.length === 1 ? " has" : "s have"} an unhealthy or failed scrape. Data may be partial.` };
-  }
-  if (stale.length > 0) {
-    return { tone: "warn", text: `${stale.length} tracker${stale.length === 1 ? " is" : "s are"} stale or has not completed a scrape yet.` };
-  }
-  const scraped = plugins.map((plugin) => plugin.lastScrapedAt).filter(Boolean).sort();
-  const latest = scraped[scraped.length - 1];
-  return latest ? { tone: "good", text: `All enabled trackers healthy. Latest scrape ${formatAgo(latest)}.` } : null;
 }
 
 function QueueMeta({
@@ -370,15 +339,13 @@ export function HnrQueuePanel() {
   );
   const selectableItems = useMemo(
     () =>
-      visibleItems.filter(
-        (item) => item.cleanupEligible && item.safetyEligible && item.torrentId,
-      ),
+      visibleItems.filter(isCleanupSelectable),
     [visibleItems],
   );
   const selectedItems = useMemo(
     () =>
       items.filter(
-        (item) => selectedKeys.has(item.queueKey) && item.cleanupEligible && item.safetyEligible && item.torrentId,
+        (item) => selectedKeys.has(item.queueKey) && isCleanupSelectable(item),
       ),
     [items, selectedKeys],
   );

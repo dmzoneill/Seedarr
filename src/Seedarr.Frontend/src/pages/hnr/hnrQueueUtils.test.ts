@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import type { HnrActiveQueueItem, HnrPluginCatalogItem } from "../../api/hnr";
+import { freshnessMessage, isCleanupSelectable, snapshotAudit } from "./hnrQueueUtils";
+
+const item = (overrides: Partial<HnrActiveQueueItem> = {}): HnrActiveQueueItem => ({
+  id: 1, pluginId: "tracker", name: "release", state: "Obligated",
+  remainingSeedSeconds: 60, remainingLabel: "1m", requiredSeedSeconds: 120,
+  queueKey: "tracker:1", isActive: true, requirementMet: false,
+  cleanupEligible: true, safetyEligible: true, torrentId: 42, ...overrides,
+});
+
+const plugin = (overrides: Partial<HnrPluginCatalogItem> = {}): HnrPluginCatalogItem => ({
+  id: "tracker", displayName: "Tracker", hosts: [], defaultHnrUrl: "https://tracker.test/hnr",
+  enabled: true, lastRowCount: 1, cookiePresent: true, hasPassword: false,
+  pollIntervalMinutes: 30, ...overrides,
+});
+
+describe("hnrQueueUtils", () => {
+  it("prioritizes parser warnings and incomplete snapshots in audit status", () => {
+    assert.deepEqual(snapshotAudit(item({ parserWarnings: ["missing ratio column"] })), {
+      label: "Snapshot warning", tone: "warn", detail: "missing ratio column",
+    });
+    assert.equal(snapshotAudit(item({ snapshotComplete: false })).label, "Incomplete snapshot");
+    assert.equal(snapshotAudit(item({ snapshotAt: "2026-12-17T15:00:00Z" })).tone, "good");
+  });
+
+  it("only allows cleanup selection with all safety gates and a torrent id", () => {
+    assert.equal(isCleanupSelectable(item()), true);
+    assert.equal(isCleanupSelectable(item({ safetyEligible: false })), false);
+    assert.equal(isCleanupSelectable(item({ cleanupEligible: false })), false);
+    assert.equal(isCleanupSelectable(item({ torrentId: null })), false);
+  });
+
+  it("treats twice the configured poll interval as stale", () => {
+    const recent = new Date(Date.now() - 59 * 60_000).toISOString();
+    const stale = new Date(Date.now() - 61 * 60_000).toISOString();
+    assert.equal(freshnessMessage([plugin({ lastHealth: "ok", lastScrapedAt: recent })])?.tone, "good");
+    assert.equal(freshnessMessage([plugin({ lastHealth: "ok", lastScrapedAt: stale })])?.tone, "warn");
+    assert.equal(freshnessMessage([plugin({ lastHealth: "error", lastScrapedAt: recent })])?.tone, "error");
+  });
+});
