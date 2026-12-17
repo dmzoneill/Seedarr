@@ -92,6 +92,8 @@ export interface HnrParsedRow {
   remainingSeedSeconds?: number | null;
   remainingLabel?: string | null;
   ratio?: number | null;
+  ratioTarget?: number | null;
+  ratioCurrent?: number | null;
   lastActionAt?: string | null;
   seedarrState?: string | null;
   torrentId?: number | null;
@@ -159,6 +161,10 @@ export interface HnrCleanupCandidate {
   torrentId?: number | null;
   seedarrState?: string | null;
   matchReason?: string | null;
+  snapshotAt?: string | null;
+  snapshotComplete?: boolean;
+  parserWarnings?: string[];
+  safetyEligible?: boolean;
   eligible: boolean;
   deleted: boolean;
   blockedReason?: string | null;
@@ -221,6 +227,10 @@ export interface HnrActiveQueueItem extends HnrQueueItem {
   requirementMet: boolean;
   localState?: string | null;
   matchReason?: string | null;
+  snapshotAt?: string | null;
+  snapshotComplete?: boolean;
+  parserWarnings?: string[];
+  safetyEligible?: boolean;
   cleanupEligible: boolean;
   blockedReason?: string | null;
 }

@@ -71,6 +71,16 @@ function displayTitle(item: HnrActiveQueueItem): string {
   return item.year ? `${title} (${item.year})` : title;
 }
 
+function formatDuration(seconds: number | null | undefined): string {
+  if (!seconds || seconds <= 0) return "0m";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  return `${Math.max(1, minutes)}m`;
+}
+
 function matchEvidence(item: HnrActiveQueueItem): { method: string; confidence: string } {
   const reason = item.matchReason?.trim();
   const normalized = reason?.toLowerCase() || "";
@@ -149,7 +159,15 @@ function QueueMeta({
 }
 
 function RequirementStatus({ item }: { item: HnrActiveQueueItem }) {
-  const pct = item.requirementMet ? 100 : 0;
+  const required = item.requiredSeedSeconds || 0;
+  const remaining = item.remainingSeedSeconds || 0;
+  const pct = item.requirementMet
+    ? 100
+    : required > 0
+      ? Math.max(0, Math.min(100, ((required - remaining) / required) * 100))
+      : 0;
+  const ratioTarget = item.ratioTarget;
+  const ratioCurrent = item.ratioCurrent ?? item.ratio ?? item.torrentRatio;
   return (
     <div className="hnr-remaining">
       <div
@@ -164,6 +182,12 @@ function RequirementStatus({ item }: { item: HnrActiveQueueItem }) {
       <span className="hnr-remaining-label">
         {item.requirementLabel || "Unknown"}
       </span>
+      {!item.requirementMet && remaining > 0 ? (
+        <small>{formatDuration(remaining)} remaining</small>
+      ) : null}
+      {ratioTarget != null ? (
+        <small>Ratio {ratioCurrent?.toFixed(2) ?? "-"} / {ratioTarget.toFixed(2)}</small>
+      ) : null}
     </div>
   );
 }
@@ -285,6 +309,7 @@ export function HnrQueuePanel() {
   const [localFilter, setLocalFilter] = useState<HnrLocalFilter>("all");
   const [trackerFilter, setTrackerFilter] = useState("all");
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const pluginList = Array.isArray(plugins) ? plugins : [];
   const items = useMemo(
     () => (Array.isArray(queue) ? queue : []),
@@ -329,6 +354,23 @@ export function HnrQueuePanel() {
     () => sortHnrItems(filteredItems, sort),
     [filteredItems, sort],
   );
+  const selectableItems = useMemo(
+    () =>
+      visibleItems.filter(
+        (item) => item.cleanupEligible && item.safetyEligible && item.torrentId,
+      ),
+    [visibleItems],
+  );
+  const selectedItems = useMemo(
+    () =>
+      items.filter(
+        (item) => selectedKeys.has(item.queueKey) && item.cleanupEligible && item.safetyEligible && item.torrentId,
+      ),
+    [items, selectedKeys],
+  );
+  const allVisibleReadySelected =
+    selectableItems.length > 0 &&
+    selectableItems.every((item) => selectedKeys.has(item.queueKey));
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
@@ -346,6 +388,25 @@ export function HnrQueuePanel() {
     );
   };
 
+  const toggleSelected = (queueKey: string) => {
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      if (next.has(queueKey)) next.delete(queueKey);
+      else next.add(queueKey);
+      return next;
+    });
+  };
+
+  const selectVisibleReady = () => {
+    setSelectedKeys((current) => {
+      const next = new Set(current);
+      selectableItems.forEach((item) => next.add(item.queueKey));
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedKeys(new Set());
+
   const hasFilters =
     search.trim().length > 0 ||
     requirementFilter !== "all" ||
@@ -360,13 +421,11 @@ export function HnrQueuePanel() {
   };
 
   const clearDoneSeeding = async () => {
-    const ids = items
-      .filter((item) => item.cleanupEligible && item.torrentId)
-      .map((item) => item.torrentId as number);
+    const ids = selectedItems.map((item) => item.torrentId as number);
     if (ids.length === 0 || bulkAction.isPending) return;
     if (
       !window.confirm(
-        `Remove ${ids.length} torrent${ids.length === 1 ? "" : "s"} that completed the HnR requirement?`,
+        `Remove ${ids.length} torrent${ids.length === 1 ? "" : "s"} based on the latest complete tracker snapshot?`,
       )
     ) {
       return;
@@ -379,11 +438,12 @@ export function HnrQueuePanel() {
         action: "delete",
         deleteFiles: false,
       });
+      clearSelection();
       await queryClient.invalidateQueries({ queryKey: ["hnr"] });
       setActionMessage(
         result.failedCount > 0
           ? `Removed ${result.successCount}; ${result.failedCount} could not be removed.`
-          : `Removed ${result.successCount} completed torrent${result.successCount === 1 ? "" : "s"}.`,
+          : `Removed ${result.successCount} selected completed torrent${result.successCount === 1 ? "" : "s"}.`,
       );
     } catch (error) {
       setActionMessage(
@@ -410,6 +470,17 @@ export function HnrQueuePanel() {
   };
 
   const freshness = freshnessMessage(plugins);
+  const snapshotWarning = useMemo(() => {
+    const warningItem = items.find(
+      (item) =>
+        (item.parserWarnings && item.parserWarnings.length > 0) ||
+        (item.cleanupEligible && item.snapshotComplete === false),
+    );
+    if (!warningItem) return null;
+    return warningItem.parserWarnings?.length
+      ? `Cleanup actions are blocked because the latest tracker snapshot reported parser warnings: ${warningItem.parserWarnings[0]}`
+      : "Cleanup actions are blocked because the latest tracker snapshot was incomplete.";
+  }, [items]);
 
   return (
     <div className="content-area hnr-queue-page">
@@ -429,9 +500,7 @@ export function HnrQueuePanel() {
           <p
             style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
           >
-            {totals.active} active · {totals.met} requirement met · {totals.remaining}{" "}
-            days remaining · {totals.cleanup} ready to remove. This mirrors the
-            tracker active torrents page. Added torrents stay on the Torrents page.
+            {totals.active} active · {totals.met} requirement met · {totals.remaining} still require seeding · {totals.cleanup} ready to remove. This mirrors the tracker active torrents snapshot. Added torrents stay on the Torrents page.
           </p>
         </div>
         <div className="view-toggle">
@@ -445,13 +514,27 @@ export function HnrQueuePanel() {
           </button>
           <button
             type="button"
+            className="btn btn-small"
+            onClick={selectVisibleReady}
+            disabled={selectableItems.length === 0}
+            title="Select cleanup-eligible rows in the current filtered view"
+          >
+            Select ready ({selectableItems.length})
+          </button>
+          <button
+            type="button"
             className="btn btn-small btn-danger"
             onClick={() => void clearDoneSeeding()}
-            disabled={bulkAction.isPending || !items.some((item) => item.cleanupEligible && item.torrentId)}
-            title="Remove completed torrents from Seedarr"
+            disabled={bulkAction.isPending || selectedItems.length === 0}
+            title="Remove the selected rows using the latest complete tracker snapshot"
           >
-            Clear done seeding
+            Remove selected ({selectedItems.length})
           </button>
+          {selectedItems.length > 0 ? (
+            <button type="button" className="btn btn-small" onClick={clearSelection}>
+              Clear selection
+            </button>
+          ) : null}
           <button
             type="button"
             className={`view-toggle-btn${view === "list" ? " active" : ""}`}
@@ -475,11 +558,12 @@ export function HnrQueuePanel() {
       <div className="hnr-summary-grid" aria-label="HnR queue summary">
         <div className="hnr-summary-card"><span>Total active</span><strong>{totals.active}</strong><small>Tracker rows in this snapshot</small></div>
         <div className="hnr-summary-card"><span>Requirement met</span><strong>{totals.met}</strong><small>{totals.active ? `${Math.round((totals.met / totals.active) * 100)}% of active rows` : "No active rows"}</small></div>
-        <div className="hnr-summary-card"><span>Still seeding</span><strong>{totals.remaining}</strong><small>Requirement remains</small></div>
+        <div className="hnr-summary-card"><span>Still requiring seeding</span><strong>{totals.remaining}</strong><small>Tracker requirement remains</small></div>
         <div className="hnr-summary-card"><span>Ready to remove</span><strong>{totals.cleanup}</strong><small>Cleanup eligible locally</small></div>
         <div className="hnr-summary-card"><span>Matched locally</span><strong>{totals.matched}</strong><small>{totals.active - totals.matched} need match review</small></div>
       </div>
       {freshness ? <div className={`hnr-freshness-message ${freshness.tone}`} role="status">{freshness.text}</div> : null}
+      {snapshotWarning ? <div className="hnr-freshness-message warn" role="alert">{snapshotWarning}</div> : null}
       {actionMessage ? (
         <p className="hnr-action-message" role="status">
           {actionMessage}
@@ -551,6 +635,11 @@ export function HnrQueuePanel() {
             Showing {filteredItems.length} of {items.length}
           </span>
         ) : null}
+        {selectedItems.length > 0 ? (
+          <span className="hnr-filter-count" role="status">
+            {selectedItems.length} selected
+          </span>
+        ) : null}
       </div>
 
       {isLoading ? (
@@ -567,6 +656,25 @@ export function HnrQueuePanel() {
           <table className="hnr-table">
             <thead>
               <tr>
+                <th className="hnr-table-select">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleReadySelected}
+                    disabled={selectableItems.length === 0}
+                    onChange={() => {
+                      if (allVisibleReadySelected) {
+                        setSelectedKeys((current) => {
+                          const next = new Set(current);
+                          selectableItems.forEach((item) => next.delete(item.queueKey));
+                          return next;
+                        });
+                      } else {
+                        selectVisibleReady();
+                      }
+                    }}
+                    aria-label="Select cleanup-ready rows in the current view"
+                  />
+                </th>
                 <th className="hnr-table-poster"></th>
                 <SortHeader label="Title" sortKey="title" sort={sort} onSort={setSortKey} />
                 <SortHeader label="Tracker" sortKey="tracker" sort={sort} onSort={setSortKey} />
@@ -588,6 +696,16 @@ export function HnrQueuePanel() {
                   }}
                   style={{ cursor: item.torrentId ? "pointer" : "default" }}
                 >
+                  <td className="hnr-table-select">
+                    <input
+                      type="checkbox"
+                      checked={selectedKeys.has(item.queueKey)}
+                      disabled={!item.cleanupEligible || !item.safetyEligible || !item.torrentId}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={() => toggleSelected(item.queueKey)}
+                      aria-label={`Select ${displayTitle(item)}`}
+                    />
+                  </td>
                   <td className="hnr-table-poster">
                     <MediaArtwork
                       src={item.posterUrl}
@@ -625,8 +743,8 @@ export function HnrQueuePanel() {
                   </td>
                   <td>
                     {formatRatioTarget(
-                      item.ratio ?? item.torrentRatio,
-                      requiredRatioFor(item.pluginId),
+                      item.ratioCurrent ?? item.ratio ?? item.torrentRatio,
+                      item.ratioTarget ?? requiredRatioFor(item.pluginId),
                     )}
                   </td>
                   <td>
@@ -684,8 +802,8 @@ export function HnrQueuePanel() {
                   {item.trackerStatus || "Unknown"}
                   {" · "}
                   {formatRatioTarget(
-                    item.ratio ?? item.torrentRatio,
-                    requiredRatioFor(item.pluginId),
+                      item.ratioCurrent ?? item.ratio ?? item.torrentRatio,
+                      item.ratioTarget ?? requiredRatioFor(item.pluginId),
                   )}
                   {" · last action "}
                   {item.lastActionAt ? formatAgo(item.lastActionAt) : "unknown"}

@@ -205,8 +205,6 @@ public class HnrParsedRowDto
 
     public double? Ratio { get; set; }
 
-    public long? CurrentSeedSeconds { get; set; }
-
     public double? RatioTarget { get; set; }
 
     public double? RatioCurrent { get; set; }
@@ -237,6 +235,12 @@ public class HnrQueueItemResource
     public string RemainingLabel { get; set; }
 
     public long RequiredSeedSeconds { get; set; }
+
+    public long? CurrentSeedSeconds { get; set; }
+
+    public double? RatioTarget { get; set; }
+
+    public double? RatioCurrent { get; set; }
 
     public double? Ratio { get; set; }
 
@@ -302,6 +306,14 @@ public class HnrActiveQueueItemResource : HnrQueueItemResource
     public string LocalState { get; set; }
 
     public string MatchReason { get; set; }
+
+    public DateTime? SnapshotAt { get; set; }
+
+    public bool SnapshotComplete { get; set; }
+
+    public List<string> ParserWarnings { get; set; } = new();
+
+    public bool SafetyEligible { get; set; }
 
     public bool CleanupEligible { get; set; }
 

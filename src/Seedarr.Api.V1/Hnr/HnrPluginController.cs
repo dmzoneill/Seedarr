@@ -474,6 +474,10 @@ public class HnrPluginController : ControllerBase
             RequirementMet = row.RequirementMet,
             LocalState = localState ?? "Unmatched",
             MatchReason = candidate?.MatchReason ?? parsed?.MatchReason ?? activeMatch?.Reason,
+            SnapshotAt = candidate?.SnapshotAt,
+            SnapshotComplete = candidate?.SnapshotComplete == true,
+            ParserWarnings = candidate?.ParserWarnings ?? new List<string>(),
+            SafetyEligible = candidate?.SafetyEligible == true,
             CleanupEligible = candidate?.Eligible == true,
             BlockedReason = candidate?.BlockedReason
         };

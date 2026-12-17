@@ -5566,6 +5566,24 @@ html[dir="rtl"] .topbar-getting-started {
   padding-right: 0;
 }
 
+.hnr-table-select {
+  width: 2rem;
+  padding-right: 0.25rem !important;
+  text-align: center !important;
+}
+
+.hnr-table-select input {
+  accent-color: var(--accent-color, #4ade80);
+}
+
+.hnr-remaining small {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
 .hnr-table-title {
   width: 32%;
   min-width: 220px;
