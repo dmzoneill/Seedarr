@@ -31,6 +31,9 @@ type HnrSortKey =
 
 type HnrSortDirection = "asc" | "desc";
 
+type HnrRequirementFilter = "all" | "met" | "remaining";
+type HnrLocalFilter = "all" | "cleanup" | "review" | "missing" | "locked" | "unmatched";
+
 interface HnrSortState {
   key: HnrSortKey;
   direction: HnrSortDirection;
@@ -207,6 +210,23 @@ function hnrSortValue(
   }
 }
 
+function matchesLocalFilter(item: HnrActiveQueueItem, filter: HnrLocalFilter): boolean {
+  if (filter === "all") return true;
+  const state = (item.localState || "Unmatched").toLowerCase();
+  switch (filter) {
+    case "cleanup":
+      return item.cleanupEligible;
+    case "review":
+      return state.includes("review");
+    case "missing":
+      return state.includes("missing");
+    case "locked":
+      return state === "obligated" || state.includes("lock");
+    case "unmatched":
+      return state === "unmatched";
+  }
+}
+
 export function HnrQueuePanel() {
   const navigate = useNavigate();
   const { data: plugins } = useHnrPlugins();
@@ -215,12 +235,55 @@ export function HnrQueuePanel() {
     readHnrView(VIEW_KEY, "list"),
   );
   const [sort, setSort] = useState<HnrSortState | null>(null);
+  const [search, setSearch] = useState("");
+  const [requirementFilter, setRequirementFilter] =
+    useState<HnrRequirementFilter>("all");
+  const [localFilter, setLocalFilter] = useState<HnrLocalFilter>("all");
+  const [trackerFilter, setTrackerFilter] = useState("all");
   const pluginList = Array.isArray(plugins) ? plugins : [];
   const items = useMemo(
     () => (Array.isArray(queue) ? queue : []),
     [queue],
   );
-  const sortedItems = useMemo(() => sortHnrItems(items, sort), [items, sort]);
+  const trackerOptions = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          items.map((item) => [
+            item.pluginId,
+            item.pluginDisplayName || item.pluginId,
+          ]),
+        ),
+      ).sort((left, right) => left[1].localeCompare(right[1])),
+    [items],
+  );
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return items.filter((item) => {
+      const trackerName = item.pluginDisplayName || item.pluginId;
+      const searchable = [
+        displayTitle(item),
+        item.name,
+        trackerName,
+        item.externalId,
+        item.infoHash,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (query && !searchable.includes(query)) return false;
+      if (trackerFilter !== "all" && item.pluginId !== trackerFilter) {
+        return false;
+      }
+      if (requirementFilter === "met" && !item.requirementMet) return false;
+      if (requirementFilter === "remaining" && item.requirementMet) return false;
+      return matchesLocalFilter(item, localFilter);
+    });
+  }, [items, localFilter, requirementFilter, search, trackerFilter]);
+  const visibleItems = useMemo(
+    () => sortHnrItems(filteredItems, sort),
+    [filteredItems, sort],
+  );
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
@@ -236,6 +299,19 @@ export function HnrQueuePanel() {
           }
         : { key, direction: "asc" },
     );
+  };
+
+  const hasFilters =
+    search.trim().length > 0 ||
+    requirementFilter !== "all" ||
+    localFilter !== "all" ||
+    trackerFilter !== "all";
+
+  const clearFilters = () => {
+    setSearch("");
+    setRequirementFilter("all");
+    setLocalFilter("all");
+    setTrackerFilter("all");
   };
 
   const totals = useMemo(() => {
@@ -299,6 +375,73 @@ export function HnrQueuePanel() {
         </div>
       </div>
 
+      <div className="hnr-filter-bar" role="search" aria-label="Filter HnR queue">
+        <label className="hnr-filter-label">
+          <span>Search</span>
+          <input
+            className="input hnr-filter-control"
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Title, filename, tracker, or ID"
+          />
+        </label>
+        <label className="hnr-filter-label">
+          <span>Requirement</span>
+          <select
+            className="select hnr-filter-control"
+            value={requirementFilter}
+            onChange={(event) =>
+              setRequirementFilter(event.target.value as HnrRequirementFilter)
+            }
+          >
+            <option value="all">All requirements</option>
+            <option value="met">Requirement met</option>
+            <option value="remaining">Days remaining</option>
+          </select>
+        </label>
+        <label className="hnr-filter-label">
+          <span>Local status</span>
+          <select
+            className="select hnr-filter-control"
+            value={localFilter}
+            onChange={(event) => setLocalFilter(event.target.value as HnrLocalFilter)}
+          >
+            <option value="all">All local states</option>
+            <option value="cleanup">Ready to remove</option>
+            <option value="review">Needs review</option>
+            <option value="missing">Missing</option>
+            <option value="locked">Seeding lock</option>
+            <option value="unmatched">Not matched</option>
+          </select>
+        </label>
+        <label className="hnr-filter-label">
+          <span>Tracker</span>
+          <select
+            className="select hnr-filter-control"
+            value={trackerFilter}
+            onChange={(event) => setTrackerFilter(event.target.value)}
+          >
+            <option value="all">All trackers</option>
+            {trackerOptions.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {hasFilters ? (
+          <button type="button" className="btn btn-small" onClick={clearFilters}>
+            Clear filters
+          </button>
+        ) : null}
+        {hasFilters ? (
+          <span className="hnr-filter-count">
+            Showing {filteredItems.length} of {items.length}
+          </span>
+        ) : null}
+      </div>
+
       {isLoading ? (
         <p>Loading HnR queue...</p>
       ) : items.length === 0 ? (
@@ -324,7 +467,7 @@ export function HnrQueuePanel() {
               </tr>
             </thead>
             <tbody>
-              {sortedItems.map((item) => (
+              {visibleItems.map((item) => (
                 <tr
                   key={item.queueKey}
                   onClick={() => {
@@ -389,7 +532,7 @@ export function HnrQueuePanel() {
         </div>
       ) : (
         <div className="hnr-card-grid">
-          {sortedItems.map((item) => (
+          {visibleItems.map((item) => (
             <button
               key={item.queueKey}
               type="button"
