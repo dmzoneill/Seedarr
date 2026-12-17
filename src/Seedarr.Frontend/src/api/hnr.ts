@@ -240,7 +240,8 @@ export function useHnrPlugins() {
     queryKey: ["hnr", "plugins"],
     queryFn: () => apiClient.get<HnrPluginCatalogItem[]>("/hnr/plugins"),
     refetchInterval: HNR_REFRESH_INTERVAL_MS,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
+    staleTime: HNR_REFRESH_INTERVAL_MS,
   });
 }
 
@@ -294,6 +295,7 @@ export function useHnrActiveQueue() {
     queryFn: () =>
       apiClient.get<HnrActiveQueueItem[]>("/hnr/queue/active"),
     refetchInterval: HNR_REFRESH_INTERVAL_MS,
-    refetchOnWindowFocus: true,
+    refetchOnWindowFocus: false,
+    staleTime: HNR_REFRESH_INTERVAL_MS,
   });
 }
