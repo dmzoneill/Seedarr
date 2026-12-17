@@ -71,6 +71,46 @@ function displayTitle(item: HnrActiveQueueItem): string {
   return item.year ? `${title} (${item.year})` : title;
 }
 
+function matchEvidence(item: HnrActiveQueueItem): { method: string; confidence: string } {
+  const reason = item.matchReason?.trim();
+  const normalized = reason?.toLowerCase() || "";
+  if (item.localState?.toLowerCase() === "unmatched" || !item.torrentId) {
+    return { method: reason || "No local torrent match", confidence: "Not matched" };
+  }
+  if (normalized.includes("hash") || normalized.includes("infohash")) {
+    return { method: reason || "Info hash", confidence: "High confidence" };
+  }
+  if (normalized.includes("external") || normalized.includes("tracker id") || normalized.includes("guid")) {
+    return { method: reason || "Tracker ID", confidence: "High confidence" };
+  }
+  if (normalized.includes("name") || normalized.includes("title")) {
+    return { method: reason || "Title/name", confidence: "Review suggested" };
+  }
+  return { method: reason || "Matched local torrent", confidence: "Matched" };
+}
+
+function freshnessMessage(
+  pluginList: ReturnType<typeof useHnrPlugins>["data"],
+): { tone: "good" | "warn" | "error"; text: string } | null {
+  const plugins = Array.isArray(pluginList) ? pluginList.filter((plugin) => plugin.enabled) : [];
+  if (plugins.length === 0) return { tone: "warn", text: "No enabled HnR tracker plugins are configured." };
+  const failed = plugins.filter((plugin) => plugin.lastError || (plugin.lastHealth && !/^(ok|healthy|success)$/i.test(plugin.lastHealth)));
+  const stale = plugins.filter((plugin) => {
+    if (!plugin.lastScrapedAt) return true;
+    const interval = (plugin.pollIntervalMinutes || plugin.stats?.pollIntervalMinutes || 60) * 60_000;
+    return Date.now() - Date.parse(plugin.lastScrapedAt) > interval * 2;
+  });
+  if (failed.length > 0) {
+    return { tone: "error", text: `${failed.length} tracker${failed.length === 1 ? " has" : "s have"} an unhealthy or failed scrape. Data may be partial.` };
+  }
+  if (stale.length > 0) {
+    return { tone: "warn", text: `${stale.length} tracker${stale.length === 1 ? " is" : "s are"} stale or has not completed a scrape yet.` };
+  }
+  const scraped = plugins.map((plugin) => plugin.lastScrapedAt).filter(Boolean).sort();
+  const latest = scraped[scraped.length - 1];
+  return latest ? { tone: "good", text: `All enabled trackers healthy. Latest scrape ${formatAgo(latest)}.` } : null;
+}
+
 function QueueMeta({
   item,
   compact = false,
@@ -358,6 +398,7 @@ export function HnrQueuePanel() {
       met: items.filter((item) => item.requirementMet).length,
       remaining: items.filter((item) => !item.requirementMet).length,
       cleanup: items.filter((item) => item.cleanupEligible).length,
+      matched: items.filter((item) => item.torrentId && (item.localState || "Unmatched").toLowerCase() !== "unmatched").length,
     };
   }, [items]);
 
@@ -367,6 +408,8 @@ export function HnrQueuePanel() {
         ?.requiredRatio ?? null
     );
   };
+
+  const freshness = freshnessMessage(plugins);
 
   return (
     <div className="content-area hnr-queue-page">
@@ -429,6 +472,14 @@ export function HnrQueuePanel() {
           </button>
         </div>
       </div>
+      <div className="hnr-summary-grid" aria-label="HnR queue summary">
+        <div className="hnr-summary-card"><span>Total active</span><strong>{totals.active}</strong><small>Tracker rows in this snapshot</small></div>
+        <div className="hnr-summary-card"><span>Requirement met</span><strong>{totals.met}</strong><small>{totals.active ? `${Math.round((totals.met / totals.active) * 100)}% of active rows` : "No active rows"}</small></div>
+        <div className="hnr-summary-card"><span>Still seeding</span><strong>{totals.remaining}</strong><small>Requirement remains</small></div>
+        <div className="hnr-summary-card"><span>Ready to remove</span><strong>{totals.cleanup}</strong><small>Cleanup eligible locally</small></div>
+        <div className="hnr-summary-card"><span>Matched locally</span><strong>{totals.matched}</strong><small>{totals.active - totals.matched} need match review</small></div>
+      </div>
+      {freshness ? <div className={`hnr-freshness-message ${freshness.tone}`} role="status">{freshness.text}</div> : null}
       {actionMessage ? (
         <p className="hnr-action-message" role="status">
           {actionMessage}
@@ -567,9 +618,10 @@ export function HnrQueuePanel() {
                     <RequirementStatus item={item} />
                   </td>
                   <td>
-                    <span className={stateBadgeClass(item.localState || "Unmatched")}>
-                      {stateLabel(item.localState || "Unmatched")}
-                    </span>
+                    <div className="hnr-match-evidence">
+                      <span className={stateBadgeClass(item.localState || "Unmatched")}>{stateLabel(item.localState || "Unmatched")}</span>
+                      <small title={matchEvidence(item).method}>{matchEvidence(item).method} · {matchEvidence(item).confidence}</small>
+                    </div>
                   </td>
                   <td>
                     {formatRatioTarget(
@@ -637,6 +689,10 @@ export function HnrQueuePanel() {
                   )}
                   {" · last action "}
                   {item.lastActionAt ? formatAgo(item.lastActionAt) : "unknown"}
+                </div>
+                <div className="hnr-match-evidence hnr-card-evidence">
+                  <span>{matchEvidence(item).method}</span>
+                  <strong>{matchEvidence(item).confidence}</strong>
                 </div>
               </div>
             </button>
