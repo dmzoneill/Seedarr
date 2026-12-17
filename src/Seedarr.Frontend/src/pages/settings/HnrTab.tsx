@@ -311,7 +311,10 @@ function HnrPluginPage({
             {field.type === "boolean" ? (
               <input
                 type="checkbox"
-                checked={settings.extra[field.key] === "true"}
+                checked={
+                  (settings.extra[field.key] ?? field.defaultValue ?? "false") ===
+                  "true"
+                }
                 onChange={(e) =>
                   update({
                     extra: {

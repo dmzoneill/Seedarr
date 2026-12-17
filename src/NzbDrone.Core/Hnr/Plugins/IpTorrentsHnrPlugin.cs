@@ -106,6 +106,21 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
             "deleteClearedTorrents",
             "Delete cleared torrents from Seedarr",
             "When enabled, matched torrents marked Requirement met are removed from Seedarr. This is off by default.",
+            false),
+        HnrSettingsField.Boolean(
+            "matchByExternalId",
+            "Match by IPTorrents tracker ID",
+            "Use the tracker torrent ID saved with an existing HnR obligation as a valid local match.",
+            true),
+        HnrSettingsField.Boolean(
+            "matchByInfoHash",
+            "Match by info hash",
+            "Use a matching torrent info hash as a valid local match when the tracker provides one.",
+            true),
+        HnrSettingsField.Boolean(
+            "matchByName",
+            "Match by torrent name",
+            "Treat one exact normalized torrent-name match as valid for cleanup. Enable only if name matching is acceptable for your library.",
             false)
     };
 

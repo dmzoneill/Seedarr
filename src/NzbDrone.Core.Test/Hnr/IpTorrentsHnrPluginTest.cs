@@ -496,9 +496,12 @@ public class IpTorrentsHnrPluginTest
     [Test]
     public void delete_cleared_torrents_is_disabled_by_default()
     {
-        var field = new IpTorrentsHnrPlugin().ExtraSettingsSchema.Single(f => f.Key == "deleteClearedTorrents");
+        var schema = new IpTorrentsHnrPlugin().ExtraSettingsSchema;
+        var field = schema.Single(f => f.Key == "deleteClearedTorrents");
+        var nameMatch = schema.Single(f => f.Key == "matchByName");
 
         Assert.That(field.DefaultValue, Is.EqualTo("false"));
+        Assert.That(nameMatch.DefaultValue, Is.EqualTo("false"));
     }
 
     [Test]
@@ -535,6 +538,41 @@ public class IpTorrentsHnrPluginTest
         Assert.That(result.CleanupCandidates[0].Deleted, Is.True);
         Assert.That(result.CleanupCandidates[0].SeedarrState, Is.EqualTo("deleted"));
         torrentService.Received(1).Delete(42, deleteFiles: false, overrideHnr: true);
+    }
+
+    [Test]
+    public void coordinator_allows_name_match_when_explicitly_enabled()
+    {
+        var plugin = new CleanupFixturePlugin();
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.Get("iptorrents").Returns(plugin);
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        var instance = new HnrPluginInstance
+        {
+            PluginId = "iptorrents",
+            ExtraSettingsJson = "{\"deleteClearedTorrents\":\"true\",\"matchByName\":\"true\"}"
+        };
+        instances.GetByPluginId("iptorrents").Returns(instance);
+        var obligations = Substitute.For<IHnrObligationRepository>();
+        obligations.GetByPluginId("iptorrents").Returns(new List<HnrObligation>());
+        var torrent = new Torrent
+        {
+            Id = 43,
+            Name = "1923 S02 1080p BluRay x264-OFT",
+            TrackerUrl = "https://www.iptorrents.com/announce",
+            Status = TorrentStatus.Seeding
+        };
+        var torrentService = Substitute.For<ITorrentService>();
+        torrentService.GetAll().Returns(new List<Torrent> { torrent });
+        var coordinator = new HnrCoordinator(registry, instances, obligations, new HnrMatcher(), torrentService);
+
+        var result = coordinator.Refresh("iptorrents");
+
+        Assert.That(result.CleanupCandidates, Has.Count.EqualTo(1));
+        Assert.That(result.CleanupCandidates[0].Eligible, Is.True);
+        Assert.That(result.CleanupCandidates[0].MatchReason, Is.EqualTo("tracker-name"));
+        Assert.That(result.CleanupCandidates[0].Deleted, Is.True);
+        torrentService.Received(1).Delete(43, deleteFiles: false, overrideHnr: true);
     }
 
     private sealed class CleanupFixturePlugin : HnrPluginBase

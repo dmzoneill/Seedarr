@@ -520,7 +520,7 @@ public class HnrCoordinator : IHnrCoordinator
 
         foreach (var row in cleanupRows.Where(r => r?.RequirementMet == true))
         {
-            var match = FindCleanupTorrent(plugin, row, torrents, existing);
+            var match = FindCleanupTorrent(plugin, instance, row, torrents, existing);
             var candidate = new HnrCleanupCandidateResource
             {
                 Row = row,
@@ -537,7 +537,7 @@ public class HnrCoordinator : IHnrCoordinator
                 continue;
             }
 
-            if (match.Kind == HnrMatchKind.Name)
+            if (match.Kind == HnrMatchKind.Name && !CleanupMatchEnabled(instance, "matchByName", false))
             {
                 candidate.SeedarrState = "needs review";
                 candidate.BlockedReason = "Only a title match was found. Refresh the HnR page first to establish the tracker id match.";
@@ -594,25 +594,29 @@ public class HnrCoordinator : IHnrCoordinator
 
     private HnrMatchResult FindCleanupTorrent(
         IHnrPlugin plugin,
+        HnrPluginInstance instance,
         HnrCleanupRow row,
         IReadOnlyList<Torrent> torrents,
         IReadOnlyList<HnrObligation> existing)
     {
-        var obligation = existing?.FirstOrDefault(o =>
-            string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase) &&
-            !string.IsNullOrWhiteSpace(row.ExternalId) &&
-            string.Equals(o.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase) &&
-            o.TorrentId.HasValue);
-        if (obligation?.TorrentId != null)
+        if (CleanupMatchEnabled(instance, "matchByExternalId", true))
         {
-            var byObligation = torrents?.FirstOrDefault(t => t.Id == obligation.TorrentId.Value);
-            if (byObligation != null)
+            var obligation = existing?.FirstOrDefault(o =>
+                string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase) &&
+                !string.IsNullOrWhiteSpace(row.ExternalId) &&
+                string.Equals(o.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase) &&
+                o.TorrentId.HasValue);
+            if (obligation?.TorrentId != null)
             {
-                return new HnrMatchResult { Kind = HnrMatchKind.ExternalId, Torrent = byObligation, ExistingObligation = obligation, Reason = "externalId" };
+                var byObligation = torrents?.FirstOrDefault(t => t.Id == obligation.TorrentId.Value);
+                if (byObligation != null)
+                {
+                    return new HnrMatchResult { Kind = HnrMatchKind.ExternalId, Torrent = byObligation, ExistingObligation = obligation, Reason = "externalId" };
+                }
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(row.InfoHash))
+        if (CleanupMatchEnabled(instance, "matchByInfoHash", true) && !string.IsNullOrWhiteSpace(row.InfoHash))
         {
             var byHash = torrents?.FirstOrDefault(t =>
                 string.Equals(t.InfoHash, row.InfoHash, StringComparison.OrdinalIgnoreCase) ||
@@ -684,6 +688,14 @@ public class HnrCoordinator : IHnrCoordinator
     private static bool CleanupDeleteEnabled(HnrPluginInstance instance)
     {
         return bool.TryParse(HnrExtraSettings.Get(instance, "deleteClearedTorrents"), out var enabled) && enabled;
+    }
+
+    private static bool CleanupMatchEnabled(HnrPluginInstance instance, string key, bool defaultValue)
+    {
+        var value = HnrExtraSettings.Get(instance, key);
+        return string.IsNullOrWhiteSpace(value)
+            ? defaultValue
+            : bool.TryParse(value, out var enabled) && enabled;
     }
 
     private void ResumeIfNeeded(Torrent torrent, HnrPluginInstance instance, HnrRow row, HnrDebugTrace trace)
