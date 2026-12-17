@@ -864,15 +864,6 @@ function App() {
           </NavLink>
           {isTorrentsRoute && (
             <>
-              <NavLink
-                to="/torrents"
-                end
-                className="sidebar-nav-item sidebar-nav-sub"
-                title={t("nav.torrents", undefined, "Torrents")}
-              >
-                <TorrentIcon />{" "}
-                <span>{t("nav.torrents", undefined, "Torrents")}</span>
-              </NavLink>
               {canAddTorrent && (
                 <NavLink
                   to="/torrents/add"
@@ -883,6 +874,15 @@ function App() {
                   <span>{t("nav.addTorrent", undefined, "Add Torrent")}</span>
                 </NavLink>
               )}
+              <NavLink
+                to="/torrents"
+                end
+                className="sidebar-nav-item sidebar-nav-sub"
+                title={t("nav.torrents", undefined, "Torrents")}
+              >
+                <TorrentIcon />{" "}
+                <span>{t("nav.torrents", undefined, "Torrents")}</span>
+              </NavLink>
               <NavLink
                 to="/torrents/hnr"
                 className="sidebar-nav-item sidebar-nav-sub"

@@ -5421,6 +5421,16 @@ html[dir="rtl"] .topbar-getting-started {
   overflow-x: auto;
 }
 
+.hnr-queue-page {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.hnr-queue-section {
+  min-width: 0;
+}
+
 .hnr-table {
   width: 100%;
   min-width: 980px;

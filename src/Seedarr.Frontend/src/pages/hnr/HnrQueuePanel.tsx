@@ -142,7 +142,8 @@ export function HnrQueuePanel() {
   };
 
   return (
-    <section style={{ marginTop: "2rem" }}>
+    <div className="content-area hnr-queue-page">
+      <section className="hnr-queue-section">
       <div
         style={{
           display: "flex",
@@ -326,6 +327,7 @@ export function HnrQueuePanel() {
           ))}
         </div>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
