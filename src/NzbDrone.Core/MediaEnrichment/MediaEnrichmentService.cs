@@ -465,7 +465,7 @@ public class MediaEnrichmentService : IMediaEnrichmentService, IHandle<TorrentDe
             // 4. Fallbacks
             if (string.IsNullOrEmpty(metadata.Title))
             {
-                metadata.Title = torrent.Name;
+                metadata.Title = string.IsNullOrWhiteSpace(cleanTitle) ? torrent.Name : cleanTitle;
             }
 
             if (metadata.Year == 0 && parsedYear > 0)

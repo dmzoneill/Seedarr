@@ -25,4 +25,14 @@ public class TorrentMediaTitleTest
                 "Copyface"),
             Is.False);
     }
+
+    [Test]
+    public void Parses_display_title_when_stored_media_title_is_the_release_name()
+    {
+        Assert.That(
+            TorrentMediaTitle.DisplayTitle(
+                "House of Guinness S01E02 REPACK 1080p WEB h264-ETHEL",
+                "House of Guinness S01E02 REPACK 1080p WEB h264-ETHEL"),
+            Is.EqualTo("House of Guinness"));
+    }
 }

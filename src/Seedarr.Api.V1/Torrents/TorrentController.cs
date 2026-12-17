@@ -239,6 +239,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
             }
         }
 
+        resource.MediaTitle = TorrentMediaTitle.DisplayTitle(resource.Name, resource.MediaTitle);
         return resource;
     }
 
@@ -307,6 +308,7 @@ public class TorrentController : RestControllerWithSignalR<TorrentResource, Torr
             }
         }
 
+        resource.MediaTitle = TorrentMediaTitle.DisplayTitle(resource.Name, resource.MediaTitle);
         return resource;
     }
 
