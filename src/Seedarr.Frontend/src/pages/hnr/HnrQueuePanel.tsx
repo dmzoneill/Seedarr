@@ -20,6 +20,22 @@ import {
 
 const VIEW_KEY = "seedarr.hnr.queueView";
 
+type HnrSortKey =
+  | "title"
+  | "tracker"
+  | "requirement"
+  | "localStatus"
+  | "ratio"
+  | "lastAction"
+  | "status";
+
+type HnrSortDirection = "asc" | "desc";
+
+interface HnrSortState {
+  key: HnrSortKey;
+  direction: HnrSortDirection;
+}
+
 function stateLabel(state: string): string {
   switch (state) {
     case "Obligated":
@@ -107,6 +123,90 @@ function RequirementStatus({ item }: { item: HnrActiveQueueItem }) {
   );
 }
 
+function SortHeader({
+  label,
+  sortKey,
+  sort,
+  onSort,
+}: {
+  label: string;
+  sortKey: HnrSortKey;
+  sort: HnrSortState | null;
+  onSort: (key: HnrSortKey) => void;
+}) {
+  const active = sort?.key === sortKey;
+  return (
+    <th aria-sort={active ? (sort?.direction === "asc" ? "ascending" : "descending") : "none"}>
+      <button
+        type="button"
+        className="hnr-sort-button"
+        onClick={() => onSort(sortKey)}
+        aria-label={`Sort by ${label}`}
+        title={`Sort by ${label}`}
+      >
+        <span>{label}</span>
+        <span aria-hidden="true">{active ? (sort?.direction === "asc" ? "▲" : "▼") : "↕"}</span>
+      </button>
+    </th>
+  );
+}
+
+function compareNullable(
+  left: string | number | null,
+  right: string | number | null,
+): number {
+  if (left == null && right == null) return 0;
+  if (left == null) return 1;
+  if (right == null) return -1;
+  if (typeof left === "number" && typeof right === "number") {
+    return left - right;
+  }
+  return String(left).localeCompare(String(right), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+function sortHnrItems(
+  items: HnrActiveQueueItem[],
+  sort: HnrSortState | null,
+): HnrActiveQueueItem[] {
+  if (!sort) return items;
+  const direction = sort.direction === "asc" ? 1 : -1;
+  return [...items].sort((left, right) => {
+    const leftValue = hnrSortValue(left, sort.key);
+    const rightValue = hnrSortValue(right, sort.key);
+    const result = compareNullable(leftValue, rightValue);
+    if (result !== 0) return result * direction;
+    return displayTitle(left).localeCompare(displayTitle(right), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+  });
+}
+
+function hnrSortValue(
+  item: HnrActiveQueueItem,
+  key: HnrSortKey,
+): string | number | null {
+  switch (key) {
+    case "title":
+      return displayTitle(item);
+    case "tracker":
+      return item.pluginDisplayName || item.pluginId;
+    case "requirement":
+      return item.requirementLabel || (item.requirementMet ? "Requirement met" : "Remaining");
+    case "localStatus":
+      return stateLabel(item.localState || "Unmatched");
+    case "ratio":
+      return item.ratio ?? item.torrentRatio ?? null;
+    case "lastAction":
+      return item.lastActionAt ? Date.parse(item.lastActionAt) : null;
+    case "status":
+      return item.trackerStatus || "Unknown";
+  }
+}
+
 export function HnrQueuePanel() {
   const navigate = useNavigate();
   const { data: plugins } = useHnrPlugins();
@@ -114,15 +214,28 @@ export function HnrQueuePanel() {
   const [view, setView] = useState<HnrViewMode>(() =>
     readHnrView(VIEW_KEY, "list"),
   );
+  const [sort, setSort] = useState<HnrSortState | null>(null);
   const pluginList = Array.isArray(plugins) ? plugins : [];
   const items = useMemo(
     () => (Array.isArray(queue) ? queue : []),
     [queue],
   );
+  const sortedItems = useMemo(() => sortHnrItems(items, sort), [items, sort]);
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
     writeHnrView(VIEW_KEY, mode);
+  };
+
+  const setSortKey = (key: HnrSortKey) => {
+    setSort((current) =>
+      current?.key === key
+        ? {
+            key,
+            direction: current.direction === "asc" ? "desc" : "asc",
+          }
+        : { key, direction: "asc" },
+    );
   };
 
   const totals = useMemo(() => {
@@ -201,17 +314,17 @@ export function HnrQueuePanel() {
             <thead>
               <tr>
                 <th className="hnr-table-poster"></th>
-                <th>Title</th>
-                <th>Tracker</th>
-                <th>Requirement</th>
-                <th>Local status</th>
-                <th>Ratio</th>
-                <th>Last action</th>
-                <th>Status</th>
+                <SortHeader label="Title" sortKey="title" sort={sort} onSort={setSortKey} />
+                <SortHeader label="Tracker" sortKey="tracker" sort={sort} onSort={setSortKey} />
+                <SortHeader label="Requirement" sortKey="requirement" sort={sort} onSort={setSortKey} />
+                <SortHeader label="Local status" sortKey="localStatus" sort={sort} onSort={setSortKey} />
+                <SortHeader label="Ratio" sortKey="ratio" sort={sort} onSort={setSortKey} />
+                <SortHeader label="Last action" sortKey="lastAction" sort={sort} onSort={setSortKey} />
+                <SortHeader label="Status" sortKey="status" sort={sort} onSort={setSortKey} />
               </tr>
             </thead>
             <tbody>
-              {items.map((item) => (
+              {sortedItems.map((item) => (
                 <tr
                   key={item.queueKey}
                   onClick={() => {
@@ -276,7 +389,7 @@ export function HnrQueuePanel() {
         </div>
       ) : (
         <div className="hnr-card-grid">
-          {items.map((item) => (
+          {sortedItems.map((item) => (
             <button
               key={item.queueKey}
               type="button"

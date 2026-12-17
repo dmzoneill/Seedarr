@@ -5455,6 +5455,29 @@ html[dir="rtl"] .topbar-getting-started {
   letter-spacing: 0.02em;
 }
 
+.hnr-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.hnr-sort-button:hover,
+.hnr-sort-button:focus-visible {
+  color: var(--text-primary);
+}
+
+.hnr-sort-button span:last-child {
+  font-size: 0.65rem;
+  opacity: 0.75;
+}
+
 .hnr-table tr:hover td {
   background-color: var(--table-row-hover);
 }
