@@ -402,6 +402,138 @@ public class HnrPluginControllerTest
     }
 
     [Test]
+    public void ActiveQueue_does_not_expose_stale_local_torrent_as_cleanup_target()
+    {
+        var plugin = Substitute.For<IHnrPlugin>();
+        plugin.Id.Returns("iptorrents");
+        plugin.DisplayName.Returns("IPTorrents");
+        plugin.Hosts.Returns(new[] { "iptorrents.com" });
+        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.Time(14 * 24 * 3600));
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.GetAll().Returns(new[] { plugin });
+
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("iptorrents").Returns(new HnrPluginInstance { PluginId = "iptorrents" });
+
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        coordinator.GetQueue().Returns(new List<HnrObligation>
+        {
+            new()
+            {
+                Id = 22,
+                PluginId = "iptorrents",
+                ExternalId = "stale-22",
+                TorrentId = 8262,
+                StateEnum = HnrObligationState.CleanupPending
+            }
+        });
+        coordinator.GetLastPoll("iptorrents").Returns(new HnrPollResult
+        {
+            PluginId = "iptorrents",
+            Trace = new HnrDebugTrace { FinishedAt = DateTime.UtcNow },
+            Cleanup = new HnrCleanupResult
+            {
+                Success = true,
+                Rows = new List<HnrCleanupRow>
+                {
+                    new() { ExternalId = "stale-22", Name = "Removed release", RequirementMet = true }
+                }
+            },
+            CleanupCandidates = new List<HnrCleanupCandidateResource>
+            {
+                new()
+                {
+                    Row = new HnrCleanupRow { ExternalId = "stale-22", Name = "Removed release", RequirementMet = true },
+                    TorrentId = 8262,
+                    Eligible = true,
+                    SafetyEligible = true,
+                    SnapshotComplete = true,
+                    SnapshotAt = DateTime.UtcNow
+                }
+            }
+        });
+
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent>());
+        var controller = new HnrPluginController(registry, instances, coordinator, torrents: torrents);
+
+        var result = controller.ActiveQueue();
+        var ok = result.Result as OkObjectResult;
+        var items = ok?.Value as List<HnrActiveQueueItemResource>;
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].TorrentId, Is.Null);
+        Assert.That(items[0].LocalState, Is.EqualTo("missing"));
+        Assert.That(items[0].CleanupEligible, Is.False);
+        Assert.That(items[0].SafetyEligible, Is.False);
+        Assert.That(items[0].BlockedReason, Does.Contain("no longer present"));
+    }
+
+    [Test]
+    public void ActiveQueue_does_not_expose_hnr_locked_torrent_as_cleanup_target()
+    {
+        var plugin = Substitute.For<IHnrPlugin>();
+        plugin.Id.Returns("iptorrents");
+        plugin.DisplayName.Returns("IPTorrents");
+        plugin.Hosts.Returns(new[] { "iptorrents.com" });
+        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.Time(14 * 24 * 3600));
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.GetAll().Returns(new[] { plugin });
+
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.GetByPluginId("iptorrents").Returns(new HnrPluginInstance { PluginId = "iptorrents" });
+
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        coordinator.GetQueue().Returns(new List<HnrObligation>());
+        coordinator.GetLastPoll("iptorrents").Returns(new HnrPollResult
+        {
+            PluginId = "iptorrents",
+            Trace = new HnrDebugTrace { FinishedAt = DateTime.UtcNow },
+            Cleanup = new HnrCleanupResult
+            {
+                Success = true,
+                Rows = new List<HnrCleanupRow>
+                {
+                    new() { ExternalId = "locked-22", Name = "Locked release", RequirementMet = true }
+                }
+            },
+            CleanupCandidates = new List<HnrCleanupCandidateResource>
+            {
+                new()
+                {
+                    Row = new HnrCleanupRow { ExternalId = "locked-22", Name = "Locked release", RequirementMet = true },
+                    TorrentId = 22,
+                    Eligible = true,
+                    SafetyEligible = true,
+                    SnapshotComplete = true,
+                    SnapshotAt = DateTime.UtcNow
+                }
+            }
+        });
+
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent> { new() { Id = 22, Name = "Locked release" } });
+        var policyGate = Substitute.For<IHnrPolicyGate>();
+        policyGate.CanDelete(22).Returns(false);
+        var controller = new HnrPluginController(
+            registry,
+            instances,
+            coordinator,
+            torrents: torrents,
+            hnrPolicyGate: policyGate);
+
+        var result = controller.ActiveQueue();
+        var ok = result.Result as OkObjectResult;
+        var items = ok?.Value as List<HnrActiveQueueItemResource>;
+
+        Assert.That(items, Has.Count.EqualTo(1));
+        Assert.That(items[0].TorrentId, Is.EqualTo(22));
+        Assert.That(items[0].CleanupEligible, Is.False);
+        Assert.That(items[0].SafetyEligible, Is.False);
+        Assert.That(items[0].BlockedReason, Does.Contain("locked"));
+    }
+
+    [Test]
     public void Save_refreshes_when_plugin_is_enabled_with_cookie()
     {
         var plugin = Substitute.For<IHnrPlugin>();

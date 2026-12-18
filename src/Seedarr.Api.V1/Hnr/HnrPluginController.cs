@@ -22,6 +22,7 @@ public class HnrPluginController : ControllerBase
     private readonly ITorrentService _torrents;
     private readonly IMediaEnrichmentService _media;
     private readonly IConfigService _config;
+    private readonly IHnrPolicyGate _hnrPolicyGate;
 
     public HnrPluginController(
         IHnrPluginRegistry registry,
@@ -30,7 +31,8 @@ public class HnrPluginController : ControllerBase
         IHnrFaviconService favicons = null,
         ITorrentService torrents = null,
         IMediaEnrichmentService media = null,
-        IConfigService config = null)
+        IConfigService config = null,
+        IHnrPolicyGate hnrPolicyGate = null)
     {
         _registry = registry;
         _instances = instances;
@@ -39,6 +41,7 @@ public class HnrPluginController : ControllerBase
         _torrents = torrents;
         _media = media;
         _config = config;
+        _hnrPolicyGate = hnrPolicyGate;
     }
 
     [HttpGet("plugins")]
@@ -390,7 +393,8 @@ public class HnrPluginController : ControllerBase
         bool nameMatchAccepted,
         IReadOnlyDictionary<int, Torrent> torrentsById)
     {
-        var torrentId = candidate?.TorrentId ?? obligation?.TorrentId ?? parsed?.TorrentId ?? activeMatch?.Torrent?.Id;
+        var persistedTorrentId = candidate?.TorrentId ?? obligation?.TorrentId;
+        var torrentId = persistedTorrentId ?? parsed?.TorrentId ?? activeMatch?.Torrent?.Id;
         Torrent torrent = null;
         if (torrentId.HasValue)
         {
@@ -398,6 +402,14 @@ public class HnrPluginController : ControllerBase
             {
                 torrentsById.TryGetValue(torrentId.Value, out torrent);
             }
+        }
+
+        var localTorrentMissing = torrentId.HasValue && torrent == null;
+        if (localTorrentMissing)
+        {
+            // The poll can outlive a local torrent that was removed by another
+            // workflow. Do not expose its persisted ID as a deletion target.
+            torrentId = null;
         }
 
         var media = torrentId.HasValue ? _media?.GetMetadata(torrentId.Value) : null;
@@ -427,7 +439,25 @@ public class HnrPluginController : ControllerBase
                 ? "needs review"
                 : activeMatch.Torrent.Status is TorrentStatus.Paused or TorrentStatus.Stopped
                     ? "paused"
-                    : "seeding";
+                : "seeding";
+        }
+
+        if (localTorrentMissing)
+        {
+            localState = "missing";
+        }
+
+        var policyAllowsDelete = torrent != null && (_hnrPolicyGate?.CanDelete(torrent.Id) ?? true);
+        var cleanupEligible = candidate?.Eligible == true && torrent != null && policyAllowsDelete;
+        var safetyEligible = candidate?.SafetyEligible == true && torrent != null && policyAllowsDelete;
+        var blockedReason = candidate?.BlockedReason;
+        if (localTorrentMissing)
+        {
+            blockedReason = "The local torrent is no longer present";
+        }
+        else if (torrent != null && !policyAllowsDelete)
+        {
+            blockedReason = "The local torrent is still locked by an HnR obligation";
         }
 
         return new HnrActiveQueueItemResource
@@ -477,9 +507,9 @@ public class HnrPluginController : ControllerBase
             SnapshotAt = candidate?.SnapshotAt,
             SnapshotComplete = candidate?.SnapshotComplete == true,
             ParserWarnings = candidate?.ParserWarnings ?? new List<string>(),
-            SafetyEligible = candidate?.SafetyEligible == true,
-            CleanupEligible = candidate?.Eligible == true,
-            BlockedReason = candidate?.BlockedReason
+            SafetyEligible = safetyEligible,
+            CleanupEligible = cleanupEligible,
+            BlockedReason = blockedReason
         };
     }
 

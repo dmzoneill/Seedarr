@@ -16,7 +16,14 @@ export function snapshotAudit(item: HnrActiveQueueItem): {
 }
 
 export function isCleanupSelectable(item: HnrActiveQueueItem): boolean {
-  return Boolean(item.cleanupEligible && item.safetyEligible && item.torrentId);
+  const localState = item.localState?.trim().toLowerCase();
+  return Boolean(
+    item.cleanupEligible &&
+      item.safetyEligible &&
+      item.torrentId &&
+      localState !== "missing" &&
+      localState !== "unmatched",
+  );
 }
 
 export function cleanupSelectionState(

@@ -35,6 +35,8 @@ describe("hnrQueueUtils", () => {
     assert.equal(isCleanupSelectable(item({ safetyEligible: false })), false);
     assert.equal(isCleanupSelectable(item({ cleanupEligible: false })), false);
     assert.equal(isCleanupSelectable(item({ torrentId: null })), false);
+    assert.equal(isCleanupSelectable(item({ localState: "missing" })), false);
+    assert.equal(isCleanupSelectable(item({ localState: "unmatched" })), false);
   });
 
   it("shows a mixed header state when selected cleanup rows are only part of the visible queue", () => {

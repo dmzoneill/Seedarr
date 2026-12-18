@@ -701,7 +701,7 @@ export function HnrQueuePanel() {
                     <input
                       type="checkbox"
                       checked={selectedKeys.has(item.queueKey)}
-                      disabled={!item.cleanupEligible || !item.safetyEligible || !item.torrentId}
+                      disabled={!isCleanupSelectable(item)}
                       onClick={(event) => event.stopPropagation()}
                       onChange={() => toggleSelected(item.queueKey)}
                       aria-label={`Select ${displayTitle(item)}`}
