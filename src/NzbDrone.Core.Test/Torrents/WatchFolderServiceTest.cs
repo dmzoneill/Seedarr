@@ -73,6 +73,22 @@ public class WatchFolderServiceTest
     }
 
     [Test]
+    public void ProcessTorrentFile_should_not_import_or_delete_when_disabled()
+    {
+        _configService.WatchFolderEnabled.Returns(false);
+        _configService.WatchFolderDeleteAddedTorrents.Returns(true);
+
+        var torrentPath = Path.Combine(_tempDir, "disabled.torrent");
+        CreateDummyTorrentFile(torrentPath);
+
+        _subject.ProcessTorrentFile(torrentPath, _tempDir);
+
+        Assert.That(File.Exists(torrentPath), Is.True);
+        _parser.DidNotReceive().Parse(Arg.Any<string>());
+        _torrentService.DidNotReceive().Add(Arg.Any<Torrent>());
+    }
+
+    [Test]
     public async Task ExecuteAsync_should_create_default_watch_folder_when_path_empty()
     {
         _configService.WatchFolderEnabled.Returns(true);

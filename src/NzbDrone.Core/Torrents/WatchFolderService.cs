@@ -125,6 +125,11 @@ public class WatchFolderService : BackgroundService
 
     private void PeriodicScan(string watchPath)
     {
+        if (!IsWatchFolderEnabled())
+        {
+            return;
+        }
+
         try
         {
             if (!Directory.Exists(watchPath))
@@ -163,7 +168,7 @@ public class WatchFolderService : BackgroundService
 
     private void OnTorrentFileCreated(object sender, FileSystemEventArgs e)
     {
-        if (IsCandidateFile(e.FullPath))
+        if (IsWatchFolderEnabled() && IsCandidateFile(e.FullPath))
         {
             _ = HandleTorrentFileCreatedAsync(e.FullPath);
         }
@@ -171,7 +176,7 @@ public class WatchFolderService : BackgroundService
 
     private void OnTorrentFileRenamed(object sender, RenamedEventArgs e)
     {
-        if (IsCandidateFile(e.FullPath))
+        if (IsWatchFolderEnabled() && IsCandidateFile(e.FullPath))
         {
             _ = HandleTorrentFileCreatedAsync(e.FullPath);
         }
@@ -194,7 +199,8 @@ public class WatchFolderService : BackgroundService
         {
             await Task.Delay(500, newCts.Token);
 
-            if (_fileDebounceTokens.TryRemove(new KeyValuePair<string, CancellationTokenSource>(filePath, newCts)))
+            if (IsWatchFolderEnabled() &&
+                _fileDebounceTokens.TryRemove(new KeyValuePair<string, CancellationTokenSource>(filePath, newCts)))
             {
                 ProcessFile(filePath);
             }
@@ -364,6 +370,11 @@ public class WatchFolderService : BackgroundService
 
     private void ProcessFile(string filePath, string watchPath = null)
     {
+        if (!IsWatchFolderEnabled())
+        {
+            return;
+        }
+
         if (filePath.EndsWith(".magnet", StringComparison.OrdinalIgnoreCase))
         {
             ProcessMagnetFile(filePath, watchPath);
@@ -376,6 +387,11 @@ public class WatchFolderService : BackgroundService
 
     internal void ProcessTorrentFile(string filePath, string watchPath = null)
     {
+        if (!IsWatchFolderEnabled())
+        {
+            return;
+        }
+
         var fileName = Path.GetFileName(filePath);
 
         try
@@ -503,6 +519,11 @@ public class WatchFolderService : BackgroundService
 
     internal void ProcessMagnetFile(string filePath, string watchPath = null)
     {
+        if (!IsWatchFolderEnabled())
+        {
+            return;
+        }
+
         var fileName = Path.GetFileName(filePath);
 
         try
@@ -664,6 +685,11 @@ public class WatchFolderService : BackgroundService
                 _logger.Warn(ex, "Failed to rename file to .imported: {0}", fileName);
             }
         }
+    }
+
+    private bool IsWatchFolderEnabled()
+    {
+        return _configService?.WatchFolderEnabled == true;
     }
 
     internal void QuarantineFile(string filePath, string extension = "failed")
