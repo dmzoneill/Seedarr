@@ -19,6 +19,28 @@ export function isCleanupSelectable(item: HnrActiveQueueItem): boolean {
   return Boolean(item.cleanupEligible && item.safetyEligible && item.torrentId);
 }
 
+export function cleanupSelectionState(
+  items: HnrActiveQueueItem[],
+  selectedKeys: ReadonlySet<string>,
+): {
+  selectableCount: number;
+  selectedCount: number;
+  checked: boolean;
+  indeterminate: boolean;
+} {
+  const selectableItems = items.filter(isCleanupSelectable);
+  const selectedCount = selectableItems.filter((item) => selectedKeys.has(item.queueKey)).length;
+  const hasMixedEligibility = selectableItems.length < items.length;
+  const allSelectableSelected = selectableItems.length > 0 && selectedCount === selectableItems.length;
+
+  return {
+    selectableCount: selectableItems.length,
+    selectedCount,
+    checked: allSelectableSelected && !hasMixedEligibility,
+    indeterminate: selectedCount > 0 && (!allSelectableSelected || hasMixedEligibility),
+  };
+}
+
 export function freshnessMessage(
   pluginList: HnrPluginCatalogItem[] | undefined,
 ): { tone: "good" | "warn" | "error"; text: string } | null {

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { HnrActiveQueueItem, HnrPluginCatalogItem } from "../../api/hnr";
-import { freshnessMessage, isCleanupSelectable, snapshotAudit } from "./hnrQueueUtils";
+import {
+  cleanupSelectionState,
+  freshnessMessage,
+  isCleanupSelectable,
+  snapshotAudit,
+} from "./hnrQueueUtils";
 
 const item = (overrides: Partial<HnrActiveQueueItem> = {}): HnrActiveQueueItem => ({
   id: 1, pluginId: "tracker", name: "release", state: "Obligated",
@@ -30,6 +35,29 @@ describe("hnrQueueUtils", () => {
     assert.equal(isCleanupSelectable(item({ safetyEligible: false })), false);
     assert.equal(isCleanupSelectable(item({ cleanupEligible: false })), false);
     assert.equal(isCleanupSelectable(item({ torrentId: null })), false);
+  });
+
+  it("shows a mixed header state when selected cleanup rows are only part of the visible queue", () => {
+    const eligible = item({ queueKey: "eligible" });
+    const locked = item({ queueKey: "locked", cleanupEligible: false });
+    const state = cleanupSelectionState([eligible, locked], new Set(["eligible"]));
+
+    assert.deepEqual(state, {
+      selectableCount: 1,
+      selectedCount: 1,
+      checked: false,
+      indeterminate: true,
+    });
+  });
+
+  it("checks the header when every visible row is cleanup-selectable and selected", () => {
+    const first = item({ queueKey: "first" });
+    const second = item({ queueKey: "second" });
+
+    assert.deepEqual(
+      cleanupSelectionState([first, second], new Set(["first", "second"])),
+      { selectableCount: 2, selectedCount: 2, checked: true, indeterminate: false },
+    );
   });
 
   it("treats twice the configured poll interval as stale", () => {

@@ -20,6 +20,7 @@ import {
   type HnrViewMode,
 } from "./hnrViewUtils";
 import {
+  cleanupSelectionState,
   freshnessMessage,
   isCleanupSelectable,
   snapshotAudit,
@@ -349,9 +350,10 @@ export function HnrQueuePanel() {
       ),
     [items, selectedKeys],
   );
-  const allVisibleReadySelected =
-    selectableItems.length > 0 &&
-    selectableItems.every((item) => selectedKeys.has(item.queueKey));
+  const selectionState = useMemo(
+    () => cleanupSelectionState(visibleItems, selectedKeys),
+    [visibleItems, selectedKeys],
+  );
 
   const setMode = (mode: HnrViewMode) => {
     setView(mode);
@@ -654,11 +656,14 @@ export function HnrQueuePanel() {
               <tr>
                 <th className="hnr-table-select">
                   <input
+                    ref={(element) => {
+                      if (element) element.indeterminate = selectionState.indeterminate;
+                    }}
                     type="checkbox"
-                    checked={allVisibleReadySelected}
-                    disabled={selectableItems.length === 0}
+                    checked={selectionState.checked}
+                    disabled={selectionState.selectableCount === 0}
                     onChange={() => {
-                      if (allVisibleReadySelected) {
+                      if (selectionState.checked) {
                         setSelectedKeys((current) => {
                           const next = new Set(current);
                           selectableItems.forEach((item) => next.delete(item.queueKey));
