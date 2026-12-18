@@ -78,6 +78,38 @@ public class HnrHostMatcherTest
 }
 
 [TestFixture]
+public class HnrRequestSafetyTest
+{
+    [Test]
+    public void allows_a_plugin_allowlisted_host_when_generic_url_validation_rejects_it()
+    {
+        var plugin = new TrustedHostFixturePlugin();
+
+        Assert.That(plugin.IsRequestAllowed("http://127.0.0.1/peers"), Is.True);
+        Assert.That(plugin.IsRequestAllowed("http://192.168.1.1/peers"), Is.False);
+    }
+
+    private sealed class TrustedHostFixturePlugin : HnrPluginBase
+    {
+        public override string Id => "fixture";
+        public override string DisplayName => "Fixture";
+        public override IReadOnlyList<string> Hosts => new[] { "127.0.0.1" };
+        public override string DefaultHnrUrl => "http://127.0.0.1/hnr";
+        public override HnrClearanceRule DefaultClearanceRule => HnrClearanceRule.Time(1);
+
+        public bool IsRequestAllowed(string url)
+        {
+            return IsAllowedRequestUri(new Uri(url));
+        }
+
+        protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+        {
+            return new List<HnrRow>();
+        }
+    }
+}
+
+[TestFixture]
 public class HnrClearanceRuleTest
 {
     [Test]

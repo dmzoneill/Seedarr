@@ -277,9 +277,7 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
             return false;
         }
 
-        if (HnrHostMatcher.Matches(uri.Host, Hosts) ||
-            HnrHostMatcher.Matches(uri.ToString(), Hosts) ||
-            UrlValidator.IsSafeUrl(uri.ToString(), allowLoopback: false, allowInternal: false))
+        if (IsAllowedRequestUri(uri))
         {
             return true;
         }
@@ -287,6 +285,14 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
         error = $"H&R URL host is not permitted: {uri.Host}";
         uri = null;
         return false;
+    }
+
+    protected bool IsAllowedRequestUri(Uri uri)
+    {
+        return uri != null &&
+               uri.IsAbsoluteUri &&
+               (HnrHostMatcher.Matches(uri.Host, Hosts) ||
+                UrlValidator.IsSafeUrl(uri.ToString(), allowLoopback: false, allowInternal: false));
     }
 
     private bool TryGetBaseUri(HnrPluginInstance settings, out Uri baseUri)
@@ -349,7 +355,7 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
     {
         status = 0;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            !UrlValidator.IsSafeUrl(uri.ToString(), allowLoopback: false, allowInternal: false))
+            !IsAllowedRequestUri(uri))
         {
             trace?.Line("Blocked unsafe URL");
             return null;
@@ -390,7 +396,7 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
                 }
 
                 var next = location.IsAbsoluteUri ? location : new Uri(current, location);
-                if (!UrlValidator.IsSafeUrl(next.ToString(), allowLoopback: false, allowInternal: false))
+                if (!IsAllowedRequestUri(next))
                 {
                     trace?.Line("Blocked unsafe redirect host");
                     return null;
