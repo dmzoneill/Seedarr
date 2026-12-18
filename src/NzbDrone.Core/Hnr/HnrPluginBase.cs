@@ -372,43 +372,56 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
         var current = uri;
         for (var hop = 0; hop < 5; hop++)
         {
-            using var request = new HttpRequestMessage(method, current) { Content = hop == 0 ? content : null };
-            var sw = Stopwatch.StartNew();
-            using var response = _client.Send(request);
-            sw.Stop();
-            status = (int)response.StatusCode;
-            var bytes = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
-            trace?.Http.Add(new HnrHttpDebug
+            try
             {
-                Method = request.Method.Method,
-                Url = current.GetLeftPart(UriPartial.Path),
-                Status = status,
-                Bytes = bytes?.Length ?? 0,
-                ElapsedMs = sw.ElapsedMilliseconds
-            });
-
-            if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
-            {
-                var location = response.Headers.Location;
-                if (location == null)
+                using var request = new HttpRequestMessage(method, current) { Content = hop == 0 ? content : null };
+                var sw = Stopwatch.StartNew();
+                using var response = _client.Send(request);
+                sw.Stop();
+                status = (int)response.StatusCode;
+                var bytes = response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult();
+                trace?.Http.Add(new HnrHttpDebug
                 {
-                    return bytes;
+                    Method = request.Method.Method,
+                    Url = current.GetLeftPart(UriPartial.Path),
+                    Status = status,
+                    Bytes = bytes?.Length ?? 0,
+                    ElapsedMs = sw.ElapsedMilliseconds
+                });
+
+                if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+                {
+                    var location = response.Headers.Location;
+                    if (location == null)
+                    {
+                        return bytes;
+                    }
+
+                    var next = location.IsAbsoluteUri ? location : new Uri(current, location);
+                    if (!IsAllowedRequestUri(next))
+                    {
+                        trace?.Line("Blocked unsafe redirect host");
+                        return null;
+                    }
+
+                    trace.Session.RedirectedTo = next.Host;
+                    current = next;
+                    method = HttpMethod.Get;
+                    continue;
                 }
 
-                var next = location.IsAbsoluteUri ? location : new Uri(current, location);
-                if (!IsAllowedRequestUri(next))
-                {
-                    trace?.Line("Blocked unsafe redirect host");
-                    return null;
-                }
-
-                trace.Session.RedirectedTo = next.Host;
-                current = next;
-                method = HttpMethod.Get;
-                continue;
+                return bytes;
             }
-
-            return bytes;
+            catch (HttpRequestException ex)
+            {
+                trace?.Line("HTTP request failed: " + ex.Message);
+                return null;
+            }
+            catch (OperationCanceledException ex)
+            {
+                trace?.Line("HTTP request timed out: " + ex.Message);
+                return null;
+            }
         }
 
         trace?.Line("Too many redirects");
