@@ -155,6 +155,7 @@ public class TorrentFileParser : ITorrentFileParser
             }
 
             var pieceLength = pieceLengthNum.Value;
+
             // BEP 3 recommends power-of-two piece lengths, but does not require
             // them. Some private trackers publish valid torrents with a
             // non-power-of-two piece length. Preserve the value from the

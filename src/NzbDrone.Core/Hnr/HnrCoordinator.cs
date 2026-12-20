@@ -640,7 +640,7 @@ public class HnrCoordinator : IHnrCoordinator
         }
     }
 
-    private HnrCleanupResult FetchCleanupList(IHnrPlugin plugin, HnrPluginInstance instance, HnrDebugTrace trace)
+    private static HnrCleanupResult FetchCleanupList(IHnrPlugin plugin, HnrPluginInstance instance, HnrDebugTrace trace)
     {
         if (plugin is not IHnrCleanupPlugin cleanupPlugin)
         {
@@ -765,7 +765,7 @@ public class HnrCoordinator : IHnrCoordinator
         return candidates;
     }
 
-    private HnrMatchResult FindCleanupTorrent(
+    private static HnrMatchResult FindCleanupTorrent(
         IHnrPlugin plugin,
         HnrPluginInstance instance,
         HnrCleanupRow row,

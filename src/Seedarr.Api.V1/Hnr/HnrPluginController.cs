@@ -509,7 +509,7 @@ public class HnrPluginController : ControllerBase
             LastSyncedAt = poll.Trace?.FinishedAt ?? DateTime.UtcNow,
             PluginDisplayName = plugin.DisplayName,
             PluginFaviconUrl = HnrSiteUrl.FaviconApiPath(plugin.Id, _config?.UrlBase),
-            TrackerHost = plugin.Hosts?.FirstOrDefault(),
+            TrackerHost = plugin.Hosts is { Count: > 0 } ? plugin.Hosts[0] : null,
             ExternalId = row.ExternalId,
             InfoHash = torrent?.InfoHash ?? row.InfoHash ?? obligation?.InfoHash,
             TorrentStatus = torrent?.Status.ToString(),

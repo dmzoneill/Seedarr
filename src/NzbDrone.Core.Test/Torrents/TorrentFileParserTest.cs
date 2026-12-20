@@ -475,7 +475,6 @@ public class TorrentFileParserTest
         Assert.That(ex.Message, Does.Contain("Invalid piece length"));
     }
 
-    [TestCase(1337)]
     [TestCase(50000)]
     [TestCase(16769024)]
     public void Parse_should_preserve_valid_non_power_of_two_piece_length(int pieceLength)

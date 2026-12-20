@@ -13,6 +13,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
     public const long DefaultRequiredHours = 336;
     public const double DefaultRequiredRatio = 1.0;
     public const string DefaultActiveUrl = "https://www.iptorrents.com/peers";
+    private const int MaxActivePages = 100;
 
     private static readonly HtmlParser HtmlParser = new();
     private static readonly Regex TorrentIdPath = new(
@@ -59,8 +60,6 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         @"(?:^|&)p=(?<page>\d+)(?:&|$)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
-
-    private const int MaxActivePages = 100;
 
     public override string Id => "iptorrents";
 
@@ -800,10 +799,7 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
 
     protected static string BuildActivePageUrl(Uri baseUri, int page)
     {
-        if (baseUri == null)
-        {
-            throw new ArgumentNullException(nameof(baseUri));
-        }
+        ArgumentNullException.ThrowIfNull(baseUri);
 
         var queryParts = (baseUri.Query ?? string.Empty)
             .TrimStart('?')
