@@ -235,6 +235,18 @@ export interface HnrActiveQueueItem extends HnrQueueItem {
   blockedReason?: string | null;
 }
 
+export interface HnrCompletedRemovalRequest {
+  pluginId: string;
+  externalIds: string[];
+}
+
+export interface HnrCompletedRemovalResponse {
+  successCount: number;
+  failedCount: number;
+  errors: string[];
+  failedItems: Record<string, string>;
+}
+
 export function useHnrPlugins() {
   return useQuery({
     queryKey: ["hnr", "plugins"],
@@ -297,5 +309,17 @@ export function useHnrActiveQueue() {
     refetchInterval: HNR_REFRESH_INTERVAL_MS,
     refetchOnWindowFocus: false,
     staleTime: HNR_REFRESH_INTERVAL_MS,
+  });
+}
+
+export function useRemoveCompletedHnrItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: HnrCompletedRemovalRequest) =>
+      apiClient.post<HnrCompletedRemovalResponse>("/hnr/queue/remove-completed", request),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["hnr"] });
+      void queryClient.invalidateQueries({ queryKey: ["torrents"] });
+    },
   });
 }

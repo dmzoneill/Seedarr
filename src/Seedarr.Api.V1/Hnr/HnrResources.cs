@@ -148,6 +148,24 @@ public class HnrCleanupResponse
     public int RowCount { get; set; }
 }
 
+public class HnrCompletedRemovalResource
+{
+    public string PluginId { get; set; }
+
+    public List<string> ExternalIds { get; set; } = new();
+}
+
+public class HnrCompletedRemovalResponse
+{
+    public int SuccessCount { get; set; }
+
+    public int FailedCount { get; set; }
+
+    public List<string> Errors { get; set; } = new();
+
+    public Dictionary<string, string> FailedItems { get; set; } = new();
+}
+
 public class HnrCleanupCandidateDto
 {
     public string ExternalId { get; set; }

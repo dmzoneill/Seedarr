@@ -28,6 +28,17 @@ public class HnrPollResult
     public List<HnrCleanupCandidateResource> CleanupCandidates { get; set; } = new();
 }
 
+public class HnrCompletedRemovalResult
+{
+    public int SuccessCount { get; set; }
+
+    public int FailedCount { get; set; }
+
+    public List<string> Errors { get; set; } = new();
+
+    public Dictionary<string, string> FailedItems { get; set; } = new();
+}
+
 public class HnrParsedRowResource
 {
     public HnrRow Row { get; set; }
@@ -47,6 +58,8 @@ public interface IHnrCoordinator
     HnrDebugTrace GetLastTrace(string pluginId);
     HnrPollResult GetLastPoll(string pluginId);
     HnrObligation GetObligationForTorrent(int torrentId);
+    HnrCompletedRemovalResult RemoveCompleted(string pluginId, IReadOnlyCollection<string> externalIds);
+    bool IsIgnored(string pluginId, string externalId);
     List<HnrObligation> GetQueue();
     string GetPluginDisplayName(string pluginId);
 }
@@ -102,6 +115,101 @@ public class HnrCoordinator : IHnrCoordinator
     public HnrObligation GetObligationForTorrent(int torrentId)
     {
         return _obligationRepository?.GetByTorrentId(torrentId);
+    }
+
+    public bool IsIgnored(string pluginId, string externalId)
+    {
+        if (string.IsNullOrWhiteSpace(pluginId) || string.IsNullOrWhiteSpace(externalId))
+        {
+            return false;
+        }
+
+        return _obligationRepository?.GetByPluginAndExternalId(pluginId, externalId)?.Ignored == true;
+    }
+
+    public HnrCompletedRemovalResult RemoveCompleted(string pluginId, IReadOnlyCollection<string> externalIds)
+    {
+        var result = new HnrCompletedRemovalResult();
+        var plugin = _registry.Get(pluginId);
+        var poll = GetLastPoll(pluginId);
+        if (plugin == null || poll?.Cleanup?.Rows == null)
+        {
+            result.FailedCount = externalIds?.Count ?? 0;
+            result.Errors.Add("The latest HnR snapshot is not available.");
+            return result;
+        }
+
+        var instance = _instanceRepository.GetByPluginId(pluginId) ?? new HnrPluginInstance { PluginId = pluginId };
+        var existing = _obligationRepository.GetByPluginId(pluginId) ?? new List<HnrObligation>();
+        var torrents = _torrentService?.GetAll() ?? new List<Torrent>();
+        var distinctIds = (externalIds ?? Array.Empty<string>())
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var externalId in distinctIds)
+        {
+            var row = poll.Cleanup.Rows.FirstOrDefault(r =>
+                string.Equals(r?.ExternalId, externalId, StringComparison.OrdinalIgnoreCase));
+            if (row == null || !row.RequirementMet)
+            {
+                result.FailedCount++;
+                result.FailedItems[externalId] = "The tracker requirement is not marked complete in the latest snapshot.";
+                continue;
+            }
+
+            var obligation = existing.FirstOrDefault(o =>
+                string.Equals(o.PluginId, pluginId, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(o.ExternalId, externalId, StringComparison.OrdinalIgnoreCase));
+            var match = FindCleanupTorrent(plugin, instance, row, torrents, existing);
+            var torrent = obligation?.TorrentId.HasValue == true
+                ? torrents.FirstOrDefault(t => t.Id == obligation.TorrentId.Value)
+                : null;
+            torrent ??= match.Torrent;
+
+            try
+            {
+                if (torrent != null)
+                {
+                    _torrentService.Delete(torrent.Id, deleteFiles: false, overrideHnr: true);
+                }
+
+                obligation ??= new HnrObligation
+                {
+                    PluginId = pluginId,
+                    ExternalId = externalId,
+                    Name = row.Name,
+                    InfoHash = row.InfoHash
+                };
+                obligation.TorrentId = null;
+                obligation.Name = row.Name ?? obligation.Name;
+                obligation.InfoHash = row.InfoHash ?? obligation.InfoHash;
+                obligation.Ignored = true;
+                obligation.StateEnum = HnrObligationState.Released;
+                obligation.RemainingSeedSeconds = 0;
+                obligation.LastSyncedAt = DateTime.UtcNow;
+
+                if (obligation.Id > 0)
+                {
+                    _obligationRepository.Update(obligation);
+                }
+                else
+                {
+                    _obligationRepository.Insert(obligation);
+                }
+
+                result.SuccessCount++;
+            }
+            catch (Exception ex)
+            {
+                result.FailedCount++;
+                result.FailedItems[externalId] = ex.Message;
+                result.Errors.Add($"{row.Name}: {ex.Message}");
+            }
+        }
+
+        _policyGate?.InvalidateCache();
+        return result;
     }
 
     public List<HnrObligation> GetQueue()
@@ -187,6 +295,10 @@ public class HnrCoordinator : IHnrCoordinator
         foreach (var row in list.Rows)
         {
             var match = _matcher.Match(row, plugin.Id, torrents, existing);
+            var ignored = existing.Any(o =>
+                o.Ignored &&
+                string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(o.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase));
             var resource = new HnrParsedRowResource { Row = row, MatchReason = match.Reason, TorrentId = match.Torrent?.Id };
             var state = MapState(match);
             var nameMatchAccepted = match.Kind == HnrMatchKind.Name && CleanupMatchEnabled(instance, "matchByName", false);
@@ -219,7 +331,7 @@ public class HnrCoordinator : IHnrCoordinator
 
             if (apply)
             {
-                if (match.Kind == HnrMatchKind.None && instance.AutoAddTorrent)
+                if (match.Kind == HnrMatchKind.None && instance.AutoAddTorrent && !ignored)
                 {
                     var added = TryAddTorrent(plugin, instance, row, trace);
                     if (added != null)
@@ -245,7 +357,11 @@ public class HnrCoordinator : IHnrCoordinator
                     }
                 }
 
-                if (match.Kind == HnrMatchKind.Name && !nameMatchAccepted)
+                if (ignored && match.Torrent == null)
+                {
+                    state = "ignored";
+                }
+                else if (match.Kind == HnrMatchKind.Name && !nameMatchAccepted)
                 {
                     UpsertObligation(plugin, instance, row, match.Torrent, HnrObligationState.NeedsReview);
                 }
@@ -465,6 +581,7 @@ public class HnrCoordinator : IHnrCoordinator
         obligation.LastActionAt = row.LastActionAt;
         obligation.LastSyncedAt = DateTime.UtcNow;
         obligation.StateEnum = state;
+        obligation.Ignored = false;
 
         if (existing == null)
         {

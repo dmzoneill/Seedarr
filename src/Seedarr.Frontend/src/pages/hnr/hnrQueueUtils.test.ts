@@ -4,6 +4,7 @@ import type { HnrActiveQueueItem, HnrPluginCatalogItem } from "../../api/hnr";
 import {
   cleanupSelectionState,
   freshnessMessage,
+  isCompletedSelectable,
   isCleanupSelectable,
   snapshotAudit,
 } from "./hnrQueueUtils";
@@ -11,7 +12,7 @@ import {
 const item = (overrides: Partial<HnrActiveQueueItem> = {}): HnrActiveQueueItem => ({
   id: 1, pluginId: "tracker", name: "release", state: "Obligated",
   remainingSeedSeconds: 60, remainingLabel: "1m", requiredSeedSeconds: 120,
-  queueKey: "tracker:1", isActive: true, requirementMet: false,
+  queueKey: "tracker:1", externalId: "1", isActive: true, requirementMet: false,
   cleanupEligible: true, safetyEligible: true, torrentId: 42, ...overrides,
 });
 
@@ -37,6 +38,12 @@ describe("hnrQueueUtils", () => {
     assert.equal(isCleanupSelectable(item({ torrentId: null })), false);
     assert.equal(isCleanupSelectable(item({ localState: "missing" })), false);
     assert.equal(isCleanupSelectable(item({ localState: "unmatched" })), false);
+  });
+
+  it("allows manual removal selection for completed tracker rows without a local torrent", () => {
+    assert.equal(isCompletedSelectable(item({ requirementMet: true, torrentId: null })), true);
+    assert.equal(isCompletedSelectable(item({ requirementMet: false })), false);
+    assert.equal(isCompletedSelectable(item({ requirementMet: true, externalId: null })), false);
   });
 
   it("shows a mixed header state when selected cleanup rows are only part of the visible queue", () => {

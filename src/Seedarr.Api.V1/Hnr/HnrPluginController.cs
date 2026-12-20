@@ -255,6 +255,11 @@ public class HnrPluginController : ControllerBase
                     continue;
                 }
 
+                if (_coordinator.IsIgnored(plugin.Id, row.ExternalId))
+                {
+                    continue;
+                }
+
                 var candidate = poll.CleanupCandidates?.FirstOrDefault(c =>
                     string.Equals(c?.Row?.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase));
                 var obligation = pluginObligations.FirstOrDefault(o =>
@@ -266,6 +271,30 @@ public class HnrPluginController : ControllerBase
         }
 
         return Ok(items);
+    }
+
+    [HttpPost("queue/remove-completed")]
+    [Authorize(Policy = Policies.Operator)]
+    public ActionResult<HnrCompletedRemovalResponse> RemoveCompleted([FromBody] HnrCompletedRemovalResource resource)
+    {
+        if (resource == null || string.IsNullOrWhiteSpace(resource.PluginId))
+        {
+            return BadRequest(new { message = "PluginId is required." });
+        }
+
+        if (_registry.Get(resource.PluginId) == null)
+        {
+            return NotFound();
+        }
+
+        var result = _coordinator.RemoveCompleted(resource.PluginId, resource.ExternalIds ?? new List<string>());
+        return Ok(new HnrCompletedRemovalResponse
+        {
+            SuccessCount = result.SuccessCount,
+            FailedCount = result.FailedCount,
+            Errors = result.Errors,
+            FailedItems = result.FailedItems
+        });
     }
 
     private HnrPluginCatalogResource ToCatalog(IHnrPlugin plugin, HnrPluginInstance instance, IReadOnlyList<HnrObligation> queue = null)

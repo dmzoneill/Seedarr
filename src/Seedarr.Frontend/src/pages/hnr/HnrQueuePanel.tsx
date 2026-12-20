@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useBulkTorrentAction } from "../../api/hooks";
 import {
   useHnrActiveQueue,
   useHnrPlugins,
+  useRemoveCompletedHnrItems,
   type HnrActiveQueueItem,
 } from "../../api/hnr";
 import MediaArtwork from "../../components/MediaArtwork";
@@ -22,7 +22,7 @@ import {
 import {
   cleanupSelectionState,
   freshnessMessage,
-  isCleanupSelectable,
+  isCompletedSelectable,
   snapshotAudit,
 } from "./hnrQueueUtils";
 
@@ -280,7 +280,7 @@ function matchesLocalFilter(item: HnrActiveQueueItem, filter: HnrLocalFilter): b
 export function HnrQueuePanel() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const bulkAction = useBulkTorrentAction();
+  const removeCompleted = useRemoveCompletedHnrItems();
   const { data: plugins } = useHnrPlugins();
   const { data: queue, isLoading } = useHnrActiveQueue();
   const [view, setView] = useState<HnrViewMode>(() =>
@@ -339,19 +339,18 @@ export function HnrQueuePanel() {
     [filteredItems, sort],
   );
   const selectableItems = useMemo(
-    () =>
-      visibleItems.filter(isCleanupSelectable),
+    () => visibleItems.filter(isCompletedSelectable),
     [visibleItems],
   );
   const selectedItems = useMemo(
     () =>
       items.filter(
-        (item) => selectedKeys.has(item.queueKey) && isCleanupSelectable(item),
+        (item) => selectedKeys.has(item.queueKey) && isCompletedSelectable(item),
       ),
     [items, selectedKeys],
   );
   const selectionState = useMemo(
-    () => cleanupSelectionState(visibleItems, selectedKeys),
+    () => cleanupSelectionState(visibleItems, selectedKeys, isCompletedSelectable),
     [visibleItems, selectedKeys],
   );
 
@@ -380,7 +379,7 @@ export function HnrQueuePanel() {
     });
   };
 
-  const selectVisibleReady = () => {
+  const selectVisibleCompleted = () => {
     setSelectedKeys((current) => {
       const next = new Set(current);
       selectableItems.forEach((item) => next.add(item.queueKey));
@@ -403,12 +402,18 @@ export function HnrQueuePanel() {
     setTrackerFilter("all");
   };
 
-  const clearDoneSeeding = async () => {
-    const ids = selectedItems.map((item) => item.torrentId as number);
-    if (ids.length === 0 || bulkAction.isPending) return;
+  const removeSelectedCompleted = async () => {
+    const itemsByPlugin = new Map<string, string[]>();
+    selectedItems.forEach((item) => {
+      if (!item.externalId) return;
+      const ids = itemsByPlugin.get(item.pluginId) || [];
+      ids.push(item.externalId);
+      itemsByPlugin.set(item.pluginId, ids);
+    });
+    if (selectedItems.length === 0 || removeCompleted.isPending) return;
     if (
       !window.confirm(
-        `Remove ${ids.length} torrent${ids.length === 1 ? "" : "s"} based on the latest complete tracker snapshot?`,
+        `Manually remove ${selectedItems.length} completed HnR row${selectedItems.length === 1 ? "" : "s"}? Existing local torrents will be deleted without files, and missing torrents will be dismissed.`,
       )
     ) {
       return;
@@ -416,21 +421,20 @@ export function HnrQueuePanel() {
 
     setActionMessage(null);
     try {
-      const result = await bulkAction.mutateAsync({
-        torrentIds: ids,
-        action: "delete",
-        deleteFiles: false,
-      });
+      const results = await Promise.all(
+        Array.from(itemsByPlugin, ([pluginId, externalIds]) =>
+          removeCompleted.mutateAsync({ pluginId, externalIds })),
+      );
       clearSelection();
       await queryClient.invalidateQueries({ queryKey: ["hnr"] });
-      setActionMessage(
-        result.failedCount > 0
-          ? `Removed ${result.successCount}; ${result.failedCount} could not be removed.`
-          : `Removed ${result.successCount} selected completed torrent${result.successCount === 1 ? "" : "s"}.`,
-      );
+      const successCount = results.reduce((sum, result) => sum + result.successCount, 0);
+      const failedCount = results.reduce((sum, result) => sum + result.failedCount, 0);
+      setActionMessage(failedCount > 0
+        ? `Removed ${successCount}; ${failedCount} could not be removed.`
+        : `Removed ${successCount} selected completed HnR row${successCount === 1 ? "" : "s"}.`);
     } catch (error) {
       setActionMessage(
-        error instanceof Error ? error.message : "Failed to clear completed torrents.",
+        error instanceof Error ? error.message : "Failed to remove completed HnR rows.",
       );
     }
   };
@@ -497,7 +501,7 @@ export function HnrQueuePanel() {
           <p
             style={{ margin: "0.35rem 0 0", color: "var(--text-muted, #888)" }}
           >
-            {totals.active} active · {totals.met} requirement met · {totals.remaining} still require seeding · {totals.cleanup} ready to remove. This mirrors the tracker active torrents snapshot. Added torrents stay on the Torrents page.
+            {totals.active} active · {totals.met} requirement met · {totals.remaining} still require seeding · {totals.cleanup} cleanup eligible. This mirrors the tracker active torrents snapshot. Completed rows can be manually removed, including rows whose local torrent is already missing.
           </p>
         </div>
         <div className="view-toggle">
@@ -512,18 +516,18 @@ export function HnrQueuePanel() {
           <button
             type="button"
             className="btn btn-small"
-            onClick={selectVisibleReady}
+            onClick={selectVisibleCompleted}
             disabled={selectableItems.length === 0}
-            title="Select cleanup-eligible rows in the current filtered view"
+            title="Select completed rows in the current filtered view"
           >
-            Select ready ({selectableItems.length})
+            Select completed ({selectableItems.length})
           </button>
           <button
             type="button"
             className="btn btn-small btn-danger"
-            onClick={() => void clearDoneSeeding()}
-            disabled={bulkAction.isPending || selectedItems.length === 0}
-            title="Remove the selected rows using the latest complete tracker snapshot"
+            onClick={() => void removeSelectedCompleted()}
+            disabled={removeCompleted.isPending || selectedItems.length === 0}
+            title="Manually remove selected completed rows, including missing local torrents"
           >
             Remove selected ({selectedItems.length})
           </button>
@@ -556,7 +560,7 @@ export function HnrQueuePanel() {
         <div className="hnr-summary-card"><span>Total active</span><strong>{totals.active}</strong><small>Tracker rows in this snapshot</small></div>
         <div className="hnr-summary-card"><span>Requirement met</span><strong>{totals.met}</strong><small>{totals.active ? `${Math.round((totals.met / totals.active) * 100)}% of active rows` : "No active rows"}</small></div>
         <div className="hnr-summary-card"><span>Still requiring seeding</span><strong>{totals.remaining}</strong><small>Tracker requirement remains</small></div>
-        <div className="hnr-summary-card"><span>Ready to remove</span><strong>{totals.cleanup}</strong><small>Cleanup eligible locally</small></div>
+        <div className="hnr-summary-card"><span>Cleanup eligible</span><strong>{totals.cleanup}</strong><small>Safe automatic cleanup</small></div>
         <div className="hnr-summary-card"><span>Matched locally</span><strong>{totals.matched}</strong><small>{totals.active - totals.matched} need match review</small></div>
         <div className="hnr-summary-card"><span>Audit snapshot</span><strong>{snapshotSummary.latest ? formatAgo(snapshotSummary.latest) : "Unknown"}</strong><small>{snapshotSummary.warningCount ? `${snapshotSummary.warningCount} row${snapshotSummary.warningCount === 1 ? "" : "s"} need review` : "Latest returned tracker snapshot"}</small></div>
       </div>
@@ -670,10 +674,10 @@ export function HnrQueuePanel() {
                           return next;
                         });
                       } else {
-                        selectVisibleReady();
+                        selectVisibleCompleted();
                       }
                     }}
-                    aria-label="Select cleanup-ready rows in the current view"
+                    aria-label="Select completed rows in the current view"
                   />
                 </th>
                 <th className="hnr-table-poster"></th>
@@ -701,7 +705,7 @@ export function HnrQueuePanel() {
                     <input
                       type="checkbox"
                       checked={selectedKeys.has(item.queueKey)}
-                      disabled={!isCleanupSelectable(item)}
+                      disabled={!isCompletedSelectable(item)}
                       onClick={(event) => event.stopPropagation()}
                       onChange={() => toggleSelected(item.queueKey)}
                       aria-label={`Select ${displayTitle(item)}`}

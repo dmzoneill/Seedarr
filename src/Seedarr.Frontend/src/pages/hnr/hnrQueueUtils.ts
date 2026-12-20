@@ -26,16 +26,21 @@ export function isCleanupSelectable(item: HnrActiveQueueItem): boolean {
   );
 }
 
+export function isCompletedSelectable(item: HnrActiveQueueItem): boolean {
+  return Boolean(item.requirementMet && item.externalId);
+}
+
 export function cleanupSelectionState(
   items: HnrActiveQueueItem[],
   selectedKeys: ReadonlySet<string>,
+  selectable = isCleanupSelectable,
 ): {
   selectableCount: number;
   selectedCount: number;
   checked: boolean;
   indeterminate: boolean;
 } {
-  const selectableItems = items.filter(isCleanupSelectable);
+  const selectableItems = items.filter(selectable);
   const selectedCount = selectableItems.filter((item) => selectedKeys.has(item.queueKey)).length;
   const hasMixedEligibility = selectableItems.length < items.length;
   const allSelectableSelected = selectableItems.length > 0 && selectedCount === selectableItems.length;
