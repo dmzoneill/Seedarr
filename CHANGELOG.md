@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.32](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.32) - 2026-12-20
+
+### 🔧 Maintenance & Improvements
+- chore(deps): update safe package versions
+
 ## [v3.0.31](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.31) - 2026-12-20
 
 ### 🔧 Maintenance & Improvements
