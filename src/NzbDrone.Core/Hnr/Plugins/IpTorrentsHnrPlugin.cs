@@ -821,8 +821,8 @@ public class IpTorrentsHnrPlugin : HnrPluginBase
         {
             var match = PageQuery.Match((query ?? string.Empty).TrimStart('?'));
             return match.Success &&
-                   int.TryParse(match.Groups["page"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var page) &&
-                   page > 0
+                int.TryParse(match.Groups["page"].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var page) &&
+                page > 0
                 ? page
                 : null;
         }
