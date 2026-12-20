@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.31](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.31) - 2026-12-20
+
+### 🔧 Maintenance & Improvements
+- test: await terminal session cleanup
+- chore: upgrade application to .NET 11
+
 ## [v3.0.30](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.30) - 2026-12-20
 
 ### ✨ Features
