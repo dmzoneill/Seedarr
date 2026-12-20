@@ -317,7 +317,7 @@ public class ArrWebhookRegistration : IArrWebhookRegistration
             }
         }
 
-        return AppendUrlBase($"{scheme}://{FormatHostWithPort(bindAddress, port)}", urlBase);
+        return AppendUrlBase($"{scheme}://{FormatHostWithPort(bindAddress, port, appendPortForDnsName: true)}", urlBase);
     }
 
     private static string AppendUrlBase(string baseUrl, string urlBase)
@@ -341,7 +341,7 @@ public class ArrWebhookRegistration : IArrWebhookRegistration
         return $"{trimmedBase}{urlBase}";
     }
 
-    private static string FormatHostWithPort(string host, int port)
+    private static string FormatHostWithPort(string host, int port, bool appendPortForDnsName = false)
     {
         if (string.IsNullOrWhiteSpace(host))
         {
@@ -371,7 +371,7 @@ public class ArrWebhookRegistration : IArrWebhookRegistration
         }
 
         var hostWithoutBrackets = trimmedHost.Trim('[', ']');
-        if (trimmedHost.Contains('.') && !IPAddress.TryParse(hostWithoutBrackets, out _))
+        if (!appendPortForDnsName && trimmedHost.Contains('.') && !IPAddress.TryParse(hostWithoutBrackets, out _))
         {
             return trimmedHost;
         }

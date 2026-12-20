@@ -117,7 +117,7 @@ public class MediaEnrichmentServiceTest
 
         Assert.That(result, Is.Not.Null);
         Assert.That(result.TorrentId, Is.EqualTo(42));
-        Assert.That(result.Title, Is.EqualTo(name));
+        Assert.That(result.Title, Is.EqualTo(ReleaseTitleParser.Parse(name).CleanTitle));
         Assert.That(result.ArrType, Is.EqualTo(expectedArrType));
         _repository.Received(1).Upsert(result);
         _repository.DidNotReceive().Insert(Arg.Any<TorrentMediaMetadata>());
@@ -528,10 +528,11 @@ public class MediaEnrichmentServiceTest
         var result = await _service.EnrichTorrentAsync(torrent);
 
         Assert.That(result, Is.Not.Null);
-        Assert.That(result.Title, Is.EqualTo("Inception.2010.1080p.BluRay"));
+        Assert.That(result.Title, Is.EqualTo(ReleaseTitleParser.Parse("Inception.2010.1080p.BluRay").CleanTitle));
         Assert.That(result.Year, Is.EqualTo(2010));
         Assert.That(result.ArrType, Is.EqualTo("Radarr"));
-        _repository.Received(1).Upsert(Arg.Is<TorrentMediaMetadata>(m => m.Title == "Inception.2010.1080p.BluRay" && m.Year == 2010));
+        _repository.Received(1).Upsert(Arg.Is<TorrentMediaMetadata>(m =>
+            m.Title == ReleaseTitleParser.Parse("Inception.2010.1080p.BluRay").CleanTitle && m.Year == 2010));
     }
 
     [Test]

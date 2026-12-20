@@ -388,9 +388,11 @@ public class DiskSpaceService : IDiskSpaceService
                 }
 
                 var mountInfo = FindMountForPath(rootPath, mounts);
-                var isPhysicalOrNetwork = mountInfo != null
+                var isRootDrive = string.Equals(rootPath, "/", StringComparison.Ordinal) ||
+                    string.Equals(rootPath.TrimEnd('\\', '/'), "C:", StringComparison.OrdinalIgnoreCase);
+                var isPhysicalOrNetwork = isRootDrive || (mountInfo != null
                     ? IsPhysicalOrNetworkDevice(mountInfo.Device, mountInfo.FileSystemType)
-                    : driveType == DriveType.Fixed || driveType == DriveType.Network;
+                    : driveType == DriveType.Fixed || driveType == DriveType.Network);
 
                 if (!isPhysicalOrNetwork)
                 {

@@ -244,6 +244,11 @@ public class DbFactory : IDbFactory
                 snapshotPath = $"{dbPath}.pre-migration-{timestamp}_{counter}.bak";
             }
 
+            if (Directory.Exists(snapshotPath))
+            {
+                throw new IOException($"Snapshot destination is a directory: {snapshotPath}");
+            }
+
             // Pages are copied through the connection. Opening the live file with
             // File.Copy and then closing that descriptor drops every POSIX advisory
             // lock this process holds on the inode (SQLite howtocorrupt §2.2). The

@@ -595,7 +595,7 @@ public class IpTorrentsHnrPluginTest
             new()
             {
                 Id = 44,
-                Name = "X-Men Days of Future Past 2014 1080p DSNP WEB-DL DDP 5 1 H 264-PiRaTeS",
+                Name = "1923 S02 1080p BluRay x264-OFT",
                 TrackerUrl = "https://routing.bgp.technology/announce",
                 Status = TorrentStatus.Seeding
             }

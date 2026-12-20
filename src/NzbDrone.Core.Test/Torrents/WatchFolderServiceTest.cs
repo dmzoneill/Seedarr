@@ -42,6 +42,7 @@ public class WatchFolderServiceTest
         _categoryService = Substitute.For<ICategoryService>();
 
         _appFolderInfo.AppDataFolder.Returns(_tempDir);
+        _configService.WatchFolderEnabled.Returns(true);
         _configService.WatchFolderScanIntervalSeconds.Returns(1);
         _configService.AnnounceIntervalSeconds.Returns(1800);
         _configService.MinAnnounceIntervalSeconds.Returns(300);

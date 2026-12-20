@@ -223,7 +223,7 @@ public class CategoryService : ICategoryService, IQueueService
             VerifySavePathAccess(category.SavePath);
         }
 
-        var inserted = _repository.Insert(category);
+        var inserted = _repository.Insert(category) ?? category;
         if (inserted.IsDefault)
         {
             ClearExistingDefaults(inserted.Id);
@@ -282,7 +282,7 @@ public class CategoryService : ICategoryService, IQueueService
             ClearExistingDefaults(category.Id);
         }
 
-        var updated = _repository.Update(category);
+        var updated = _repository.Update(category) ?? category;
 
         if (existing != null &&
             !string.IsNullOrWhiteSpace(existing.Name) &&
