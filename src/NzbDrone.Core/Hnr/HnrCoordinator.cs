@@ -443,9 +443,9 @@ public class HnrCoordinator : IHnrCoordinator
         {
             var snapshot = snapshotRows?.FirstOrDefault(row =>
                 (!string.IsNullOrWhiteSpace(cleanupRow.ExternalId) &&
-                 string.Equals(cleanupRow.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase)) ||
+                string.Equals(cleanupRow.ExternalId, row.ExternalId, StringComparison.OrdinalIgnoreCase)) ||
                 (!string.IsNullOrWhiteSpace(cleanupRow.Name) &&
-                 string.Equals(HnrMatcher.NormalizeName(cleanupRow.Name), HnrMatcher.NormalizeName(row.Name), StringComparison.OrdinalIgnoreCase)));
+                string.Equals(HnrMatcher.NormalizeName(cleanupRow.Name), HnrMatcher.NormalizeName(row.Name), StringComparison.OrdinalIgnoreCase)));
             if (snapshot == null)
             {
                 continue;

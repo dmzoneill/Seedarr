@@ -5468,9 +5468,18 @@ html[dir="rtl"] .topbar-getting-started {
   font-size: 0.82rem;
 }
 
-.hnr-freshness-message.good { color: #4ade80; background: rgb(74 222 128 / 8%); }
-.hnr-freshness-message.warn { color: #fbbf24; background: rgb(251 191 36 / 8%); }
-.hnr-freshness-message.error { color: #f87171; background: rgb(248 113 113 / 8%); }
+.hnr-freshness-message.good {
+  color: #4ade80;
+  background: rgb(74 222 128 / 8%);
+}
+.hnr-freshness-message.warn {
+  color: #fbbf24;
+  background: rgb(251 191 36 / 8%);
+}
+.hnr-freshness-message.error {
+  color: #f87171;
+  background: rgb(248 113 113 / 8%);
+}
 
 .hnr-table {
   width: 100%;

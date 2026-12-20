@@ -155,9 +155,14 @@ public class TorrentFileParser : ITorrentFileParser
             }
 
             var pieceLength = pieceLengthNum.Value;
-            if (pieceLength <= 0 || pieceLength > int.MaxValue || pieceLength < MinPieceLength || pieceLength > MaxPieceLength || (pieceLength & (pieceLength - 1)) != 0)
+            // BEP 3 recommends power-of-two piece lengths, but does not require
+            // them. Some private trackers publish valid torrents with a
+            // non-power-of-two piece length. Preserve the value from the
+            // metainfo because changing it would change piece boundaries and
+            // invalidate the supplied piece hashes.
+            if (pieceLength <= 0 || pieceLength > int.MaxValue || pieceLength < MinPieceLength || pieceLength > MaxPieceLength)
             {
-                throw new InvalidTorrentFileException($"Invalid piece length: {pieceLength}. Must be a power of two between 16 KiB and 64 MiB.");
+                throw new InvalidTorrentFileException($"Invalid piece length: {pieceLength}. Must be between 16 KiB and 64 MiB.");
             }
 
             var hasPiecesKey = info.ContainsKey("pieces");

@@ -461,20 +461,31 @@ public class TorrentFileParserTest
         Assert.That(ex.Message, Does.Contain("10 MiB"));
     }
 
-    [TestCase(1337)]
-    [TestCase(50000)]
     [TestCase(512)]
     [TestCase(8192)]
     [TestCase(0)]
     [TestCase(-16384)]
     [TestCase(134217728)] // > 64 MiB
-    public void Parse_should_throw_when_piece_length_is_not_valid_power_of_two(int invalidPieceLength)
+    public void Parse_should_throw_when_piece_length_is_outside_supported_range(int invalidPieceLength)
     {
         var torrentDict = CreateMinimalTorrent(pieceLength: invalidPieceLength);
         using var stream = CreateTorrentStream(torrentDict);
 
         var ex = Assert.Throws<InvalidTorrentFileException>(() => _subject.Parse(stream));
         Assert.That(ex.Message, Does.Contain("Invalid piece length"));
+    }
+
+    [TestCase(1337)]
+    [TestCase(50000)]
+    [TestCase(16769024)]
+    public void Parse_should_preserve_valid_non_power_of_two_piece_length(int pieceLength)
+    {
+        var torrentDict = CreateMinimalTorrent(pieceLength: pieceLength);
+        using var stream = CreateTorrentStream(torrentDict);
+
+        var result = _subject.Parse(stream);
+
+        Assert.That(result.PieceLength, Is.EqualTo(pieceLength));
     }
 
     [Test]
