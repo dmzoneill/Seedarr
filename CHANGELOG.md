@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.30](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.30) - 2026-12-20
+
+### ✨ Features
+- feat(hnr): allow manual removal of completed rows
+- feat(hnr): show tracker snapshot audit status
+- feat(hnr): add snapshot-aware progress and cleanup selection
+- Add active HnR progress contract
+- feat: add HnR queue summary and match evidence
+- feat(ui): add hnr queue actions
+- feat(ui): filter hnr queue
+- feat(ui): sort hnr queue columns
+- feat(ui): expose parsed media titles
+- feat(ui): show torrent metadata above filename
+- feat(ui): move hnr queue under torrents
+- feat(hnr): configure cleanup match policy
+- feat(hnr): mirror tracker active queue
+- feat(hnr): add opt-in IPTorrents cleanup
+
+### 🐛 Bug Fixes
+- fix(ci): repair unit test assumptions
+- fix(hnr): satisfy analyzer checks
+- fix(hnr): accept tracker piece lengths
+- fix(hnr): ignore stale cleanup torrent ids
+- fix(hnr): show mixed cleanup selection state
+- fix(torrents): honor watch folder disablement
+- fix(hnr): handle tracker request failures gracefully
+- fix(hnr): honor trusted plugin hosts for requests
+- fix(hnr): preserve tracker snapshot cadence
+- fix(hnr): reconcile active torrent matches
+- fix(ui): clarify simulator hnr cleanup
+- fix(ui): space hnr queue page
+- fix(hnr): paginate IPTorrents active list
+- fix(hnr): retain cleanup candidates on scrape errors
+- fix(hnr): persist cleanup candidates in queue view
+
+### 🔧 Maintenance & Improvements
+- style(hnr): fix pagination indentation
+- test(frontend): cover HnR queue behavior
+- docs(hnr): describe cleanup settings
+- test(hnr): align IPT active fixture with peers page
+- test: cover IPTorrents cleanup behavior
+- chore(deps-dev): bump prettier in /src/Seedarr.Frontend in the npm group (#1493)
+- chore(deps): bump the github-actions group with 2 updates (#1492)
+
 ## [v3.0.29](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.29) - 2026-12-14
 
 ### 🐛 Bug Fixes
