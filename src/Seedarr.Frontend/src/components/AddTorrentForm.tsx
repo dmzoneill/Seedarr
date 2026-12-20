@@ -509,7 +509,7 @@ export function AddTorrentForm({
                 checked={forceComplete}
                 onChange={(e) => { setForceComplete(e.target.checked); }}
               />
-              <span>✅ {t("torrents.forceCompleteOnAdd", "Force Complete")}</span>
+              <span>✅ {t("torrents.forceComplete", "Force Complete")}</span>
             </label>
           </div>
         </div>
