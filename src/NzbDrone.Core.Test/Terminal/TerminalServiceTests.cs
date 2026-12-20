@@ -180,6 +180,13 @@ public class TerminalServiceTests
 
         var completed = await Task.WhenAny(exitTcs.Task, Task.Delay(3000));
         Assert.That(completed, Is.EqualTo(exitTcs.Task));
+
+        var cleanupWatch = System.Diagnostics.Stopwatch.StartNew();
+        while (_service.HasSession(connId) && cleanupWatch.ElapsedMilliseconds < 3000)
+        {
+            await Task.Delay(10);
+        }
+
         Assert.That(_service.HasSession(connId), Is.False);
     }
 
