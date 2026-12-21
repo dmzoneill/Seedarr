@@ -38,7 +38,7 @@ export function downsampleLTTB<T>(
   const sampled: T[] = [data[0]];
   const bucketSize = (data.length - 2) / (targetPoints - 2);
 
-  let aIndex = 0; // Point A initially points to the first point
+  let aPoint = data[0]; // Point A initially points to the first point
 
   for (let i = 0; i < targetPoints - 2; i++) {
     // Point C: calculate average of the next bucket (i + 1)
@@ -53,9 +53,9 @@ export function downsampleLTTB<T>(
     const nextCount = nextBucketEnd - nextBucketStart;
 
     if (nextCount > 0) {
-      for (let j = nextBucketStart; j < nextBucketEnd; j++) {
-        avgX += getX(data[j]);
-        avgY += getY(data[j]);
+      for (const point of data.slice(nextBucketStart, nextBucketEnd)) {
+        avgX += getX(point);
+        avgY += getY(point);
       }
       avgX /= nextCount;
       avgY /= nextCount;
@@ -72,16 +72,15 @@ export function downsampleLTTB<T>(
       data.length,
     );
 
-    const aPoint = data[aIndex];
     const aX = getX(aPoint);
     const aY = getY(aPoint);
 
     let maxArea = -1;
-    let maxAreaIndex = currBucketStart;
+    let maxAreaPoint = aPoint;
 
-    for (let j = currBucketStart; j < currBucketEnd; j++) {
-      const bX = getX(data[j]);
-      const bY = getY(data[j]);
+    for (const point of data.slice(currBucketStart, currBucketEnd)) {
+      const bX = getX(point);
+      const bY = getY(point);
 
       // Triangle area = 0.5 * |(Ax - Cx)(By - Ay) - (Ax - Bx)(Cy - Ay)|
       const area =
@@ -89,12 +88,12 @@ export function downsampleLTTB<T>(
 
       if (area > maxArea) {
         maxArea = area;
-        maxAreaIndex = j;
+        maxAreaPoint = point;
       }
     }
 
-    sampled.push(data[maxAreaIndex]);
-    aIndex = maxAreaIndex; // Next Point A is the chosen Point B
+    sampled.push(maxAreaPoint);
+    aPoint = maxAreaPoint; // Next Point A is the chosen Point B
   }
 
   // Always retain the final point
@@ -116,17 +115,17 @@ export interface SpeedDataPoint {
  */
 export class SpeedRingBuffer {
   private capacity: number;
-  private timestamps: Float64Array;
-  private uploadSpeeds: Float32Array;
-  private downloadSpeeds: Float32Array;
+  private timestamps: DataView;
+  private uploadSpeeds: DataView;
+  private downloadSpeeds: DataView;
   private head: number = 0;
   private count: number = 0;
 
   constructor(capacity: number = 1800) {
     this.capacity = capacity;
-    this.timestamps = new Float64Array(capacity);
-    this.uploadSpeeds = new Float32Array(capacity);
-    this.downloadSpeeds = new Float32Array(capacity);
+    this.timestamps = new DataView(new ArrayBuffer(capacity * 8));
+    this.uploadSpeeds = new DataView(new ArrayBuffer(capacity * 4));
+    this.downloadSpeeds = new DataView(new ArrayBuffer(capacity * 4));
   }
 
   public push(
@@ -136,14 +135,14 @@ export class SpeedRingBuffer {
   ): void {
     if (this.count < this.capacity) {
       const idx = (this.head + this.count) % this.capacity;
-      this.timestamps[idx] = timestamp;
-      this.uploadSpeeds[idx] = uploadSpeed;
-      this.downloadSpeeds[idx] = downloadSpeed;
+      this.timestamps.setFloat64(idx * 8, timestamp, true);
+      this.uploadSpeeds.setFloat32(idx * 4, uploadSpeed, true);
+      this.downloadSpeeds.setFloat32(idx * 4, downloadSpeed, true);
       this.count++;
     } else {
-      this.timestamps[this.head] = timestamp;
-      this.uploadSpeeds[this.head] = uploadSpeed;
-      this.downloadSpeeds[this.head] = downloadSpeed;
+      this.timestamps.setFloat64(this.head * 8, timestamp, true);
+      this.uploadSpeeds.setFloat32(this.head * 4, uploadSpeed, true);
+      this.downloadSpeeds.setFloat32(this.head * 4, downloadSpeed, true);
       this.head = (this.head + 1) % this.capacity;
     }
   }
@@ -154,15 +153,15 @@ export class SpeedRingBuffer {
     if (n === 0) return [];
 
     const startIndex = (this.head + this.count - n) % this.capacity;
-    const result: SpeedDataPoint[] = new Array(n);
+    const result: SpeedDataPoint[] = [];
 
     for (let i = 0; i < n; i++) {
       const idx = (startIndex + i) % this.capacity;
-      result[i] = {
-        timestamp: this.timestamps[idx],
-        uploadSpeed: this.uploadSpeeds[idx],
-        downloadSpeed: this.downloadSpeeds[idx],
-      };
+      result.push({
+        timestamp: this.timestamps.getFloat64(idx * 8, true),
+        uploadSpeed: this.uploadSpeeds.getFloat32(idx * 4, true),
+        downloadSpeed: this.downloadSpeeds.getFloat32(idx * 4, true),
+      });
     }
 
     return result;
