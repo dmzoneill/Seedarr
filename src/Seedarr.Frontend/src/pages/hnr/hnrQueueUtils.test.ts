@@ -78,7 +78,7 @@ describe("hnrQueueUtils", () => {
     assert.equal(freshnessMessage([plugin({ lastHealth: "error", lastScrapedAt: recent })])?.tone, "error");
   });
 
-  it("picks the chronologically latest timestamp across timezone offsets and ignores empty entries", () => {
+  void it("picks the chronologically latest timestamp across timezone offsets and ignores empty entries", () => {
     assert.equal(latestTimestamp([]), null);
     assert.equal(latestTimestamp([null, undefined, ""]), null);
     assert.equal(
@@ -95,7 +95,7 @@ describe("hnrQueueUtils", () => {
     );
   });
 
-  it("reports the latest scrape across multiple healthy plugins", () => {
+  void it("reports the latest scrape across multiple healthy plugins", () => {
     const older = new Date(Date.now() - 20 * 60_000).toISOString();
     const newer = new Date(Date.now() - 2 * 60_000).toISOString();
     const result = freshnessMessage([
