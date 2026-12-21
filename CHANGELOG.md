@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.35](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.35) - 2026-12-21
+
+### 🐛 Bug Fixes
+- Fix SonarCloud S2871: use explicit chronological sort for HnR timestamps (#1496)
+
 ## [v3.0.34](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.34) - 2026-12-21
 
 ### 🐛 Bug Fixes
