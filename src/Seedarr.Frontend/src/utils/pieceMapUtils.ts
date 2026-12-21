@@ -169,8 +169,7 @@ export function setPieceRanges(
   }
 
   let maxIdx = -1;
-  for (let i = 0; i < ranges.length; i++) {
-    const r = ranges[i];
+  for (const r of ranges) {
     if (Array.isArray(r) && r.length >= 2 && r[1] > maxIdx) {
       maxIdx = r[1];
     }
@@ -214,7 +213,11 @@ export function setPieceBit(
     target = new Uint8Array(current);
   }
 
-  target[byteIdx] |= 1 << bitOffset;
+  const targetView = viewOf(target);
+  targetView.setUint8(
+    byteIdx,
+    targetView.getUint8(byteIdx) | (1 << bitOffset),
+  );
   return target;
 }
 
@@ -230,8 +233,7 @@ export function setPieceBits(
   }
 
   let maxIdx = -1;
-  for (let i = 0; i < pieceIndices.length; i++) {
-    const idx = pieceIndices[i];
+  for (const idx of pieceIndices) {
     if (typeof idx === "number" && idx > maxIdx) {
       maxIdx = idx;
     }

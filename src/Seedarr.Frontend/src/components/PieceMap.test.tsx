@@ -37,11 +37,11 @@ void describe("PieceMap: Prevent False 100% Verified Grid on Seeding (Issue #207
       const completeBlocks = blocks.filter((b) => b.status === "complete");
 
       assert.equal(completeBlocks.length, NUM_BLOCKS * 0.5); // exactly 60 blocks
-      for (let i = 0; i < NUM_BLOCKS; i++) {
+      for (const [i, block] of blocks.entries()) {
         if (i < 60) {
-          assert.equal(blocks[i].status, "complete");
+          assert.equal(block.status, "complete");
         } else {
-          assert.notEqual(blocks[i].status, "complete");
+          assert.notEqual(block.status, "complete");
         }
       }
     });
@@ -106,11 +106,11 @@ void describe("PieceMap: Prevent False 100% Verified Grid on Seeding (Issue #207
       const verifiedCount = Array.from(states).filter((s) => s === 2).length;
 
       assert.equal(verifiedCount, 50);
-      for (let i = 0; i < 50; i++) {
-        assert.equal(states[i], 2);
+      for (const state of states.slice(0, 50)) {
+        assert.equal(state, 2);
       }
-      for (let i = 50; i < 100; i++) {
-        assert.notEqual(states[i], 2);
+      for (const state of states.slice(50, 100)) {
+        assert.notEqual(state, 2);
       }
     });
 
