@@ -24,6 +24,7 @@ import {
   cleanupSelectionState,
   freshnessMessage,
   isCompletedSelectable,
+  latestTimestamp,
   snapshotAudit,
 } from "./hnrQueueUtils";
 
@@ -460,15 +461,11 @@ export function HnrQueuePanel() {
   };
 
   const snapshotSummary = useMemo(() => {
-    const timestamps = items
-      .map((item) => item.snapshotAt)
-      .filter((value): value is string => Boolean(value))
-      .sort();
     const warningCount = items.filter(
       (item) => item.snapshotComplete === false || (item.parserWarnings?.length ?? 0) > 0,
     ).length;
     return {
-      latest: timestamps[timestamps.length - 1] || null,
+      latest: latestTimestamp(items.map((item) => item.snapshotAt)),
       warningCount,
     };
   }, [items]);

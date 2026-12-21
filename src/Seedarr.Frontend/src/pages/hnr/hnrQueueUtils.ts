@@ -53,6 +53,20 @@ export function cleanupSelectionState(
   };
 }
 
+export function latestTimestamp(values: readonly (string | null | undefined)[]): string | null {
+  const timestamps = values.filter((value): value is string => Boolean(value));
+  if (timestamps.length === 0) return null;
+  timestamps.sort((a, b) => {
+    const parsedA = Date.parse(a);
+    const parsedB = Date.parse(b);
+    if (!Number.isNaN(parsedA) && !Number.isNaN(parsedB) && parsedA !== parsedB) {
+      return parsedA - parsedB;
+    }
+    return a.localeCompare(b);
+  });
+  return timestamps[timestamps.length - 1];
+}
+
 export function freshnessMessage(
   pluginList: HnrPluginCatalogItem[] | undefined,
 ): { tone: "good" | "warn" | "error"; text: string } | null {
@@ -66,7 +80,6 @@ export function freshnessMessage(
   });
   if (failed.length > 0) return { tone: "error", text: `${failed.length} tracker${failed.length === 1 ? " has" : "s have"} an unhealthy or failed scrape. Data may be partial.` };
   if (stale.length > 0) return { tone: "warn", text: `${stale.length} tracker${stale.length === 1 ? " is" : "s are"} stale or has not completed a scrape yet.` };
-  const scraped = plugins.map((plugin) => plugin.lastScrapedAt).filter(Boolean).sort();
-  const latest = scraped[scraped.length - 1];
+  const latest = latestTimestamp(plugins.map((plugin) => plugin.lastScrapedAt));
   return latest ? { tone: "good", text: `All enabled trackers healthy. Latest scrape ${formatAgo(latest)}.` } : null;
 }
