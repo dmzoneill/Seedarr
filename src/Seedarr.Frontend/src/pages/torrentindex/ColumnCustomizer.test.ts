@@ -33,17 +33,17 @@ import {
 } from "./columnPreferences";
 
 // Mock localStorage for Node test runner environment
-const mockStorage: Record<string, string> = {};
+const mockStorage = new Map<string, string>();
 global.localStorage = {
-  getItem: (key: string) => mockStorage[key] ?? null,
+  getItem: (key: string) => mockStorage.get(key) ?? null,
   setItem: (key: string, value: string) => {
-    mockStorage[key] = value;
+    mockStorage.set(key, value);
   },
   removeItem: (key: string) => {
-    delete mockStorage[key];
+    mockStorage.delete(key);
   },
   clear: () => {
-    for (const k in mockStorage) delete mockStorage[k];
+    mockStorage.clear();
   },
   length: 0,
   key: () => null,
@@ -86,8 +86,9 @@ void describe("ColumnCustomizer: Column Definitions & Configuration", () => {
   void it("should provide an i18n translation key for every column", () => {
     for (const col of ALL_COLUMNS) {
       const key = col.key as ColumnKey;
+      const i18nKeys = new Map(Object.entries(COLUMN_I18N_KEYS));
       assert.ok(
-        COLUMN_I18N_KEYS[key],
+        i18nKeys.get(key),
         `Column ${col.key} is missing an i18n key in COLUMN_I18N_KEYS`,
       );
     }
@@ -141,11 +142,11 @@ void describe("ColumnCustomizer: Storage Persistence", () => {
   });
 
   void it("should ignore invalid or non-existent column keys in localStorage", () => {
-    mockStorage[STORAGE_KEY] = JSON.stringify([
+    mockStorage.set(STORAGE_KEY, JSON.stringify([
       "name",
       "non_existent_column_123",
       "invalid_key",
-    ]);
+    ]));
 
     const loaded = loadVisibleColumns();
     assert.strictEqual(loaded.size, 1);
@@ -154,17 +155,17 @@ void describe("ColumnCustomizer: Storage Persistence", () => {
   });
 
   void it("should fall back to default when localStorage contains invalid JSON", () => {
-    mockStorage[STORAGE_KEY] = "{not valid json]";
+    mockStorage.set(STORAGE_KEY, "{not valid json]");
     const loaded = loadVisibleColumns();
     assert.strictEqual(loaded.size, DEFAULT_VISIBLE.size);
   });
 
   void it("should fall back to default visible columns when all stored keys are obsolete", () => {
-    mockStorage[STORAGE_KEY] = JSON.stringify([
+    mockStorage.set(STORAGE_KEY, JSON.stringify([
       "legacy_col_1",
       "removed_metric_x",
       "obsolete_tag",
-    ]);
+    ]));
 
     const loaded = loadVisibleColumns();
     assert.strictEqual(loaded.size, DEFAULT_VISIBLE.size);
@@ -174,7 +175,7 @@ void describe("ColumnCustomizer: Storage Persistence", () => {
   });
 
   void it("should fall back to default visible columns when stored array is empty", () => {
-    mockStorage[STORAGE_KEY] = JSON.stringify([]);
+    mockStorage.set(STORAGE_KEY, JSON.stringify([]));
     const loaded = loadVisibleColumns();
     assert.strictEqual(loaded.size, DEFAULT_VISIBLE.size);
     for (const key of DEFAULT_VISIBLE) {
@@ -183,12 +184,12 @@ void describe("ColumnCustomizer: Storage Persistence", () => {
   });
 
   void it("should migrate columns from LEGACY_STORAGE_KEY when STORAGE_KEY is absent", () => {
-    mockStorage[LEGACY_STORAGE_KEY] = JSON.stringify([
+    mockStorage.set(LEGACY_STORAGE_KEY, JSON.stringify([
       "name",
       "status",
       "ratio",
-    ]);
-    assert.strictEqual(mockStorage[STORAGE_KEY], undefined);
+    ]));
+    assert.strictEqual(mockStorage.get(STORAGE_KEY), undefined);
 
     const loaded = loadVisibleColumns();
     assert.strictEqual(loaded.size, 3);
@@ -197,8 +198,8 @@ void describe("ColumnCustomizer: Storage Persistence", () => {
     assert.ok(loaded.has("ratio"));
 
     // Verify it migrated to the new v2 storage key
-    assert.ok(mockStorage[STORAGE_KEY] !== undefined);
-    const parsedV2 = JSON.parse(mockStorage[STORAGE_KEY]);
+    assert.ok(mockStorage.get(STORAGE_KEY) !== undefined);
+    const parsedV2 = JSON.parse(mockStorage.get(STORAGE_KEY) ?? "");
     assert.deepStrictEqual(parsedV2, ["name", "status", "ratio"]);
   });
 
@@ -222,8 +223,8 @@ void describe("TableSortPreferences: Persistence & Migration", () => {
 
   void it("should persist and load sort column and direction", () => {
     saveTableSortPreferences("name", false);
-    assert.strictEqual(mockStorage[SORT_KEY_STORAGE], "name");
-    assert.strictEqual(mockStorage[SORT_ASC_STORAGE], "false");
+    assert.strictEqual(mockStorage.get(SORT_KEY_STORAGE), "name");
+    assert.strictEqual(mockStorage.get(SORT_ASC_STORAGE), "false");
 
     const loaded = loadTableSortPreferences();
     assert.strictEqual(loaded.sortKey, "name");
@@ -232,8 +233,8 @@ void describe("TableSortPreferences: Persistence & Migration", () => {
 
   void it("should persist ascending sort correctly", () => {
     saveTableSortPreferences("totalSize", true);
-    assert.strictEqual(mockStorage[SORT_KEY_STORAGE], "totalSize");
-    assert.strictEqual(mockStorage[SORT_ASC_STORAGE], "true");
+    assert.strictEqual(mockStorage.get(SORT_KEY_STORAGE), "totalSize");
+    assert.strictEqual(mockStorage.get(SORT_ASC_STORAGE), "true");
 
     const loaded = loadTableSortPreferences();
     assert.strictEqual(loaded.sortKey, "totalSize");
@@ -242,11 +243,11 @@ void describe("TableSortPreferences: Persistence & Migration", () => {
 
   void it("should remove sortKey storage when sortKey is set to null (reset state)", () => {
     saveTableSortPreferences("uploadSpeed", false);
-    assert.strictEqual(mockStorage[SORT_KEY_STORAGE], "uploadSpeed");
+    assert.strictEqual(mockStorage.get(SORT_KEY_STORAGE), "uploadSpeed");
 
     saveTableSortPreferences(null, true);
-    assert.strictEqual(mockStorage[SORT_KEY_STORAGE], undefined);
-    assert.strictEqual(mockStorage[SORT_ASC_STORAGE], "true");
+    assert.strictEqual(mockStorage.get(SORT_KEY_STORAGE), undefined);
+    assert.strictEqual(mockStorage.get(SORT_ASC_STORAGE), "true");
 
     const loaded = loadTableSortPreferences();
     assert.strictEqual(loaded.sortKey, null);
@@ -257,8 +258,8 @@ void describe("TableSortPreferences: Persistence & Migration", () => {
     saveTableSortPreferences("downloadSpeed", false);
     resetTableSortPreferences();
 
-    assert.strictEqual(mockStorage[SORT_KEY_STORAGE], undefined);
-    assert.strictEqual(mockStorage[SORT_ASC_STORAGE], undefined);
+    assert.strictEqual(mockStorage.get(SORT_KEY_STORAGE), undefined);
+    assert.strictEqual(mockStorage.get(SORT_ASC_STORAGE), undefined);
 
     const loaded = loadTableSortPreferences();
     assert.strictEqual(loaded.sortKey, null);
@@ -266,14 +267,14 @@ void describe("TableSortPreferences: Persistence & Migration", () => {
   });
 
   void it("should safely fall back to null when stored sort key is obsolete or invalid", () => {
-    mockStorage[SORT_KEY_STORAGE] = "obsolete_non_existent_column";
-    mockStorage[SORT_ASC_STORAGE] = "false";
+    mockStorage.set(SORT_KEY_STORAGE, "obsolete_non_existent_column");
+    mockStorage.set(SORT_ASC_STORAGE, "false");
 
     const loaded = loadTableSortPreferences();
     assert.strictEqual(loaded.sortKey, null);
     assert.strictEqual(loaded.sortAsc, false);
     // Should have cleaned up the invalid key
-    assert.strictEqual(mockStorage[SORT_KEY_STORAGE], undefined);
+    assert.strictEqual(mockStorage.get(SORT_KEY_STORAGE), undefined);
   });
 });
 
@@ -289,27 +290,27 @@ void describe("TablePageSizePreferences: Persistence", () => {
 
   void it("should persist and load custom page size", () => {
     saveTablePageSize(100);
-    assert.strictEqual(mockStorage[PAGE_SIZE_STORAGE], "100");
+    assert.strictEqual(mockStorage.get(PAGE_SIZE_STORAGE), "100");
 
     const loaded = loadTablePageSize();
     assert.strictEqual(loaded, 100);
   });
 
   void it("should fall back to default page size for invalid values in storage", () => {
-    mockStorage[PAGE_SIZE_STORAGE] = "not_a_number";
+    mockStorage.set(PAGE_SIZE_STORAGE, "not_a_number");
     assert.strictEqual(loadTablePageSize(), DEFAULT_PAGE_SIZE);
 
-    mockStorage[PAGE_SIZE_STORAGE] = "-5";
+    mockStorage.set(PAGE_SIZE_STORAGE, "-5");
     assert.strictEqual(loadTablePageSize(), DEFAULT_PAGE_SIZE);
 
-    mockStorage[PAGE_SIZE_STORAGE] = "0";
+    mockStorage.set(PAGE_SIZE_STORAGE, "0");
     assert.strictEqual(loadTablePageSize(), DEFAULT_PAGE_SIZE);
   });
 
   void it("should reset page size preference", () => {
     saveTablePageSize(250);
     resetTablePageSize();
-    assert.strictEqual(mockStorage[PAGE_SIZE_STORAGE], undefined);
+    assert.strictEqual(mockStorage.get(PAGE_SIZE_STORAGE), undefined);
     assert.strictEqual(loadTablePageSize(), DEFAULT_PAGE_SIZE);
   });
 });
@@ -444,10 +445,10 @@ void describe("ColumnCustomizer: Search Filtering", () => {
 
 void describe("ColumnCustomizer: Column Order & Width Preferences", () => {
   beforeEach(() => {
-    mockStorage[COL_ORDER_STORAGE] = "";
-    mockStorage[COL_WIDTHS_STORAGE] = "";
-    delete mockStorage[COL_ORDER_STORAGE];
-    delete mockStorage[COL_WIDTHS_STORAGE];
+    mockStorage.set(COL_ORDER_STORAGE, "");
+    mockStorage.set(COL_WIDTHS_STORAGE, "");
+    mockStorage.delete(COL_ORDER_STORAGE);
+    mockStorage.delete(COL_WIDTHS_STORAGE);
   });
 
   void it("should load default column order matching ALL_COLUMNS when storage is empty", () => {
