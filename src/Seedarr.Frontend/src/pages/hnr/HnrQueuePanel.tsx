@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useConfirm } from "../../context/ConfirmContext";
 import {
   useHnrActiveQueue,
   useHnrPlugins,
@@ -280,6 +281,7 @@ function matchesLocalFilter(item: HnrActiveQueueItem, filter: HnrLocalFilter): b
 export function HnrQueuePanel() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const removeCompleted = useRemoveCompletedHnrItems();
   const { data: plugins } = useHnrPlugins();
   const { data: queue, isLoading } = useHnrActiveQueue();
@@ -411,13 +413,14 @@ export function HnrQueuePanel() {
       itemsByPlugin.set(item.pluginId, ids);
     });
     if (selectedItems.length === 0 || removeCompleted.isPending) return;
-    if (
-      !window.confirm(
-        `Manually remove ${selectedItems.length} completed HnR row${selectedItems.length === 1 ? "" : "s"}? Existing local torrents will be deleted without files, and missing torrents will be dismissed.`,
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirm({
+      title: "Remove completed HnR rows",
+      message: `Manually remove ${selectedItems.length} completed HnR row${selectedItems.length === 1 ? "" : "s"}? Existing local torrents will be deleted without files, and missing torrents will be dismissed.`,
+      confirmText: "Remove",
+      cancelText: "Cancel",
+      danger: true,
+    });
+    if (!confirmed) return;
 
     setActionMessage(null);
     try {
