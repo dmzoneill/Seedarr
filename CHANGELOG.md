@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.36](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.36) - 2026-12-21
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve 37 object-injection findings in frontend utils (#1497)
+
 ## [v3.0.35](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.35) - 2026-12-21
 
 ### 🐛 Bug Fixes
