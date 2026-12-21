@@ -5,6 +5,7 @@ import {
   cleanupSelectionState,
   freshnessMessage,
   isCompletedSelectable,
+  latestTimestamp,
   isCleanupSelectable,
   snapshotAudit,
 } from "./hnrQueueUtils";
@@ -75,5 +76,33 @@ describe("hnrQueueUtils", () => {
     assert.equal(freshnessMessage([plugin({ lastHealth: "ok", lastScrapedAt: recent })])?.tone, "good");
     assert.equal(freshnessMessage([plugin({ lastHealth: "ok", lastScrapedAt: stale })])?.tone, "warn");
     assert.equal(freshnessMessage([plugin({ lastHealth: "error", lastScrapedAt: recent })])?.tone, "error");
+  });
+
+  it("picks the chronologically latest timestamp across timezone offsets and ignores empty entries", () => {
+    assert.equal(latestTimestamp([]), null);
+    assert.equal(latestTimestamp([null, undefined, ""]), null);
+    assert.equal(
+      latestTimestamp([
+        "2026-12-21T10:00:00Z",
+        "2026-12-21T11:30:00+02:00",
+        "2026-12-21T10:15:00Z",
+      ]),
+      "2026-12-21T10:15:00Z",
+    );
+    assert.equal(
+      latestTimestamp(["not-a-date-a", "not-a-date-b"]),
+      "not-a-date-b",
+    );
+  });
+
+  it("reports the latest scrape across multiple healthy plugins", () => {
+    const older = new Date(Date.now() - 20 * 60_000).toISOString();
+    const newer = new Date(Date.now() - 2 * 60_000).toISOString();
+    const result = freshnessMessage([
+      plugin({ id: "p1", lastHealth: "ok", lastScrapedAt: older }),
+      plugin({ id: "p2", lastHealth: "ok", lastScrapedAt: newer }),
+    ]);
+    assert.equal(result?.tone, "good");
+    assert.match(result?.text ?? "", /2m ago|1m ago|just now/);
   });
 });
