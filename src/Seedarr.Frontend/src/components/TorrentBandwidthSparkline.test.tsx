@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  appendBandwidthSample,
   effectiveTelemetry,
   getSparklineSamplePositions,
+  getTorrentHistory,
   TorrentBandwidthSparkline,
 } from "./TorrentBandwidthSparkline";
 import { useTorrentStore } from "../stores/useTorrentStore";
@@ -26,6 +28,48 @@ void describe("TorrentBandwidthSparkline", () => {
     ]);
   });
 
+  void it("trims history as a fixed FIFO while retaining newest samples", () => {
+    const samples = Array.from({ length: 4 }, (_, index) => ({
+      timestamp: index * 1_000,
+      upload: index + 1,
+      download: (index + 1) * 10,
+    }));
+
+    let history = samples.slice(0, 2);
+    history = appendBandwidthSample(history, samples[2], 3);
+    history = appendBandwidthSample(history, samples[3], 3);
+
+    assert.deepEqual(history, samples.slice(1));
+  });
+
+  void it("suppresses duplicate samples inside the debounce window", () => {
+    const first = { timestamp: 1_000, upload: 12, download: 34 };
+    const history = appendBandwidthSample([], first, 48);
+
+    assert.strictEqual(
+      appendBandwidthSample(history, { ...first, timestamp: 1_249 }, 48),
+      history,
+    );
+    assert.deepEqual(
+      appendBandwidthSample(history, { ...first, timestamp: 1_250 }, 48),
+      [first, { ...first, timestamp: 1_250 }],
+    );
+  });
+  void it("retains separate histories by torrent ID across remounts", () => {
+    const first = { timestamp: 1_000, upload: 10, download: 20 };
+    const second = { timestamp: 2_000, upload: 30, download: 40 };
+    const firstMount = getTorrentHistory(901);
+    firstMount.length = 0;
+    firstMount.push(first);
+    const secondMount = getTorrentHistory(901);
+    const otherTorrent = getTorrentHistory(902);
+    otherTorrent.length = 0;
+    otherTorrent.push(second);
+
+    assert.strictEqual(secondMount, firstMount);
+    assert.deepEqual(secondMount, [first]);
+    assert.deepEqual(getTorrentHistory(902), [second]);
+  });
   void it("uses fallback speeds when telemetry is stale", () => {
     const result = effectiveTelemetry(
       { uploadSpeed: 900, downloadSpeed: 1800, lastUpdated: Date.now() - 60_000 },
@@ -35,6 +79,8 @@ void describe("TorrentBandwidthSparkline", () => {
 
     assert.deepEqual(result, { upload: 125, download: 250, animate: false });
   });
+
+
 
   void it("uses active telemetry and enables animation for non-zero speeds", () => {
     const result = effectiveTelemetry(

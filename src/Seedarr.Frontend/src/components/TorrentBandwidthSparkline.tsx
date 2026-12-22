@@ -14,7 +14,7 @@ const DOWNLOAD_COLOR = "#35c987";
 const UPLOAD_FILL = "rgba(200, 168, 78, 0.32)";
 const DOWNLOAD_FILL = "rgba(53, 201, 135, 0.28)";
 
-type BandwidthSample = {
+export type BandwidthSample = {
   timestamp: number;
   upload: number;
   download: number;
@@ -34,8 +34,38 @@ type ChartPoint = {
 };
 
 const targets = new Set<RenderTarget>();
+const historyByTorrent = new Map<number, BandwidthSample[]>();
 let animationFrame = 0;
 let lastFrameAt = 0;
+
+export function getTorrentHistory(torrentId: number): BandwidthSample[] {
+  const existing = historyByTorrent.get(torrentId);
+  if (existing) {
+    return existing;
+  }
+
+  const history: BandwidthSample[] = [];
+  historyByTorrent.set(torrentId, history);
+  return history;
+}
+
+export function appendBandwidthSample(
+  history: BandwidthSample[],
+  nextSample: BandwidthSample,
+  maxSamples = MAX_SAMPLES,
+): BandwidthSample[] {
+  const previous = history[history.length - 1];
+  if (
+    previous &&
+    previous.upload === nextSample.upload &&
+    previous.download === nextSample.download &&
+    nextSample.timestamp - previous.timestamp < 250
+  ) {
+    return history;
+  }
+
+  return [...history, nextSample].slice(-maxSamples);
+}
 
 function drawTarget(target: RenderTarget, timestamp: number): void {
   const { canvas, history } = target;
@@ -284,7 +314,7 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
     ariaLabel,
   }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const historyRef = useRef<BandwidthSample[]>([]);
+    const historyRef = useRef<BandwidthSample[]>(getTorrentHistory(torrentId));
     const dirtyRef = useRef(true);
     const animatedRef = useRef(false);
     const telemetry = useTorrentStore((state) => state.telemetry[torrentId]);
@@ -295,26 +325,22 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
     );
 
     useEffect(() => {
+      historyRef.current = getTorrentHistory(torrentId);
+      dirtyRef.current = true;
+    }, [torrentId]);
+
+    useEffect(() => {
       const nextSample = {
         timestamp: Date.now(),
         upload: effective.upload,
         download: effective.download,
       };
-      const previous = historyRef.current[historyRef.current.length - 1];
-      if (
-        previous &&
-        previous.upload === nextSample.upload &&
-        previous.download === nextSample.download &&
-        nextSample.timestamp - previous.timestamp < 250
-      ) {
-        return;
-      }
-
-      historyRef.current = [...historyRef.current, nextSample].slice(-MAX_SAMPLES);
       animatedRef.current = effective.animate;
+      historyRef.current = appendBandwidthSample(historyRef.current, nextSample);
+      historyByTorrent.set(torrentId, historyRef.current);
       dirtyRef.current = true;
       ensureAnimationLoop();
-    }, [effective.animate, effective.download, effective.upload]);
+    }, [effective.animate, effective.download, effective.upload, torrentId]);
 
     useEffect(() => {
       const canvas = canvasRef.current;
