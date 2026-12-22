@@ -23,13 +23,11 @@ import HealthAlerts from "../components/HealthAlerts";
 import MediaArtwork from "../components/MediaArtwork";
 import SpeedGraph from "../components/SpeedGraph";
 import { SkeletonGrid, SkeletonLine } from "../components/Skeleton";
-
-const STATUS_COLORS: Record<string, string> = {
-  Seeding: "var(--color-success, #27ae60)",
-  Stopped: "var(--color-danger, #e74c3c)",
-  Queued: "var(--color-warning, #f39c12)",
-  Error: "#c0392b",
-};
+import {
+  categoryBreakdown as buildCategoryBreakdown,
+  countBy,
+  statusColor,
+} from "../utils/dashboardStats";
 
 function StatusDonut({
   counts,
@@ -69,7 +67,7 @@ function StatusDonut({
               cy={50}
               r={radius}
               fill="none"
-              stroke={STATUS_COLORS[status] || "#666"}
+              stroke={statusColor(status)}
               strokeWidth={16}
               strokeDasharray={`${dashLength} ${circumference - dashLength}`}
               strokeDashoffset={dashOffset}
@@ -104,7 +102,7 @@ function StatusDonut({
                 width: 10,
                 height: 10,
                 borderRadius: "50%",
-                backgroundColor: STATUS_COLORS[status] || "#666",
+                backgroundColor: statusColor(status),
               }}
             />
             <span>
@@ -158,23 +156,7 @@ function Dashboard() {
     const usedPercentage =
       totalCapacity > 0 ? (totalUsed / totalCapacity) * 100 : 0;
 
-    const catMap: Record<
-      string,
-      { category: string; count: number; totalBytes: number }
-    > = {};
-
-    for (const t of torrents ?? []) {
-      const cat = t.category?.trim() || "Uncategorized";
-      if (!catMap[cat]) {
-        catMap[cat] = { category: cat, count: 0, totalBytes: 0 };
-      }
-      catMap[cat].count += 1;
-      catMap[cat].totalBytes += t.totalSize;
-    }
-
-    const categoryBreakdown = Object.values(catMap).sort(
-      (a, b) => b.totalBytes - a.totalBytes,
-    );
+    const categoryBreakdown = buildCategoryBreakdown(torrents ?? []);
 
     return {
       totalCapacity,
@@ -191,24 +173,16 @@ function Dashboard() {
     )
     .slice(0, 6);
 
-  const statusCounts: Record<string, number> = {};
-  (torrents ?? []).forEach((t) => {
-    const s = t.status || "Unknown";
-    statusCounts[s] = (statusCounts[s] || 0) + 1;
-  });
+  const statusCounts = countBy(torrents ?? [], (t) => t.status || "Unknown");
 
   const topTrackers = useMemo(() => {
-    const trackerCounts: Record<string, number> = {};
-    (torrents ?? []).forEach((t) => {
-      let domain = "No tracker";
-      if (t.trackerUrl) {
-        try {
-          domain = new URL(t.trackerUrl).hostname;
-        } catch {
-          domain = t.trackerUrl;
-        }
+    const trackerCounts = countBy(torrents ?? [], (t) => {
+      if (!t.trackerUrl) return "No tracker";
+      try {
+        return new URL(t.trackerUrl).hostname;
+      } catch {
+        return t.trackerUrl;
       }
-      trackerCounts[domain] = (trackerCounts[domain] || 0) + 1;
     });
     return Object.entries(trackerCounts)
       .sort((a, b) => b[1] - a[1])
