@@ -450,12 +450,11 @@ export function PieceMap({
   // Active highlighted file
   const activeFileIndex =
     hoveredFileIndex !== null ? hoveredFileIndex : selectedFileIndex;
-  const activeFileBoundary =
+  const [activeFileMatch]: (FileBoundary | undefined)[] =
     activeFileIndex !== null
-      ? (fileBoundaries
-          .slice(activeFileIndex, activeFileIndex + 1)
-          .find(() => true) ?? null)
-      : null;
+      ? fileBoundaries.slice(activeFileIndex, activeFileIndex + 1)
+      : [];
+  const activeFileBoundary = activeFileMatch ?? null;
 
   // Render Grid onto Canvas
   useEffect(() => {
