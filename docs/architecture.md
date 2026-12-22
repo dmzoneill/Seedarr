@@ -230,6 +230,8 @@ flowchart TD
 | Concrete `IHnrPlugin` | One class per tracker website: `ParseRows`, hosts, clearance rule, optional cleanup list |
 | `BtnHnrPlugin` | BroadcastTheNet Hit and Runs page (`119 / 120 hours`, cookie session) |
 | `IpTorrentsHnrPlugin` | IPTorrents `seeding_required.php` plus `/peers` active-torrent status (cookie session, 14 days or 1.0 ratio, announce hosts `routing.bgp.technology` / `ssl.empirehost.me` / `localhost.stackoverflow.tec` / `localhost.stackoverflow.tech`); deletion of rows marked `Requirement met` is opt-in and disabled by default |
+| `TorrentLeechHnrPlugin` | TorrentLeech profile or configured HnR page, table parsing with cookie session, configurable seed-time and ratio fallback |
+| `FileListHnrPlugin` | FileList account or configured HnR page, table parsing with cookie session, configurable seed-time and ratio fallback |
 | `HnrPolicyGate` | Blocks stop/pause/delete for obligated torrents |
 | Settings > Hit and Run | Per-plugin settings, parsed list, active cleanup candidates, debug, and the HnR queue |
 
