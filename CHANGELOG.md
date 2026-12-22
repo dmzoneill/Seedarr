@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.40](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.40) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(deps): bump YamlDotNet from 18.1.1 to 18.1.2 (#1501)
+
 ## [v3.0.39](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.39) - 2026-12-22
 
 ### 🐛 Bug Fixes
