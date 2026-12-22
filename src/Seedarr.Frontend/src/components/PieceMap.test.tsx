@@ -10,6 +10,8 @@ import PieceMap, {
   calculatePieceStats,
   NUM_BLOCKS,
   valueAt,
+  binnedStatusColor,
+  binnedRarityAverage,
 } from "./PieceMap";
 
 function createQueryClient() {
@@ -226,5 +228,29 @@ void describe("calculatePieceStates fallback", () => {
   void it("marks completed, in-flight and missing pieces from progress", () => {
     const states = calculatePieceStates(4, 0.3, false);
     assert.deepStrictEqual(Array.from(states), [2, 1, 0, 0]);
+  });
+});
+
+void describe("binnedStatusColor", () => {
+  const states = new Uint8Array([2, 2, 1, 0, 3, 2, 2, 2, 0, 0, 2, 0]);
+  void it("prioritises corrupted, then fully verified, then in-flight", () => {
+    assert.strictEqual(binnedStatusColor(states, 3, 4), "#e74c3c");
+    assert.strictEqual(binnedStatusColor(states, 5, 7), "#27ae60");
+    assert.strictEqual(binnedStatusColor(states, 1, 3), "#c8a84e");
+  });
+
+  void it("shades partially verified spans and falls back to missing", () => {
+    assert.strictEqual(binnedStatusColor(states, 9, 10), "#1e824c");
+    assert.strictEqual(binnedStatusColor(states, 9, 11), "#1a5336");
+    assert.strictEqual(binnedStatusColor(states, 8, 9), "#282520");
+  });
+});
+
+void describe("binnedRarityAverage", () => {
+  void it("returns the rounded mean availability of the span", () => {
+    const rarity = new Uint16Array([1, 2, 4, 0, 9]);
+    assert.strictEqual(binnedRarityAverage(rarity, 0, 2), 2);
+    assert.strictEqual(binnedRarityAverage(rarity, 3, 4), 5);
+    assert.strictEqual(binnedRarityAverage(rarity, 4, 4), 9);
   });
 });

@@ -141,6 +141,51 @@ export function valueAt(
   return value as number | undefined;
 }
 
+/**
+ * Colour for a binned span of pieces: red if any piece is corrupted, green
+ * when all are verified, amber when any are in flight, dark green shades when
+ * partly verified, otherwise the missing colour.
+ */
+export function binnedStatusColor(
+  pieceStates: Uint8Array,
+  pStart: number,
+  pEnd: number,
+): string {
+  const spanLen = Math.max(1, pEnd - pStart + 1);
+  let corrupted = 0;
+  let verified = 0;
+  let inFlight = 0;
+  for (const s of pieceStates.subarray(pStart, pEnd + 1)) {
+    if (s === 3) corrupted++;
+    else if (s === 2) verified++;
+    else if (s === 1) inFlight++;
+  }
+  if (corrupted > 0) return "#e74c3c";
+  if (verified === spanLen) return "#27ae60";
+  if (inFlight > 0) return "#c8a84e";
+  if (verified > 0) {
+    // Partially verified
+    return verified / spanLen >= 0.5 ? "#1e824c" : "#1a5336";
+  }
+  return "#282520";
+}
+
+/**
+ * Rounded average availability across a binned span of pieces.
+ */
+export function binnedRarityAverage(
+  pieceRarity: Uint16Array,
+  pStart: number,
+  pEnd: number,
+): number {
+  const spanLen = Math.max(1, pEnd - pStart + 1);
+  let sum = 0;
+  for (const rarityValue of pieceRarity.subarray(pStart, pEnd + 1)) {
+    sum += rarityValue || 0;
+  }
+  return Math.round(sum / spanLen);
+}
+
 export function calculatePieceStats(
   pieceStates: Uint8Array,
   totalPieces: number,
@@ -405,11 +450,12 @@ export function PieceMap({
   // Active highlighted file
   const activeFileIndex =
     hoveredFileIndex !== null ? hoveredFileIndex : selectedFileIndex;
-  const [activeFileMatch] =
+  const activeFileBoundary =
     activeFileIndex !== null
-      ? fileBoundaries.slice(activeFileIndex, activeFileIndex + 1)
-      : [];
-  const activeFileBoundary = activeFileMatch ?? null;
+      ? (fileBoundaries
+          .slice(activeFileIndex, activeFileIndex + 1)
+          .find(() => true) ?? null)
+      : null;
 
   // Render Grid onto Canvas
   useEffect(() => {
@@ -453,7 +499,6 @@ export function PieceMap({
         totalPieces - 1,
         Math.floor((i + 1) * piecesPerCell) - 1,
       );
-      const spanLen = Math.max(1, pEnd - pStart + 1);
 
       let fillColor = "#282520";
 
@@ -461,40 +506,15 @@ export function PieceMap({
         if (piecesPerCell <= 1) {
           fillColor = getStatusColor(valueAt(pieceStates, pStart) ?? 0);
         } else {
-          // Dynamic binning aggregation
-          let corrupted = 0;
-          let verified = 0;
-          let inFlight = 0;
-          for (const s of pieceStates.subarray(pStart, pEnd + 1)) {
-            if (s === 3) corrupted++;
-            else if (s === 2) verified++;
-            else if (s === 1) inFlight++;
-          }
-
-          if (corrupted > 0) {
-            fillColor = "#e74c3c";
-          } else if (verified === spanLen) {
-            fillColor = "#27ae60";
-          } else if (inFlight > 0) {
-            fillColor = "#c8a84e";
-          } else if (verified > 0) {
-            // Partially verified
-            const pct = verified / spanLen;
-            fillColor = pct >= 0.5 ? "#1e824c" : "#1a5336";
-          } else {
-            fillColor = "#282520";
-          }
+          fillColor = binnedStatusColor(pieceStates, pStart, pEnd);
         }
       } else if (viewMode === "rarity") {
         if (piecesPerCell <= 1) {
           fillColor = getRarityColor(valueAt(pieceRarity, pStart) || 0);
         } else {
-          let sum = 0;
-          for (const rarityValue of pieceRarity.subarray(pStart, pEnd + 1)) {
-            sum += rarityValue || 0;
-          }
-          const avgRarity = Math.round(sum / spanLen);
-          fillColor = getRarityColor(avgRarity);
+          fillColor = getRarityColor(
+            binnedRarityAverage(pieceRarity, pStart, pEnd),
+          );
         }
       } else if (viewMode === "files") {
         // Mode C: File Boundary Overlays
@@ -619,36 +639,15 @@ export function PieceMap({
         if (spanLen <= 1) {
           fillColor = getStatusColor(valueAt(pieceStates, pStart) ?? 0);
         } else {
-          let corrupted = 0;
-          let verified = 0;
-          let inFlight = 0;
-          for (const s of pieceStates.subarray(pStart, pEnd + 1)) {
-            if (s === 3) corrupted++;
-            else if (s === 2) verified++;
-            else if (s === 1) inFlight++;
-          }
-          if (corrupted > 0) {
-            fillColor = "#e74c3c";
-          } else if (verified === spanLen) {
-            fillColor = "#27ae60";
-          } else if (inFlight > 0) {
-            fillColor = "#c8a84e";
-          } else if (verified > 0) {
-            const pct = verified / spanLen;
-            fillColor = pct >= 0.5 ? "#1e824c" : "#1a5336";
-          } else {
-            fillColor = "#282520";
-          }
+          fillColor = binnedStatusColor(pieceStates, pStart, pEnd);
         }
       } else if (viewMode === "rarity") {
         if (spanLen <= 1) {
           fillColor = getRarityColor(valueAt(pieceRarity, pStart) || 0);
         } else {
-          let sum = 0;
-          for (const rarityValue of pieceRarity.subarray(pStart, pEnd + 1)) {
-            sum += rarityValue || 0;
-          }
-          fillColor = getRarityColor(Math.round(sum / spanLen));
+          fillColor = getRarityColor(
+            binnedRarityAverage(pieceRarity, pStart, pEnd),
+          );
         }
       } else if (viewMode === "files") {
         if (activeFileBoundary) {
