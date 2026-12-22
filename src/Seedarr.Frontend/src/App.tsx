@@ -103,7 +103,8 @@ import {
   SearchIcon,
 } from "./components/icons/AppIcons";
 import { useTheme } from "./context/ThemeContext";
-import { useGeneralConfig, useDownloadClients } from "./api/hooks";
+import { useGeneralConfig, useDownloadClients, useTorrents } from "./api/hooks";
+import { useHnrActiveQueue } from "./api/hnr";
 import {
   useTranslation,
   useI18nStore,
@@ -549,6 +550,10 @@ function App() {
   const isSystemRoute = location.pathname.startsWith("/system");
   const isDeveloperRoute = location.pathname.startsWith("/developer");
   const { data: generalConfig } = useGeneralConfig();
+  const { data: torrentList } = useTorrents();
+  const { data: activeHnrQueue } = useHnrActiveQueue();
+  const torrentCount = torrentList?.length;
+  const activeHnrCount = activeHnrQueue?.filter((item) => item.isActive).length;
 
   useEffect(() => {
     if (
@@ -861,6 +866,11 @@ function App() {
           >
             <TorrentIcon />{" "}
             <span>{t("nav.torrents", undefined, "Torrents")}</span>
+            {torrentCount !== undefined && (
+              <span className="sidebar-nav-count" aria-label={`${torrentCount} torrents`}>
+                {torrentCount}
+              </span>
+            )}
           </NavLink>
           {isTorrentsRoute && (
             <>
@@ -882,6 +892,11 @@ function App() {
               >
                 <TorrentIcon />{" "}
                 <span>{t("nav.torrents", undefined, "Torrents")}</span>
+                {torrentCount !== undefined && (
+                  <span className="sidebar-nav-count" aria-label={`${torrentCount} torrents`}>
+                    {torrentCount}
+                  </span>
+                )}
               </NavLink>
               <NavLink
                 to="/torrents/hnr"
@@ -890,6 +905,11 @@ function App() {
               >
                 <span style={{ fontSize: "1.1rem", lineHeight: 1 }}>⚑</span>{" "}
                 <span>Hit and Run</span>
+                {activeHnrCount !== undefined && (
+                  <span className="sidebar-nav-count" aria-label={`${activeHnrCount} active hit and run items`}>
+                    {activeHnrCount}
+                  </span>
+                )}
               </NavLink>
             </>
           )}
