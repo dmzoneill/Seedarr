@@ -161,7 +161,7 @@ function toNonNegativeSpeed(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : 0;
 }
 
-function effectiveTelemetry(
+export function effectiveTelemetry(
   telemetry: TorrentTelemetry | undefined,
   fallbackUploadSpeed: number,
   fallbackDownloadSpeed: number,
