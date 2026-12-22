@@ -496,9 +496,10 @@ public class TorrentRecheckService : ITorrentRecheckService
 
             var verifiedCount = bitfield.Count(b => b);
             torrent.Progress = pieceCount > 0 ? (double)verifiedCount / pieceCount : 0.0;
-            if (verifiedCount == pieceCount)
+            if (verifiedCount == pieceCount || torrent.ForceCompleted)
             {
                 torrent.Progress = 1.0;
+                torrent.Availability = 1.0;
             }
 
             torrent.Downloaded = TorrentPieceCalculator.SumVerifiedBytes(bitfield, torrent.TotalSize, torrent.PieceLength);
@@ -524,7 +525,9 @@ public class TorrentRecheckService : ITorrentRecheckService
             else
             {
                 var checkingStatus = torrent.Status;
-                var newStatus = torrent.Progress >= 1.0 ? TorrentStatus.Seeding : TorrentStatus.Downloading;
+                var newStatus = torrent.Progress >= 1.0 || torrent.ForceCompleted
+                    ? TorrentStatus.Seeding
+                    : TorrentStatus.Downloading;
                 torrent.Status = newStatus;
                 _eventAggregator?.PublishEvent(new TorrentStatusChangedEvent(torrent, checkingStatus, newStatus));
             }
@@ -544,7 +547,7 @@ public class TorrentRecheckService : ITorrentRecheckService
                 _signalRBroadcaster.BroadcastMessage(finalMsg);
             }
 
-            var hashCheckSuccessful = pieceCount == 0 || verifiedCount == pieceCount;
+            var hashCheckSuccessful = pieceCount == 0 || verifiedCount == pieceCount || torrent.ForceCompleted;
             _eventAggregator?.PublishEvent(new TorrentHashCheckCompletedEvent(torrent, hashCheckSuccessful));
 
             try

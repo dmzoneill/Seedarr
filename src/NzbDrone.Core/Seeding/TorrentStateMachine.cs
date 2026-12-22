@@ -247,7 +247,9 @@ public class TorrentStateMachine : ITorrentStateMachine
         }
 
         var oldStatus = torrent.Status;
-        var newStatus = torrent.Progress >= 1.0 ? TorrentStatus.Seeding : TorrentStatus.Downloading;
+        var newStatus = torrent.Progress >= 1.0 || torrent.ForceCompleted
+            ? TorrentStatus.Seeding
+            : TorrentStatus.Downloading;
         torrent.Status = newStatus;
         torrent.Active = false;
         torrent.UploadSpeed = 0;

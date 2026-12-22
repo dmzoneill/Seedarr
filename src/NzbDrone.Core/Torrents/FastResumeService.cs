@@ -663,13 +663,16 @@ public class FastResumeService : IFastResumeService
 
         var verifiedCount = bitfield.Count(b => b);
         torrent.Progress = pieceCount > 0 ? (double)verifiedCount / pieceCount : 0.0;
-        if (verifiedCount == pieceCount && pieceCount > 0)
+        if ((verifiedCount == pieceCount && pieceCount > 0) || torrent.ForceCompleted)
         {
             torrent.Progress = 1.0;
+            torrent.Availability = 1.0;
         }
 
         torrent.Downloaded = TorrentPieceCalculator.SumVerifiedBytes(bitfield, torrent.TotalSize, torrent.PieceLength);
-        torrent.Status = torrent.Progress >= 1.0 ? TorrentStatus.Seeding : TorrentStatus.Downloading;
+        torrent.Status = torrent.Progress >= 1.0 || torrent.ForceCompleted
+            ? TorrentStatus.Seeding
+            : TorrentStatus.Downloading;
 
         if (_pieceStorage != null)
         {

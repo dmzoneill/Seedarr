@@ -59,6 +59,24 @@ public class TorrentStateMachineTest
     }
 
     [Test]
+    public void TransitionFromChecking_keeps_force_completed_torrent_seeding()
+    {
+        var torrent = new Torrent
+        {
+            Id = 1,
+            Name = "ForceCompletedTorrent",
+            Status = TorrentStatus.Checking,
+            Progress = 0.0,
+            ForceCompleted = true
+        };
+
+        var result = _subject.TransitionFromChecking(torrent);
+
+        Assert.That(result, Is.EqualTo(TorrentStatus.Seeding));
+        Assert.That(torrent.Status, Is.EqualTo(TorrentStatus.Seeding));
+    }
+
+    [Test]
     public void CheckDownloadThreshold_switches_to_seeding_when_threshold_reached()
     {
         var torrent = new Torrent
