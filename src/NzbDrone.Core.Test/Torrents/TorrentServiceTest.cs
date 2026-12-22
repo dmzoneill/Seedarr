@@ -499,6 +499,60 @@ namespace NzbDrone.Core.Test.Torrents
         }
 
         [Test]
+        public void Delete_should_compact_remaining_queue_orders()
+        {
+            var deleted = new Torrent { Id = 1, SortOrder = 1 };
+            var remaining = new List<Torrent>
+            {
+                new Torrent { Id = 2, SortOrder = 0 },
+                new Torrent { Id = 3, SortOrder = 2 },
+                new Torrent { Id = 4, SortOrder = 5 }
+            };
+            List<Torrent> updated = null;
+
+            _repository.Get(1).Returns(deleted);
+            _repository.All().Returns(remaining.AsQueryable());
+            _repository.UpdateSortOrders(Arg.Do<IEnumerable<Torrent>>(items => updated = items.ToList()));
+
+            _subject.Delete(1);
+
+            Assert.That(updated.Select(t => (t.Id, t.SortOrder)), Is.EqualTo(new[]
+            {
+                (3, 1),
+                (4, 2)
+            }));
+        }
+
+        [Test]
+        public void DeleteMany_should_compact_remaining_queue_orders()
+        {
+            var deleted = new List<Torrent>
+            {
+                new Torrent { Id = 1, SortOrder = 1 },
+                new Torrent { Id = 3, SortOrder = 4 }
+            };
+            var remaining = new List<Torrent>
+            {
+                new Torrent { Id = 2, SortOrder = 0 },
+                new Torrent { Id = 4, SortOrder = 2 },
+                new Torrent { Id = 5, SortOrder = 5 }
+            };
+            List<Torrent> updated = null;
+
+            _repository.GetByIds(Arg.Any<IReadOnlyCollection<int>>()).Returns(deleted);
+            _repository.All().Returns(remaining.AsQueryable());
+            _repository.UpdateSortOrders(Arg.Do<IEnumerable<Torrent>>(items => updated = items.ToList()));
+
+            _subject.DeleteMany(new List<int> { 1, 3 });
+
+            Assert.That(updated.Select(t => (t.Id, t.SortOrder)), Is.EqualTo(new[]
+            {
+                (4, 1),
+                (5, 2)
+            }));
+        }
+
+        [Test]
         public void Delete_should_publish_TorrentDeletedEvent()
         {
             _subject.Delete(1);
@@ -769,7 +823,7 @@ namespace NzbDrone.Core.Test.Torrents
             _subject.DeleteMany(ids, false);
 
             _repository.Received(1).DeleteMany(Arg.Is<List<int>>(l => l.Count == 3 && l.Contains(1) && l.Contains(2) && l.Contains(3)), false);
-            _repository.DidNotReceive().All();
+            _repository.Received(1).All();
         }
 
         [Test]

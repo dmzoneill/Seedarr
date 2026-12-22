@@ -450,7 +450,11 @@ public class TorrentService : ITorrentService,
         (_torrentEventLogService ?? TorrentEventLogService)?.DeleteByTorrentId(id);
         (_torrentEventLogRepository ?? TorrentEventLogRepository)?.DeleteByTorrentId(id);
         (_torrentMediaMetadataRepository ?? TorrentMediaMetadataRepository)?.DeleteByTorrentId(id);
-        _repository.Delete(id);
+        lock (_sortOrderLock)
+        {
+            _repository.Delete(id);
+            CompactSortOrdersLocked();
+        }
         _pieceHashesById.TryRemove(id, out _);
 
         if (torrent != null)
@@ -498,7 +502,11 @@ public class TorrentService : ITorrentService,
             }
         }
 
-        _repository.DeleteMany(ids, deleteFiles);
+        lock (_sortOrderLock)
+        {
+            _repository.DeleteMany(ids, deleteFiles);
+            CompactSortOrdersLocked();
+        }
 
         foreach (var id in ids)
         {
@@ -512,6 +520,34 @@ public class TorrentService : ITorrentService,
         }
 
         ContinueAfterDelete(() => PublishBulkDeletionSideEffects(ids, torrentMap, torrents));
+    }
+
+    private void CompactSortOrdersLocked()
+    {
+        var all = _repository.All()?
+            .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.Id)
+            .ToList();
+
+        if (all == null || all.Count == 0)
+        {
+            return;
+        }
+
+        var changed = new List<Torrent>();
+        for (var i = 0; i < all.Count; i++)
+        {
+            if (all[i].SortOrder != i)
+            {
+                all[i].SortOrder = i;
+                changed.Add(all[i]);
+            }
+        }
+
+        if (changed.Count > 0)
+        {
+            _repository.UpdateSortOrders(changed);
+        }
     }
 
     private void ContinueAfterDelete(Action work)
