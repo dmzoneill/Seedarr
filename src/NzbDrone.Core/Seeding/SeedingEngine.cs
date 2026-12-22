@@ -888,7 +888,11 @@ public class SeedingEngine : BackgroundService, IHandle<ApplicationShutdownReque
                 _downloadSpeedHistory.Remove(torrent.Id);
             }
 
-            if (_prevUploaded.TryGetValue(torrent.Id, out var prevUp))
+            if (torrent.PerpetualDownload)
+            {
+                torrent.UploadSpeed = 0;
+            }
+            else if (_prevUploaded.TryGetValue(torrent.Id, out var prevUp))
             {
                 var deltaUp = Math.Max(0, torrent.Uploaded - prevUp);
                 var instantUp = Math.Max(0, (long)(deltaUp / elapsedSeconds));

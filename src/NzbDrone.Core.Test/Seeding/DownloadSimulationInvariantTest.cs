@@ -340,6 +340,20 @@ public class DownloadSimulationInvariantTest
     }
 
     [Test]
+    public void Perpetual_download_suppresses_upload_even_with_an_upload_override()
+    {
+        var policy = CreatePolicy();
+        var torrent = IncompleteSeeder(1, 10_000_000, 10_000_000);
+        torrent.PerpetualDownload = true;
+        torrent.SimulatedUploadSpeed = 5_000;
+
+        policy.ProcessSeeding(new List<Torrent> { torrent }, Cap(10_000_000), TimeSpan.FromSeconds(1));
+
+        Assert.That(torrent.Uploaded, Is.EqualTo(0));
+        Assert.That(torrent.UploadSpeed, Is.EqualTo(0));
+    }
+
+    [Test]
     public void Zero_upload_override_stops_simulated_upload()
     {
         var policy = CreatePolicy();

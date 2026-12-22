@@ -271,6 +271,7 @@ public class SpeedPolicy : ISpeedPolicy,
             // lets the configured budget flow to active peers instead of being
             // stranded across the seeding backlog.
             if (!stoppedIndices.Contains(i) &&
+                !torrents[i].PerpetualDownload &&
                 (!swarmIntelligenceEnabled || torrents[i].Leechers > 0))
             {
                 activeTorrentIndices.Add(i);
@@ -333,7 +334,8 @@ public class SpeedPolicy : ISpeedPolicy,
             }
             else
             {
-                var eligibleForAllocation = !swarmIntelligenceEnabled || torrent.Leechers > 0;
+                var eligibleForAllocation = !torrent.PerpetualDownload &&
+                    (!swarmIntelligenceEnabled || torrent.Leechers > 0);
                 var bytesPerSecond = eligibleForAllocation && activeIndex < speeds.Length
                     ? speeds[activeIndex++]
                     : 0L;
@@ -397,7 +399,11 @@ public class SpeedPolicy : ISpeedPolicy,
 
                 bytesPerSecond = CalculateEffectiveUploadSpeed(torrent, bytesPerSecond, currentTime);
 
-                if (torrent.SimulatedUploadSpeed.HasValue)
+                if (torrent.PerpetualDownload)
+                {
+                    bytesPerSecond = 0;
+                }
+                else if (torrent.SimulatedUploadSpeed.HasValue)
                 {
                     bytesPerSecond = Math.Max(0L, torrent.SimulatedUploadSpeed.Value);
                 }
