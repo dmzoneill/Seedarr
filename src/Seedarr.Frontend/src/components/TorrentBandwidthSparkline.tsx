@@ -165,23 +165,27 @@ function effectiveTelemetry(
   telemetry: TorrentTelemetry | undefined,
   fallbackUploadSpeed: number,
   fallbackDownloadSpeed: number,
-): { upload: number; download: number; status?: string } {
+): { upload: number; download: number; status?: string; animate: boolean } {
   if (!telemetry || isTelemetryStale(telemetry)) {
     return {
       upload: toNonNegativeSpeed(fallbackUploadSpeed),
       download: toNonNegativeSpeed(fallbackDownloadSpeed),
+      animate: false,
     };
   }
 
   const status = telemetry.status?.toLowerCase();
   if (status === "paused" || status === "stopped" || status === "error" || status === "queued") {
-    return { upload: 0, download: 0, status: telemetry.status };
+    return { upload: 0, download: 0, status: telemetry.status, animate: false };
   }
 
+  const upload = toNonNegativeSpeed(telemetry.uploadSpeed ?? fallbackUploadSpeed);
+  const download = toNonNegativeSpeed(telemetry.downloadSpeed ?? fallbackDownloadSpeed);
   return {
-    upload: toNonNegativeSpeed(telemetry.uploadSpeed ?? fallbackUploadSpeed),
-    download: toNonNegativeSpeed(telemetry.downloadSpeed ?? fallbackDownloadSpeed),
+    upload,
+    download,
     status: telemetry.status,
+    animate: upload > 0 || download > 0,
   };
 }
 
@@ -233,10 +237,10 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
       }
 
       historyRef.current = [...historyRef.current, nextSample].slice(-MAX_SAMPLES);
-      animatedRef.current = nextSample.upload > 0 || nextSample.download > 0;
+      animatedRef.current = effective.animate;
       dirtyRef.current = true;
       ensureAnimationLoop();
-    }, [effective.download, effective.upload]);
+    }, [effective.animate, effective.download, effective.upload]);
 
     useEffect(() => {
       const canvas = canvasRef.current;
