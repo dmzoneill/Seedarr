@@ -9,7 +9,7 @@ import ToastContext, { type ToastType } from "../context/ToastContext";
 
 void describe("ToastContainer accessibility and rendering", () => {
   void it("renders nothing when context is null or toasts array is empty", () => {
-    const htmlEmpty = renderToStaticMarkup(
+    const markupEmpty = renderToStaticMarkup(
       React.createElement(
         ToastContext.Provider,
         {
@@ -22,9 +22,9 @@ void describe("ToastContainer accessibility and rendering", () => {
         React.createElement(ToastContainer),
       ),
     );
-    assert.equal(htmlEmpty, "");
+    assert.equal(markupEmpty, "");
 
-    const htmlNull = renderToStaticMarkup(
+    const markupNull = renderToStaticMarkup(
       React.createElement(
         ToastContext.Provider,
         {
@@ -33,11 +33,11 @@ void describe("ToastContainer accessibility and rendering", () => {
         React.createElement(ToastContainer),
       ),
     );
-    assert.equal(htmlNull, "");
+    assert.equal(markupNull, "");
   });
 
   void it("renders container with role region and aria-label Notifications", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(
         ToastContext.Provider,
         {
@@ -58,15 +58,15 @@ void describe("ToastContainer accessibility and rendering", () => {
     );
 
     assert.ok(
-      html.includes("toast-container"),
+      markup.includes("toast-container"),
       "Should have toast-container class",
     );
     assert.ok(
-      html.includes('role="region"'),
+      markup.includes('role="region"'),
       "Container should have role region",
     );
     assert.ok(
-      html.includes('aria-label="Notifications"'),
+      markup.includes('aria-label="Notifications"'),
       "Container should have aria-label Notifications",
     );
   });
@@ -78,7 +78,7 @@ void describe("ToastContainer accessibility and rendering", () => {
       { id: 3, message: "Disk space low", type: "warning" as ToastType },
     ];
 
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(
         ToastContext.Provider,
         {
@@ -92,30 +92,30 @@ void describe("ToastContainer accessibility and rendering", () => {
       ),
     );
 
-    const statusMatches = html.match(/role="status"/g);
+    const statusMatches = markup.match(/role="status"/g);
     assert.equal(
       statusMatches?.length,
       3,
       "All 3 non-error toasts should have role status",
     );
 
-    const liveMatches = html.match(/aria-live="polite"/g);
+    const liveMatches = markup.match(/aria-live="polite"/g);
     assert.equal(
       liveMatches?.length,
       3,
       "All 3 non-error toasts should have aria-live polite",
     );
 
-    const atomicMatches = html.match(/aria-atomic="true"/g);
+    const atomicMatches = markup.match(/aria-atomic="true"/g);
     assert.equal(
       atomicMatches?.length,
       3,
       "All 3 non-error toasts should have aria-atomic true",
     );
 
-    assert.ok(html.includes("Torrent resumed"));
-    assert.ok(html.includes("Connecting to peers"));
-    assert.ok(html.includes("Disk space low"));
+    assert.ok(markup.includes("Torrent resumed"));
+    assert.ok(markup.includes("Connecting to peers"));
+    assert.ok(markup.includes("Disk space low"));
   });
 
   void it("renders assertive alert role for error toasts", () => {
@@ -127,7 +127,7 @@ void describe("ToastContainer accessibility and rendering", () => {
       },
     ];
 
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(
         ToastContext.Provider,
         {
@@ -142,18 +142,18 @@ void describe("ToastContainer accessibility and rendering", () => {
     );
 
     assert.ok(
-      html.includes('role="alert"'),
+      markup.includes('role="alert"'),
       "Error toast should have role alert",
     );
     assert.ok(
-      html.includes('aria-live="assertive"'),
+      markup.includes('aria-live="assertive"'),
       "Error toast should have aria-live assertive",
     );
     assert.ok(
-      html.includes('aria-atomic="true"'),
+      markup.includes('aria-atomic="true"'),
       "Error toast should have aria-atomic true",
     );
-    assert.ok(html.includes("Failed to connect to tracker"));
-    assert.ok(html.includes('aria-label="Dismiss"'));
+    assert.ok(markup.includes("Failed to connect to tracker"));
+    assert.ok(markup.includes('aria-label="Dismiss"'));
   });
 });
