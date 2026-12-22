@@ -9,6 +9,7 @@ import { usePermissions } from "../hooks/usePermissions";
 import { COLUMN_I18N_KEYS } from "./TorrentTable";
 import PromptModal from "./PromptModal";
 import type { Torrent } from "../api/types";
+import { resetDownloadSimulation, setPerpetualDownload, setSimulatedDownloadSpeed } from "../utils/downloadSimulation";
 
 export interface TorrentContextMenuProps {
   x: number;
@@ -699,7 +700,7 @@ function TorrentContextMenu({
                           onConfirm: (value) => {
                             const speed = Number.parseInt(value, 10);
                             if (!Number.isNaN(speed) && speed >= 0) {
-                              handleUpdateAll((t) => ({ ...t, simulatedDownloadSpeed: speed > 0 ? speed : null }));
+                              handleUpdateAll((t) => setSimulatedDownloadSpeed(t, speed));
                             }
                           },
                         });
@@ -709,13 +710,13 @@ function TorrentContextMenu({
                           Open Details
                         </button>
                       )}
-                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => ({ ...t, perpetualDownload: true })); }}>
+                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => setPerpetualDownload(t, true)); }}>
                         Enable Perpetual Mode{countSuffix}
                       </button>
-                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => ({ ...t, perpetualDownload: false })); }}>
+                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => setPerpetualDownload(t, false)); }}>
                         Disable Perpetual Mode{countSuffix}
                       </button>
-                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => ({ ...t, perpetualDownload: false, simulatedDownloadSpeed: null })); }}>
+                      <button className="context-menu-item" onClick={() => { handleUpdateAll(resetDownloadSimulation); }}>
                         Reset Simulation{countSuffix}
                       </button>
                     </div>
