@@ -11,6 +11,9 @@ const FRAME_INTERVAL_MS = 1000 / 24;
 const UPLOAD_COLOR = "#c8a84e";
 const DOWNLOAD_COLOR = "#35c987";
 
+const UPLOAD_FILL = "rgba(200, 168, 78, 0.32)";
+const DOWNLOAD_FILL = "rgba(53, 201, 135, 0.28)";
+
 type BandwidthSample = {
   timestamp: number;
   upload: number;
@@ -22,6 +25,12 @@ type RenderTarget = {
   history: React.MutableRefObject<BandwidthSample[]>;
   dirty: React.MutableRefObject<boolean>;
   animated: React.MutableRefObject<boolean>;
+};
+
+type ChartPoint = {
+  x: number;
+  downloadY: number;
+  totalY: number;
 };
 
 const targets = new Set<RenderTarget>();
@@ -59,7 +68,7 @@ function drawTarget(target: RenderTarget, timestamp: number): void {
 
   const maxSpeed = Math.max(
     1,
-    ...samples.map((sample) => Math.max(sample.upload, sample.download)),
+    ...samples.map((sample) => sample.upload + sample.download),
   );
   const left = 6;
   const right = Math.max(left + 1, rect.width - 6);
@@ -68,47 +77,112 @@ function drawTarget(target: RenderTarget, timestamp: number): void {
   const chartWidth = right - left;
   const chartHeight = bottom - top;
 
+  const xPositions = getSparklineSamplePositions(samples.length, chartWidth, left, MAX_SAMPLES);
+  const points: ChartPoint[] = samples.map((sample, index) => {
+    const download = animatedValue(sample.download, index, timestamp);
+    const total = download + animatedValue(sample.upload, index, timestamp);
+    return {
+      x: xPositions[index] ?? right,
+      downloadY: bottom - (download / maxSpeed) * chartHeight,
+      totalY: bottom - (total / maxSpeed) * chartHeight,
+    };
+  });
+
   context.lineWidth = 1.5;
   context.lineJoin = "round";
   context.lineCap = "round";
-  context.globalCompositeOperation = "lighter";
+  context.globalCompositeOperation = "source-over";
 
-  drawSeries(context, samples, chartWidth, chartHeight, left, top, maxSpeed, "download", timestamp);
-  drawSeries(context, samples, chartWidth, chartHeight, left, top, maxSpeed, "upload", timestamp);
+  drawStackedArea(context, points, bottom, DOWNLOAD_FILL, "downloadY");
+  drawStackedArea(context, points, bottom, UPLOAD_FILL, "totalY", "downloadY");
+  drawBoundary(context, points, "downloadY", DOWNLOAD_COLOR, 0.78);
+  drawBoundary(context, points, "totalY", UPLOAD_COLOR, 0.92);
 
   context.globalCompositeOperation = "source-over";
+  context.globalAlpha = 1;
   target.dirty.current = false;
 }
 
-function drawSeries(
-  context: CanvasRenderingContext2D,
-  samples: BandwidthSample[],
-  width: number,
-  height: number,
-  left: number,
-  top: number,
-  maxSpeed: number,
-  series: "upload" | "download",
-  timestamp: number,
-): void {
-  context.strokeStyle = series === "upload" ? UPLOAD_COLOR : DOWNLOAD_COLOR;
-  context.globalAlpha = series === "upload" ? 0.88 : 0.72;
-  context.beginPath();
+export function getSparklineSamplePositions(
+  sampleCount: number,
+  chartWidth: number,
+  left = 0,
+  maxSamples = MAX_SAMPLES,
+): number[] {
+  if (sampleCount <= 0 || maxSamples <= 0) {
+    return [];
+  }
 
-  samples.forEach((sample, index) => {
-    const progress = samples.length <= 1 ? 1 : index / (samples.length - 1);
-    const value = series === "upload" ? sample.upload : sample.download;
-    const movement = value > 0 ? Math.sin(timestamp / 420 + index * 0.45) * 0.025 : 0;
-    const normalized = Math.max(0, Math.min(1, value / maxSpeed + movement));
-    const x = left + progress * width;
-    const y = top + height - normalized * height;
+  const count = Math.min(Math.floor(sampleCount), Math.floor(maxSamples));
+  const right = left + chartWidth;
+  if (count <= 0) {
+    return [];
+  }
+  if (maxSamples === 1) {
+    return [right];
+  }
+
+  const spacing = chartWidth / (maxSamples - 1);
+  return Array.from(
+    { length: count },
+    (_, index) => right - (count - 1 - index) * spacing,
+  );
+}
+
+function animatedValue(value: number, index: number, timestamp: number): number {
+  const movement = value > 0 ? Math.sin(timestamp / 420 + index * 0.45) * 0.025 : 0;
+  return Math.max(0, value * (1 + movement));
+}
+
+function drawStackedArea(
+  context: CanvasRenderingContext2D,
+  points: ChartPoint[],
+  bottom: number,
+  fillStyle: string,
+  topKey: "downloadY" | "totalY",
+  baseKey?: "downloadY",
+): void {
+  if (points.length === 0) {
+    return;
+  }
+
+  context.globalAlpha = 1;
+  context.fillStyle = fillStyle;
+  context.beginPath();
+  const first = points[0];
+  context.moveTo(first.x, baseKey ? first[baseKey] : bottom);
+  points.forEach((point) => {
+    context.lineTo(point.x, point[topKey]);
+  });
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const point = points[index];
+    context.lineTo(point.x, baseKey ? point[baseKey] : bottom);
+  }
+  context.closePath();
+  context.fill();
+}
+
+function drawBoundary(
+  context: CanvasRenderingContext2D,
+  points: ChartPoint[],
+  key: "downloadY" | "totalY",
+  strokeStyle: string,
+  alpha: number,
+): void {
+  if (points.length === 0) {
+    return;
+  }
+
+  context.strokeStyle = strokeStyle;
+  context.globalAlpha = alpha;
+  context.beginPath();
+  points.forEach((point, index) => {
     if (index === 0) {
-      context.moveTo(x, y);
+      context.moveTo(point.x, point[key]);
     } else {
-      context.lineTo(x, y);
+      context.lineTo(point.x, point[key]);
     }
   });
-
   context.stroke();
 }
 

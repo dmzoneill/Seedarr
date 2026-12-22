@@ -4,11 +4,28 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
   effectiveTelemetry,
+  getSparklineSamplePositions,
   TorrentBandwidthSparkline,
 } from "./TorrentBandwidthSparkline";
 import { useTorrentStore } from "../stores/useTorrentStore";
 
 void describe("TorrentBandwidthSparkline", () => {
+  void it("places one sample at the right edge", () => {
+    assert.deepEqual(getSparklineSamplePositions(1, 470, 30, 48), [500]);
+  });
+
+  void it("grows partial history leftward with fixed spacing", () => {
+    assert.deepEqual(getSparklineSamplePositions(3, 470, 30, 48), [480, 490, 500]);
+  });
+
+  void it("spans the full chart when history is full", () => {
+    assert.deepEqual(getSparklineSamplePositions(48, 470, 30, 48), [
+      30,
+      ...Array.from({ length: 46 }, (_, index) => 40 + index * 10),
+      500,
+    ]);
+  });
+
   void it("uses fallback speeds when telemetry is stale", () => {
     const result = effectiveTelemetry(
       { uploadSpeed: 900, downloadSpeed: 1800, lastUpdated: Date.now() - 60_000 },
