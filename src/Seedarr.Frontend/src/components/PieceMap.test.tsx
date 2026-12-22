@@ -9,6 +9,7 @@ import PieceMap, {
   calculatePieceStates,
   calculatePieceStats,
   NUM_BLOCKS,
+  valueAt,
 } from "./PieceMap";
 
 function createQueryClient() {
@@ -193,5 +194,37 @@ void describe("PieceMap: Prevent False 100% Verified Grid on Seeding (Issue #207
       assert.ok(html.includes('aria-valuenow="100"'));
       assert.ok(html.includes("100 / 100 Complete"));
     });
+  });
+});
+
+void describe("valueAt", () => {
+  void it("reads in-range values from Uint8Array and Uint16Array", () => {
+    assert.strictEqual(valueAt(new Uint8Array([4, 5, 6]), 1), 5);
+    assert.strictEqual(valueAt(new Uint16Array([300, 65535]), 0), 300);
+  });
+
+  void it("returns undefined for out-of-range indices like bracket access", () => {
+    const arr = new Uint8Array([1, 2]);
+    assert.strictEqual(valueAt(arr, 2), undefined);
+    assert.strictEqual(valueAt(arr, -1), undefined);
+    assert.strictEqual(valueAt(new Uint8Array(0), 0), undefined);
+  });
+});
+
+void describe("calculatePieceStats edge cases", () => {
+  void it("counts each state and treats indices beyond the array as missing", () => {
+    const stats = calculatePieceStats(new Uint8Array([2, 1, 3, 0]), 6, 0.25);
+    assert.strictEqual(stats.verified, 1);
+    assert.strictEqual(stats.inFlight, 1);
+    assert.strictEqual(stats.corrupted, 1);
+    assert.strictEqual(stats.missing, 3);
+    assert.strictEqual(stats.remainingCount, 5);
+  });
+});
+
+void describe("calculatePieceStates fallback", () => {
+  void it("marks completed, in-flight and missing pieces from progress", () => {
+    const states = calculatePieceStates(4, 0.3, false);
+    assert.deepStrictEqual(Array.from(states), [2, 1, 0, 0]);
   });
 });

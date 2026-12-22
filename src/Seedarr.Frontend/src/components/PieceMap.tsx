@@ -129,6 +129,18 @@ export interface PieceMapStats {
   verifiedPercent: string;
 }
 
+/**
+ * Reads one element of a typed array without computed indexing.
+ * Out-of-range indices return undefined, matching `arr[i]`.
+ */
+export function valueAt(
+  arr: Uint8Array | Uint16Array,
+  index: number,
+): number | undefined {
+  const [value] = arr.subarray(index, index + 1);
+  return value as number | undefined;
+}
+
 export function calculatePieceStats(
   pieceStates: Uint8Array,
   totalPieces: number,
@@ -139,7 +151,7 @@ export function calculatePieceStats(
   let corrupted = 0;
   let missing = 0;
   for (let i = 0; i < totalPieces; i++) {
-    const s = pieceStates[i];
+    const s = valueAt(pieceStates, i);
     if (s === 2) verified++;
     else if (s === 1) inFlight++;
     else if (s === 3) corrupted++;
@@ -189,11 +201,11 @@ export function calculatePieceStates(
     for (let i = 0; i < totalPieces; i++) {
       const pieceProgress = (i + 0.5) / totalPieces;
       if (isComplete || i < completed || pieceProgress <= progress) {
-        states[i] = 2; // Completed
+        states.fill(2, i, i + 1); // Completed
       } else if (i === completed && progress > 0 && progress < 1) {
-        states[i] = 1; // In-flight
+        states.fill(1, i, i + 1); // In-flight
       } else {
-        states[i] = 0; // Missing
+        states.fill(0, i, i + 1); // Missing
       }
     }
   }
@@ -227,7 +239,11 @@ export function PieceMap({
   // Fetch authentic piece map data and files
   const { data: pieceMapData } = usePieceMap(torrentId);
   const corruptedOverlay = useTorrentStore((state) =>
-    torrentId ? state.pieceMaps[torrentId]?.corruptedIndices : undefined,
+    torrentId
+      ? Object.entries(state.pieceMaps).find(
+          ([key]) => key === String(torrentId),
+        )?.[1].corruptedIndices
+      : undefined,
   );
   const { data: fetchedFiles } = useTorrentFiles(torrentId ?? 0);
   const files = useMemo(
@@ -269,10 +285,9 @@ export function PieceMap({
       pieceMapData,
     );
     if (corruptedOverlay?.length) {
-      for (let i = 0; i < corruptedOverlay.length; i++) {
-        const idx = corruptedOverlay[i];
+      for (const idx of corruptedOverlay) {
         if (idx >= 0 && idx < states.length) {
-          states[idx] = 3;
+          states.fill(3, idx, idx + 1);
         }
       }
     }
@@ -390,10 +405,11 @@ export function PieceMap({
   // Active highlighted file
   const activeFileIndex =
     hoveredFileIndex !== null ? hoveredFileIndex : selectedFileIndex;
-  const activeFileBoundary =
-    activeFileIndex !== null && fileBoundaries[activeFileIndex]
-      ? fileBoundaries[activeFileIndex]
-      : null;
+  const [activeFileMatch] =
+    activeFileIndex !== null
+      ? fileBoundaries.slice(activeFileIndex, activeFileIndex + 1)
+      : [];
+  const activeFileBoundary = activeFileMatch ?? null;
 
   // Render Grid onto Canvas
   useEffect(() => {
@@ -443,14 +459,13 @@ export function PieceMap({
 
       if (viewMode === "status") {
         if (piecesPerCell <= 1) {
-          fillColor = getStatusColor(pieceStates[pStart]);
+          fillColor = getStatusColor(valueAt(pieceStates, pStart) ?? 0);
         } else {
           // Dynamic binning aggregation
           let corrupted = 0;
           let verified = 0;
           let inFlight = 0;
-          for (let p = pStart; p <= pEnd; p++) {
-            const s = pieceStates[p];
+          for (const s of pieceStates.subarray(pStart, pEnd + 1)) {
             if (s === 3) corrupted++;
             else if (s === 2) verified++;
             else if (s === 1) inFlight++;
@@ -472,11 +487,11 @@ export function PieceMap({
         }
       } else if (viewMode === "rarity") {
         if (piecesPerCell <= 1) {
-          fillColor = getRarityColor(pieceRarity[pStart] || 0);
+          fillColor = getRarityColor(valueAt(pieceRarity, pStart) || 0);
         } else {
           let sum = 0;
-          for (let p = pStart; p <= pEnd; p++) {
-            sum += pieceRarity[p] || 0;
+          for (const rarityValue of pieceRarity.subarray(pStart, pEnd + 1)) {
+            sum += rarityValue || 0;
           }
           const avgRarity = Math.round(sum / spanLen);
           fillColor = getRarityColor(avgRarity);
@@ -503,7 +518,7 @@ export function PieceMap({
             fillColor =
               FILE_PALETTE[containingFb.colorIndex % FILE_PALETTE.length];
           } else {
-            fillColor = getStatusColor(pieceStates[pStart]);
+            fillColor = getStatusColor(valueAt(pieceStates, pStart) ?? 0);
           }
         }
       }
@@ -602,13 +617,12 @@ export function PieceMap({
 
       if (viewMode === "status") {
         if (spanLen <= 1) {
-          fillColor = getStatusColor(pieceStates[pStart]);
+          fillColor = getStatusColor(valueAt(pieceStates, pStart) ?? 0);
         } else {
           let corrupted = 0;
           let verified = 0;
           let inFlight = 0;
-          for (let p = pStart; p <= pEnd; p++) {
-            const s = pieceStates[p];
+          for (const s of pieceStates.subarray(pStart, pEnd + 1)) {
             if (s === 3) corrupted++;
             else if (s === 2) verified++;
             else if (s === 1) inFlight++;
@@ -628,11 +642,11 @@ export function PieceMap({
         }
       } else if (viewMode === "rarity") {
         if (spanLen <= 1) {
-          fillColor = getRarityColor(pieceRarity[pStart] || 0);
+          fillColor = getRarityColor(valueAt(pieceRarity, pStart) || 0);
         } else {
           let sum = 0;
-          for (let p = pStart; p <= pEnd; p++) {
-            sum += pieceRarity[p] || 0;
+          for (const rarityValue of pieceRarity.subarray(pStart, pEnd + 1)) {
+            sum += rarityValue || 0;
           }
           fillColor = getRarityColor(Math.round(sum / spanLen));
         }
@@ -650,7 +664,7 @@ export function PieceMap({
           );
           fillColor = containingFb
             ? FILE_PALETTE[containingFb.colorIndex % FILE_PALETTE.length]
-            : getStatusColor(pieceStates[pStart]);
+            : getStatusColor(valueAt(pieceStates, pStart) ?? 0);
         }
       }
 
@@ -744,7 +758,7 @@ export function PieceMap({
     const endBytes = Math.min(totalBytes, (pEnd + 1) * effectivePieceLength);
     const byteRange = `${formatBytes(startBytes)} - ${formatBytes(endBytes)}`;
 
-    const state = pieceStates[pStart];
+    const state = valueAt(pieceStates, pStart) ?? 0;
     let statusText = "Missing";
     let statusColor = "#95a5a6";
     if (state === 2) {
@@ -758,7 +772,7 @@ export function PieceMap({
       statusColor = "#e74c3c";
     }
 
-    const availability = pieceRarity[pStart] || 0;
+    const availability = valueAt(pieceRarity, pStart) || 0;
     const matchedFiles = getFilesForPiece(pStart);
 
     setHoveredInfo({
@@ -795,7 +809,7 @@ export function PieceMap({
     );
     const byteRange = `${formatBytes(startBytes)} - ${formatBytes(endBytes)}`;
 
-    const state = pieceStates[targetPiece];
+    const state = valueAt(pieceStates, targetPiece) ?? 0;
     let statusText = "Missing";
     let statusColor = "#95a5a6";
     if (state === 2) {
@@ -809,7 +823,7 @@ export function PieceMap({
       statusColor = "#e74c3c";
     }
 
-    const availability = pieceRarity[targetPiece] || 0;
+    const availability = valueAt(pieceRarity, targetPiece) || 0;
     const matchedFiles = getFilesForPiece(targetPiece);
 
     setHoveredInfo({
