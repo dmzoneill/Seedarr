@@ -24,7 +24,9 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
   );
   const [active, setActive] = useState(torrent.active);
   const [label, setLabel] = useState(torrent.label ?? "");
-  const [uploadSpeed, setUploadSpeed] = useState(torrent.uploadSpeed);
+  const [simulatedUploadSpeed, setSimulatedUploadSpeed] = useState<number | "">(
+    torrent.simulatedUploadSpeed ?? "",
+  );
   const [downloadSpeed, setDownloadSpeed] = useState(torrent.downloadSpeed);
   const [announceInterval, setAnnounceInterval] = useState(
     torrent.announceInterval,
@@ -57,7 +59,7 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
     setFirstLastPiecePrio(torrent.firstLastPiecePrio ?? false);
     setActive(torrent.active);
     setLabel(torrent.label ?? "");
-    setUploadSpeed(torrent.uploadSpeed);
+    setSimulatedUploadSpeed(torrent.simulatedUploadSpeed ?? "");
     setDownloadSpeed(torrent.downloadSpeed);
     setAnnounceInterval(torrent.announceInterval);
     setNextUpdate(torrent.nextUpdate);
@@ -92,7 +94,7 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
         firstLastPiecePrio,
         active,
         label: label || null,
-        uploadSpeed,
+        simulatedUploadSpeed: simulatedUploadSpeed === "" ? null : simulatedUploadSpeed,
         downloadSpeed,
         announceInterval,
         nextUpdate,
@@ -116,7 +118,13 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
       setDirty(true);
     };
   const numChange =
-    (setter: (v: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { mark(setter)(Number.parseInt(e.target.value, 10) || 0); };
+    (setter: (v: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      mark(setter)(Number.parseInt(e.target.value, 10) || 0);
+    };
+  const uploadSpeedChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    mark(setSimulatedUploadSpeed)(value === "" ? "" : Number.parseInt(value, 10) || 0);
+  };
 
   return (
     <div className="detail-panel-options">
@@ -160,13 +168,13 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
           />
         </div>
         <div className="form-group form-group-inline">
-          <label htmlFor="opt-upload-speed" className="form-label">Upload Speed (B/s)</label>
+          <label htmlFor="opt-upload-speed" className="form-label">Upload Speed Override (B/s)</label>
           <input
             id="opt-upload-speed"
             type="number"
             className="form-input"
-            value={uploadSpeed}
-            onChange={numChange(setUploadSpeed)}
+            value={simulatedUploadSpeed}
+            onChange={uploadSpeedChange}
             min={0}
           />
         </div>

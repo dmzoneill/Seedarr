@@ -322,6 +322,36 @@ public class DownloadSimulationInvariantTest
         Assert.That(torrent.DownloadSpeed, Is.EqualTo(2_000));
     }
 
+    [Test]
+    public void Force_completed_perpetual_download_continues_accumulating_bytes()
+    {
+        var policy = CreatePolicy();
+        var torrent = IncompleteSeeder(1, 10_000_000, 0);
+        torrent.ForceCompleted = true;
+        torrent.PerpetualDownload = true;
+        torrent.SimulatedDownloadSpeed = 3_000;
+        torrent.Progress = 1.0;
+
+        policy.ProcessSeeding(new List<Torrent> { torrent }, Cap(10_000_000), TimeSpan.FromSeconds(1));
+
+        Assert.That(torrent.Downloaded, Is.EqualTo(3_000));
+        Assert.That(torrent.Progress, Is.EqualTo(1.0));
+        Assert.That(torrent.DownloadSpeed, Is.EqualTo(3_000));
+    }
+
+    [Test]
+    public void Zero_upload_override_stops_simulated_upload()
+    {
+        var policy = CreatePolicy();
+        var torrent = IncompleteSeeder(1, 10_000_000, 10_000_000);
+        torrent.SimulatedUploadSpeed = 0;
+
+        policy.ProcessSeeding(new List<Torrent> { torrent }, Cap(10_000_000), TimeSpan.FromSeconds(1));
+
+        Assert.That(torrent.Uploaded, Is.EqualTo(0));
+        Assert.That(torrent.UploadSpeed, Is.EqualTo(0));
+    }
+
     private static SpeedPolicy CreatePolicy(
         ITagService tags = null,
         ICategoryService categories = null,

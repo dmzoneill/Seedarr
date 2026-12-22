@@ -507,6 +507,7 @@ UPDATE ""{_table}"" SET
     ""SeedingTimeLimit"" = @SeedingTimeLimit,
     ""PerpetualDownload"" = @PerpetualDownload,
     ""SimulatedDownloadSpeed"" = @SimulatedDownloadSpeed,
+    ""SimulatedUploadSpeed"" = @SimulatedUploadSpeed,
     ""TrackerUrl"" = @TrackerUrl,
     ""ForceCompleted"" = @ForceCompleted,
     ""Progress"" = @Progress,

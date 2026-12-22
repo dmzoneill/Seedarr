@@ -62,6 +62,7 @@ public static class TorrentResourceMapper
             SeedingTimeLimit = model.SeedingTimeLimit,
             PerpetualDownload = model.PerpetualDownload,
             SimulatedDownloadSpeed = model.SimulatedDownloadSpeed,
+            SimulatedUploadSpeed = model.SimulatedUploadSpeed,
             IsVpnPaused = model.IsVpnPaused,
             TagIds = model.TagIds != null ? new List<int>(model.TagIds) : new List<int>(),
             HnrPluginId = obligation?.PluginId,
@@ -187,6 +188,7 @@ public static class TorrentResourceMapper
             SeedingTimeLimit = resource.SeedingTimeLimit,
             PerpetualDownload = resource.PerpetualDownload,
             SimulatedDownloadSpeed = resource.SimulatedDownloadSpeed,
+            SimulatedUploadSpeed = resource.SimulatedUploadSpeed,
             IsVpnPaused = resource.IsVpnPaused,
             TagIds = resource.TagIds != null ? new List<int>(resource.TagIds) : new List<int>()
         };

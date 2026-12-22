@@ -59,6 +59,7 @@ public class Torrent : ModelBase
     public int? DownloadClientId { get; set; }
     public bool PerpetualDownload { get; set; }
     public long? SimulatedDownloadSpeed { get; set; }
+    public long? SimulatedUploadSpeed { get; set; }
 
     [Ignore]
     public bool IsSimulated { get; set; }
@@ -188,6 +189,7 @@ public class Torrent : ModelBase
 
         PerpetualDownload = updates.PerpetualDownload;
         SimulatedDownloadSpeed = updates.SimulatedDownloadSpeed;
+        SimulatedUploadSpeed = updates.SimulatedUploadSpeed;
 
         if (!string.IsNullOrWhiteSpace(updates.TrackerUrl))
         {

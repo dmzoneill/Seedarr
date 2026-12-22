@@ -19,6 +19,9 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
   const [label, setLabel] = useState(torrent.label ?? "");
   const [perpetualDownload, setPerpetualDownload] = useState(torrent.perpetualDownload ?? false);
   const [simulatedDownloadSpeed, setSimulatedDownloadSpeed] = useState(torrent.simulatedDownloadSpeed ?? 0);
+  const [simulatedUploadSpeed, setSimulatedUploadSpeed] = useState<number | "">(
+    torrent.simulatedUploadSpeed ?? "",
+  );
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
@@ -31,6 +34,7 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
     setLabel(torrent.label ?? "");
     setPerpetualDownload(torrent.perpetualDownload ?? false);
     setSimulatedDownloadSpeed(torrent.simulatedDownloadSpeed ?? 0);
+    setSimulatedUploadSpeed(torrent.simulatedUploadSpeed ?? "");
   }, [torrent, dirty]);
 
   const handleSave = () => {
@@ -53,6 +57,7 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
         label: label || null,
         perpetualDownload,
         simulatedDownloadSpeed: simulatedDownloadSpeed > 0 ? simulatedDownloadSpeed : null,
+        simulatedUploadSpeed: simulatedUploadSpeed === "" ? null : simulatedUploadSpeed,
       },
       { onSuccess: () => { setDirty(false); } },
     );
@@ -68,6 +73,13 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
   return (
     <div className="card">
       <h3>Options</h3>
+      <div className="form-group">
+        <label htmlFor="popt-simulated-upload-speed" className="form-label">
+          Upload Speed Override
+          <span className="form-hint">Bytes per second, 0 = stop simulated upload</span>
+        </label>
+        <input id="popt-simulated-upload-speed" type="number" className="form-input" value={simulatedUploadSpeed} onChange={(e) => { const value = e.target.value; mark(setSimulatedUploadSpeed)(value === "" ? "" : Number.parseInt(value, 10) || 0); }} min={0} />
+      </div>
       <div className="form-group">
         <label htmlFor="popt-perpetual-download" className="form-label">
           Perpetual Download

@@ -47,6 +47,7 @@ export interface Torrent {
   seedingTime: number;
   perpetualDownload?: boolean;
   simulatedDownloadSpeed?: number | null;
+  simulatedUploadSpeed?: number | null;
   posterUrl?: string | null;
   fanartUrl?: string | null;
   bannerUrl?: string | null;

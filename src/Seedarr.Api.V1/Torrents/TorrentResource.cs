@@ -60,6 +60,7 @@ public class TorrentResource : RestResource
     public int? SeedingTimeLimit { get; set; }
     public bool PerpetualDownload { get; set; }
     public long? SimulatedDownloadSpeed { get; set; }
+    public long? SimulatedUploadSpeed { get; set; }
     public bool IsVpnPaused { get; set; }
     public string MagnetLink { get; set; }
     public string PosterUrl { get; set; }

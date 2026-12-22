@@ -397,6 +397,11 @@ public class SpeedPolicy : ISpeedPolicy,
 
                 bytesPerSecond = CalculateEffectiveUploadSpeed(torrent, bytesPerSecond, currentTime);
 
+                if (torrent.SimulatedUploadSpeed.HasValue)
+                {
+                    bytesPerSecond = Math.Max(0L, torrent.SimulatedUploadSpeed.Value);
+                }
+
                 if (bytesPerSecond <= 0)
                 {
                     isPausedOrZeroLeechers = true;
@@ -508,9 +513,9 @@ public class SpeedPolicy : ISpeedPolicy,
         for (var i = 0; i < torrents.Count; i++)
         {
             var torrent = torrents[i];
-            if (!torrent.ForceCompleted &&
+            if ((!torrent.ForceCompleted || torrent.PerpetualDownload) &&
                 torrent.Progress > 0.0 &&
-                torrent.Downloaded > 0 &&
+                (torrent.Downloaded > 0 || torrent.PerpetualDownload) &&
                 (torrent.Progress < 1.0 || torrent.PerpetualDownload) &&
                 torrent.TotalSize > 0)
             {
