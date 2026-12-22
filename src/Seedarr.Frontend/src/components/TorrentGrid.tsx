@@ -31,6 +31,7 @@ import TorrentContextMenu from "./TorrentContextMenu";
 import AddTorrentModal from "./AddTorrentModal";
 import DeleteTorrentModal from "./DeleteTorrentModal";
 import MediaArtwork from "./MediaArtwork";
+import { TorrentBandwidthSparkline } from "./TorrentBandwidthSparkline";
 import type { Torrent } from "../api/types";
 
 export const TORRENT_GRID_MIN_CARD_PX = 240;
@@ -463,6 +464,21 @@ function TorrentGrid({
                   left: 0,
                   width: "100%",
                   height: "100%",
+                }}
+              />
+              <TorrentBandwidthSparkline
+                torrentId={torrent.id}
+                fallbackUploadSpeed={torrent.uploadSpeed}
+                fallbackDownloadSpeed={torrent.downloadSpeed}
+                ariaLabel={`${displayTitle} bandwidth activity`}
+                style={{
+                  position: "absolute",
+                  inset: "72% 0 0",
+                  width: "100%",
+                  height: "28%",
+                  zIndex: 2,
+                  pointerEvents: "none",
+                  background: "linear-gradient(180deg, rgba(8, 12, 18, 0.08), rgba(8, 12, 18, 0.5))",
                 }}
               />
 
