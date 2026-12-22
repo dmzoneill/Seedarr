@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seedarr bandwidth visualisation demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c10;
+      --panel: #151b20;
+      --panel-2: #1b2228;
+      --border: #2b353d;
+      --text: #e8e5dc;
+      --muted: #8d969d;
+      --gold: #c8a84e;
+      --green: #35c987;
+      --blue: #63b3ed;
+      --red: #d56855;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; background: var(--bg); }
+    body {
+      font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      padding: 24px;
+    }
+
+    .shell { max-width: 1440px; margin: 0 auto; }
+    h1 { margin: 0 0 4px; font-size: 25px; letter-spacing: .02em; }
+    h2 { margin: 0; font-size: 15px; }
+    p { color: var(--muted); margin: 4px 0 0; }
+
+    .toolbar, .stats, .choice-grid {
+      display: grid;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .toolbar { grid-template-columns: minmax(280px, 1fr) auto auto auto auto; align-items: center; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .panel, .stat, .choice {
+      background: linear-gradient(135deg, rgba(255,255,255,.045), rgba(255,255,255,.018));
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.16);
+    }
+    .toolbar, .stats, .choice-grid, .demo-grid { contain: layout style; }
+    .toolbar { padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 9px; }
+    .toolbar label { color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .control { display: flex; align-items: center; gap: 8px; }
+    input[type="range"] { width: 120px; accent-color: var(--gold); }
+    select, button {
+      color: var(--text);
+      background: #20282e;
+      border: 1px solid #4c555b;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font: inherit;
+    }
+    button { cursor: pointer; }
+    button:hover, button.active { border-color: var(--gold); background: #3d3824; }
+    button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .toolbar .mode-buttons { display: flex; gap: 6px; }
+    .toolbar .mode-buttons button { padding-inline: 9px; }
+
+    .stats { margin-top: 12px; }
+    .stat { padding: 12px 14px; min-height: 74px; }
+    .stat .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+    .stat .value { margin-top: 4px; font-size: 19px; font-weight: 650; color: var(--gold); }
+
+    .choice-grid { margin-top: 12px; }
+    .choice { padding: 14px; }
+    .choice.selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(200,168,78,.3); }
+    .choice h2 { color: var(--gold); }
+    .choice p { font-size: 12px; }
+    .choice code { color: #d4c27b; }
+
+    .demo-frame {
+      margin-top: 20px;
+      padding: 16px;
+      background: #0c1115;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    .demo-frame-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .demo-frame-header small { color: var(--muted); }
+    .demo-grid { position: relative; display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 12px; }
+    .torrent-card {
+      position: relative;
+      z-index: 1;
+      min-width: 0;
+      padding: 12px;
+      border: 1px solid #303b43;
+      border-radius: 8px;
+      background: var(--panel);
+      overflow: hidden;
+    }
+    .torrent-card .title-row { display: flex; justify-content: space-between; gap: 8px; }
+    .torrent-card .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 650; }
+    .torrent-card .speed { color: var(--green); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .torrent-card .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .spark-box { position: relative; height: 74px; margin-top: 10px; border-radius: 5px; overflow: hidden; background: rgba(3, 8, 12, .8); border: 1px solid rgba(255,255,255,.05); }
+    .spark-box canvas, .spark-css { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .spark-css {
+      opacity: .9;
+      background:
+        linear-gradient(180deg, transparent 47%, rgba(255,255,255,.06) 49%, transparent 51%),
+        linear-gradient(90deg, transparent 0 48%, rgba(255,255,255,.035) 49%, transparent 50% 100%);
+    }
+    .spark-css::before, .spark-css::after {
+      content: "";
+      position: absolute;
+      inset: 12px -25% 10px -25%;
+      background: linear-gradient(90deg, transparent 0 4%, rgba(53,201,135,.08) 10%, rgba(53,201,135,.75) 25%, rgba(99,179,237,.35) 41%, rgba(53,201,135,.8) 57%, rgba(53,201,135,.18) 77%, transparent 92%);
+      clip-path: polygon(0 65%, 4% 61%, 9% 70%, 14% 33%, 18% 52%, 23% 45%, 28% 74%, 33% 60%, 38% 31%, 43% 55%, 48% 43%, 53% 68%, 58% 22%, 63% 48%, 68% 57%, 73% 35%, 78% 65%, 83% 50%, 88% 71%, 94% 34%, 100% 50%, 100% 57%, 94% 42%, 88% 78%, 83% 57%, 78% 72%, 73% 42%, 68% 65%, 63% 56%, 58% 31%, 53% 77%, 48% 52%, 43% 64%, 38% 40%, 33% 70%, 28% 84%, 23% 54%, 18% 63%, 14% 43%, 9% 79%, 4% 69%, 0 72%);
+      transform: translateX(-12%);
+      animation: drift 4.7s linear infinite;
+    }
+    .spark-css::after { opacity: .35; filter: blur(3px); animation-duration: 6.3s; animation-direction: reverse; }
+    .paused .spark-css::before, .paused .spark-css::after { animation-play-state: paused; }
+    @keyframes drift { to { transform: translateX(12%); } }
+    .composite-layer { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
+    .mode-css .spark-box canvas, .mode-css .composite-layer { display: none; }
+    .mode-css .spark-css { display: block; }
+    .mode-canvas .spark-css, .mode-composite .spark-css { display: none; }
+    .mode-canvas .spark-box canvas { display: block; }
+    .mode-composite .spark-box canvas { display: none; }
+    .mode-composite .composite-layer { display: block; }
+    .is-hidden { display: none; }
+
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--muted); font-size: 12px; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot.green { background: var(--green); } .dot.blue { background: var(--blue); }
+    .note { margin-top: 18px; color: var(--muted); font-size: 12px; }
+    @media (max-width: 900px) {
+      body { padding: 12px; }
+      .toolbar { grid-template-columns: 1fr 1fr; }
+      .toolbar .mode-buttons { grid-column: 1 / -1; }
+      .stats, .choice-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <h1>Seedarr bandwidth visualisation demo</h1>
+    <p>Compare cheap CSS motion, one canvas per visible torrent, and a single composited canvas. This file does not change Seedarr.</p>
+
+    <section class="toolbar" aria-label="Demo controls">
+      <div class="mode-buttons" role="group" aria-label="Rendering mode">
+        <button data-mode="css" class="active">CSS wave</button>
+        <button data-mode="canvas">Per-card canvas</button>
+        <button data-mode="composite">One canvas</button>
+      </div>
+      <label class="control">Cards <input id="cardCount" type="range" min="6" max="120" value="36"><output id="cardCountValue">36</output></label>
+      <label class="control">Visible <input id="visibleCount" type="range" min="4" max="36" value="18"><output id="visibleCountValue">18</output></label>
+      <label class="control">Draw rate <select id="fps"><option>60</option><option selected>30</option><option>15</option><option>8</option></select> FPS</label>
+      <button id="pause">Pause motion</button>
+    </section>
+
+    <section class="stats" aria-live="polite">
+      <div class="stat"><div class="label">Mode</div><div class="value" id="statMode">CSS wave</div></div>
+      <div class="stat"><div class="label">Visible entries</div><div class="value" id="statVisible">18</div></div>
+      <div class="stat"><div class="label">Measured draw time</div><div class="value" id="statDraw">0.00 ms</div></div>
+      <div class="stat"><div class="label">Animation frames</div><div class="value" id="statFrames">0</div></div>
+    </section>
+
+    <section class="choice-grid">
+      <article class="choice selected" data-choice="css"><h2>1. CSS wave</h2><p>Lowest JavaScript cost. Use when the motion is decorative and does not need to represent individual torrent data.</p></article>
+      <article class="choice" data-choice="canvas"><h2>2. Per-card canvas</h2><p>Best visual match for one waveform per torrent. One shared scheduler draws only visible cards, but each visible card still needs a paint.</p></article>
+      <article class="choice" data-choice="composite"><h2>3. One composited canvas</h2><p>Best data-driven option. One canvas paints all visible waveforms, with the cards remaining normal DOM content underneath.</p></article>
+    </section>
+
+    <section class="demo-frame">
+      <div class="demo-frame-header"><h2>Visible torrent entries</h2><small id="workload">CSS animations: no JavaScript draw loop</small></div>
+      <div id="grid" class="demo-grid mode-css"><canvas id="compositeLayer" class="composite-layer" aria-hidden="true"></canvas></div>
+      <div class="legend"><span><i class="dot green"></i> upload</span><span><i class="dot blue"></i> download</span><span>hidden entries are excluded from the draw workload</span></div>
+    </section>
+
+    <p class="note"><strong>How to compare:</strong> open your browser Performance panel, select 60 or 120 cards, switch between modes, and watch scripting, rendering, and FPS. The demo deliberately uses synthetic data.</p>
+  </main>
+
+  <script>
+    (() => {
+      const titles = ["Family Guy", "Law & Order SVU", "South Park", "Star Trek Voyager", "Stargate SG-1", "Supernatural", "The Simpsons", "The X-Files", "Twin Peaks", "Severance", "The Bear", "Chernobyl"];
+      const colors = { upload: "#35c987", download: "#63b3ed" };
+      const grid = document.getElementById("grid");
+      const compositeLayer = document.getElementById("compositeLayer");
+      const cardCount = document.getElementById("cardCount");
+      const visibleCount = document.getElementById("visibleCount");
+      const cardCountValue = document.getElementById("cardCountValue");
+      const visibleCountValue = document.getElementById("visibleCountValue");
+      const fpsSelect = document.getElementById("fps");
+      const pauseButton = document.getElementById("pause");
+      const statMode = document.getElementById("statMode");
+      const statVisible = document.getElementById("statVisible");
+      const statDraw = document.getElementById("statDraw");
+      const statFrames = document.getElementById("statFrames");
+      const workload = document.getElementById("workload");
+      let mode = "css";
+      let paused = false;
+      let rafId = 0;
+      let frameCount = 0;
+      let lastDrawAt = 0;
+      let cards = [];
+      let resizeObserver;
+      let loopRunning = false;
+
+      function makeCard(index) {
+        const card = document.createElement("article");
+        card.className = "torrent-card";
+        card.innerHTML = `
+          <div class="title-row"><span class="title">${titles[index % titles.length]} ${index + 1}</span><span class="speed">${(index * 1.7 + 2.4).toFixed(1)} MiB/s</span></div>
+          <div class="meta">Seeding · ratio ${(index / 10 + .4).toFixed(2)} · tracker-${(index % 7) + 1}</div>
+          <div class="spark-box"><div class="spark-css"></div><canvas aria-hidden="true"></canvas></div>`;
+        return card;
+      }
+
+      function rebuildCards() {
+        cards.forEach((card) => card.remove());
+        cards = [];
+        const count = Number(cardCount.value);
+        for (let i = 0; i < count; i++) {
+          const card = makeCard(i);
+          cards.push(card);
+          grid.appendChild(card);
+        }
+        applyVisibility();
+        observeCanvases();
+      }
+
+      function applyVisibility() {
+        const visible = Math.min(Number(visibleCount.value), cards.length);
+        cards.forEach((card, index) => card.classList.toggle("is-hidden", index >= visible));
+        visibleCountValue.value = visible;
+        statVisible.textContent = visible;
+        if (mode === "composite") resizeComposite();
+      }
+
+      function observeCanvases() {
+        if (resizeObserver) resizeObserver.disconnect();
+        resizeObserver = new ResizeObserver(() => {
+          cards.forEach((card) => resizeCanvas(card.querySelector("canvas")));
+          resizeComposite();
+        });
+        cards.forEach((card) => resizeObserver.observe(card.querySelector(".spark-box")));
+      }
+
+      function resizeCanvas(canvas) {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(rect.width * dpr));
+        const height = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+      }
+
+      function resizeComposite() {
+        const rect = grid.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(rect.width * dpr));
+        const height = Math.max(1, Math.round(rect.height * dpr));
+        if (compositeLayer.width !== width || compositeLayer.height !== height) {
+          compositeLayer.width = width;
+          compositeLayer.height = height;
+        }
+      }
+
+      function wave(ctx, x, y, width, height, index, phase) {
+        const points = 32;
+        ctx.beginPath();
+        for (let p = 0; p <= points; p++) {
+          const t = p / points;
+          const value = Math.sin(t * 13 + phase * (1.6 + index * .015) + index) * .22 +
+            Math.sin(t * 31 - phase * .7 + index * .4) * .11 +
+            Math.sin(t * 4 + index * .8) * .2;
+          const px = x + t * width;
+          const py = y + height * (.52 + value);
+          if (p === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+      }
+
+      function drawCard(canvas, index, phase) {
+        if (!canvas || canvas.closest(".is-hidden")) return;
+        resizeCanvas(canvas);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = canvas.width / dpr;
+        const height = canvas.height / dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, width, height);
+        ctx.lineWidth = 1.5;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = colors.download;
+        wave(ctx, 0, 0, width, height, index + 4, phase);
+        ctx.globalAlpha = .8;
+        ctx.strokeStyle = colors.upload;
+        wave(ctx, 0, 0, width, height, index, phase * 1.12 + 1.3);
+        ctx.globalAlpha = 1;
+      }
+
+      function drawComposite(phase) {
+        resizeComposite();
+        const ctx = compositeLayer.getContext("2d");
+        if (!ctx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = grid.getBoundingClientRect();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+        ctx.lineWidth = 1.5;
+        cards.forEach((card, index) => {
+          if (card.classList.contains("is-hidden")) return;
+          const box = card.querySelector(".spark-box").getBoundingClientRect();
+          const gridRect = grid.getBoundingClientRect();
+          const x = box.left - gridRect.left;
+          const y = box.top - gridRect.top;
+          ctx.strokeStyle = colors.download;
+          wave(ctx, x, y, box.width, box.height, index + 4, phase);
+          ctx.globalAlpha = .8;
+          ctx.strokeStyle = colors.upload;
+          wave(ctx, x, y, box.width, box.height, index, phase * 1.12 + 1.3);
+          ctx.globalAlpha = 1;
+        });
+      }
+
+      function updateLabels() {
+        const visible = Math.min(Number(visibleCount.value), cards.length);
+        cardCountValue.value = cardCount.value;
+        visibleCountValue.value = visible;
+        statVisible.textContent = visible;
+        statMode.textContent = mode === "css" ? "CSS wave" : mode === "canvas" ? "Per-card canvas" : "One canvas";
+        workload.textContent = mode === "css"
+          ? "CSS animations: no JavaScript draw loop"
+          : mode === "canvas"
+            ? `${visible} canvas paints per sampled frame`
+            : "1 canvas paint containing all visible waves";
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        grid.className = `demo-grid mode-${mode}${paused ? " paused" : ""}`;
+        document.querySelectorAll("[data-mode]").forEach((button) => button.classList.toggle("active", button.dataset.mode === mode));
+        document.querySelectorAll("[data-choice]").forEach((choice) => choice.classList.toggle("selected", choice.dataset.choice === mode));
+        updateLabels();
+        if (mode === "composite") resizeComposite();
+        if (mode === "css" || paused) stopLoop(); else startLoop();
+      }
+
+      function startLoop() {
+        if (loopRunning) return;
+        loopRunning = true;
+        lastDrawAt = 0;
+        rafId = requestAnimationFrame(render);
+      }
+
+      function stopLoop() {
+        loopRunning = false;
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+
+      function render(now) {
+        if (!loopRunning) return;
+        if (!paused && mode !== "css") {
+          const interval = 1000 / Number(fpsSelect.value);
+          if (!lastDrawAt || now - lastDrawAt >= interval) {
+            const started = performance.now();
+            const phase = now / 1000;
+            if (mode === "canvas") cards.forEach((card, index) => drawCard(card.querySelector("canvas"), index, phase));
+            if (mode === "composite") drawComposite(phase);
+            const elapsed = performance.now() - started;
+            statDraw.textContent = `${elapsed.toFixed(2)} ms`;
+            frameCount++;
+            statFrames.textContent = frameCount;
+            lastDrawAt = now;
+          }
+        }
+        if (loopRunning) rafId = requestAnimationFrame(render);
+      }
+
+      cardCount.addEventListener("input", () => { rebuildCards(); updateLabels(); });
+      visibleCount.addEventListener("input", () => { applyVisibility(); updateLabels(); });
+      fpsSelect.addEventListener("change", () => { lastDrawAt = 0; });
+      pauseButton.addEventListener("click", () => {
+        paused = !paused;
+        pauseButton.textContent = paused ? "Resume motion" : "Pause motion";
+        grid.classList.toggle("paused", paused);
+        if (paused) stopLoop(); else if (mode !== "css") startLoop();
+      });
+      document.querySelectorAll("[data-mode]").forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
+      document.querySelectorAll("[data-choice]").forEach((choice) => choice.addEventListener("click", () => setMode(choice.dataset.choice)));
+      window.addEventListener("resize", resizeComposite, { passive: true });
+
+      rebuildCards();
+      updateLabels();
+      window.addEventListener("beforeunload", () => { stopLoop(); if (resizeObserver) resizeObserver.disconnect(); });
+    })();
+  </script>
+</body>
+</html>
