@@ -1098,6 +1098,7 @@ export interface TorrentTableProps {
   tagMatchMode?: "AND" | "OR";
   selectedTorrentId?: number | null;
   onSelectTorrent?: (id: number | null) => void;
+  onOpenDetails?: (id: number) => void;
   selectedIds?: Set<number>;
   onToggleSelect?: (id: number) => void;
   onSelectAll?: (ids: number[]) => void;
@@ -1138,6 +1139,7 @@ export function TorrentTable({
   tagMatchMode,
   selectedTorrentId: propSelectedTorrentId,
   onSelectTorrent,
+  onOpenDetails,
   selectedIds: propSelectedIds,
   onToggleSelect: propToggleSelect,
   onSelectAll: propSelectAll,
@@ -2442,6 +2444,7 @@ export function TorrentTable({
           visibleColumns={visibleColumns}
           allColumns={ALL_COLUMNS}
           onClose={closeContextMenu}
+          onOpenDetails={onOpenDetails ?? onSelectTorrent}
           onToggleColumn={toggleColumn}
           onResetSort={handleResetSort}
           onStart={(id) => { if (onResume) { onResume(id); } else { startSeeding.mutate(id); } }}

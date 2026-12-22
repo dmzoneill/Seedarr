@@ -728,6 +728,7 @@ function TorrentIndex() {
                   tagMatchMode={tagMatchMode}
                   selectedTorrentId={selectedTorrentId}
                   onSelectTorrent={setSelectedTorrentId}
+                  onOpenDetails={setSelectedTorrentId}
                   selectedIds={selectedIds}
                   onToggleSelect={handleToggleSelect}
                   onSelectAll={handleSelectAll}
@@ -757,6 +758,7 @@ function TorrentIndex() {
                   tagMatchMode={tagMatchMode}
                   selectedTorrentId={selectedTorrentId}
                   onSelectTorrent={setSelectedTorrentId}
+                  onOpenDetails={setSelectedTorrentId}
                   selectedIds={selectedIds}
                   onToggleSelect={handleToggleSelect}
                   onSelectAll={() => { handleSelectAll(filteredTorrents.map((t) => t.id)); }

@@ -19,6 +19,7 @@ export interface TorrentContextMenuProps {
   visibleColumns: Set<string>;
   allColumns: ReadonlyArray<{ key: string; label: string }>;
   onClose: () => void;
+  onOpenDetails?: (id: number) => void;
   onToggleColumn: (key: string) => void;
   onResetSort?: () => void;
   onStart: (id: number) => void;
@@ -79,6 +80,7 @@ function TorrentContextMenu({
   visibleColumns,
   allColumns,
   onClose,
+  onOpenDetails,
   onToggleColumn,
   onResetSort,
   onStart,
@@ -706,7 +708,14 @@ function TorrentContextMenu({
                         });
                       }}>Configure Override...{countSuffix}</button>
                       {!isMulti && ct && (
-                        <button className="context-menu-item" onClick={() => { navigate(`/torrents/${ct.id}`); onClose(); }}>
+                        <button className="context-menu-item" onClick={() => {
+                          if (onOpenDetails) {
+                            onOpenDetails(ct.id);
+                          } else {
+                            navigate(`/torrents/${ct.id}`);
+                          }
+                          onClose();
+                        }}>
                           Open Details
                         </button>
                       )}

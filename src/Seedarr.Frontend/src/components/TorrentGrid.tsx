@@ -83,6 +83,7 @@ export interface TorrentGridProps {
   onSelectAll?: () => void;
   selectedTorrentId?: number | null;
   onSelectTorrent?: (id: number | null) => void;
+  onOpenDetails?: (id: number) => void;
 }
 
 function TorrentGrid({
@@ -100,6 +101,7 @@ function TorrentGrid({
   onSelectAll: _onSelectAll,
   selectedTorrentId,
   onSelectTorrent,
+  onOpenDetails,
 }: TorrentGridProps) {
   const { t } = useTranslation();
   const { canMutateTorrents, canDeleteTorrent } = usePermissions();
@@ -932,6 +934,7 @@ function TorrentGrid({
           visibleColumns={new Set()}
           allColumns={[]}
           onClose={closeContextMenu}
+          onOpenDetails={onOpenDetails ?? onSelectTorrent}
           onToggleColumn={() => {}}
           onStart={(id) => { startSeeding.mutate(id); }}
           onStop={(id) => { stopSeeding.mutate(id); }}
