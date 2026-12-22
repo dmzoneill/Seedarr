@@ -447,7 +447,14 @@ public class WhisparrConnection : IArrConnection
             return null;
         }
 
-        var root = doc.RootElement[0];
+        if (!ArrLookupResultMatcher.TryGetMatchingResult(
+                doc.RootElement,
+                title,
+                item => item.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : null,
+                out var root))
+        {
+            return null;
+        }
 
         var id = root.TryGetProperty("id", out var idProp) && idProp.TryGetInt32(out var idVal) ? idVal : 0;
         var metadata = new MediaMetadata

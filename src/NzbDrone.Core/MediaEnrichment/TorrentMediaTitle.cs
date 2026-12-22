@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 
 namespace NzbDrone.Core.MediaEnrichment;
@@ -40,6 +41,36 @@ public static class TorrentMediaTitle
                title.Contains(name, StringComparison.Ordinal);
     }
 
+    public static bool ContainsTitle(string text, string title)
+    {
+        var textTokens = Tokenize(text);
+        var titleTokens = Tokenize(title);
+        if (textTokens.Count == 0 || titleTokens.Count == 0 || titleTokens.Count > textTokens.Count)
+        {
+            return false;
+        }
+
+        for (var start = 0; start <= textTokens.Count - titleTokens.Count; start++)
+        {
+            var matches = true;
+            for (var index = 0; index < titleTokens.Count; index++)
+            {
+                if (!string.Equals(textTokens[start + index], titleTokens[index], StringComparison.Ordinal))
+                {
+                    matches = false;
+                    break;
+                }
+            }
+
+            if (matches)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public static string Normalize(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -78,5 +109,35 @@ public static class TorrentMediaTitle
         }
 
         return builder.ToString().Trim();
+    }
+
+    private static List<string> Tokenize(string value)
+    {
+        var tokens = new List<string>();
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return tokens;
+        }
+
+        var token = new StringBuilder();
+        foreach (var ch in value.ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(ch))
+            {
+                token.Append(ch);
+            }
+            else if (token.Length > 0)
+            {
+                tokens.Add(token.ToString());
+                token.Clear();
+            }
+        }
+
+        if (token.Length > 0)
+        {
+            tokens.Add(token.ToString());
+        }
+
+        return tokens;
     }
 }

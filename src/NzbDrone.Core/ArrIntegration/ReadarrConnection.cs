@@ -268,7 +268,20 @@ public class ReadarrConnection : IArrConnection
             return null;
         }
 
-        var item = doc.RootElement[0];
+        if (!ArrLookupResultMatcher.TryGetMatchingResult(
+                doc.RootElement,
+                title,
+                item =>
+                {
+                    var book = item.TryGetProperty("book", out var bookValue) ? bookValue : item;
+                    return book.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : null;
+                },
+                out var matchingItem))
+        {
+            return null;
+        }
+
+        var item = matchingItem;
         var bookElem = item.TryGetProperty("book", out var b) ? b : item;
 
         var id = bookElem.TryGetProperty("id", out var idProp) && idProp.TryGetInt32(out var idVal) ? idVal : 0;

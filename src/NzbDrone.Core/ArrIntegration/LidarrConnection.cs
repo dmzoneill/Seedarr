@@ -302,7 +302,20 @@ public class LidarrConnection : IArrConnection
             return null;
         }
 
-        var item = doc.RootElement[0];
+        if (!ArrLookupResultMatcher.TryGetMatchingResult(
+                doc.RootElement,
+                title,
+                item =>
+                {
+                    var foreignElem = item.TryGetProperty("album", out var album) ? album : item;
+                    return foreignElem.TryGetProperty("title", out var titleProp) ? titleProp.GetString() : null;
+                },
+                out var matchingItem))
+        {
+            return null;
+        }
+
+        var item = matchingItem;
         var foreignElem = item.TryGetProperty("foreignAlbumId", out _) || item.TryGetProperty("album", out _)
             ? (item.TryGetProperty("album", out var alb) ? alb : item)
             : item;

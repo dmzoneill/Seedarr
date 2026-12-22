@@ -695,6 +695,24 @@ public class SonarrConnectionTest
     }
 
     [Test]
+    public async Task LookupMediaAsync_skips_unaligned_first_result()
+    {
+        var handler = new MockHttpMessageHandler();
+        handler.Enqueue(
+            HttpStatusCode.OK,
+            "[{\"id\":1,\"title\":\"Spy x Family\",\"year\":2022},{\"id\":2,\"title\":\"Family Guy\",\"year\":1999}]");
+        var connection = CreateWithMockClient(handler);
+        connection.Url = "http://localhost:8989";
+        connection.ApiKey = "test-key";
+
+        var result = await connection.LookupMediaAsync("Family Guy - Seasons 1 to 20");
+
+        Assert.That(result, Is.Not.Null);
+        Assert.That(result.MediaId, Is.EqualTo(2));
+        Assert.That(result.Title, Is.EqualTo("Family Guy"));
+    }
+
+    [Test]
     public void GetMediaDetails_extracts_tvdbId_imdbId_and_rewrites_mediacover_url()
     {
         var handler = new MockHttpMessageHandler();

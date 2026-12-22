@@ -27,6 +27,14 @@ public class TorrentMediaTitleTest
     }
 
     [Test]
+    public void ContainsTitle_rejects_a_broader_search_result_for_a_short_query()
+    {
+        Assert.That(
+            TorrentMediaTitle.ContainsTitle("Family", "Spy x Family"),
+            Is.False);
+    }
+
+    [Test]
     public void Parses_display_title_when_stored_media_title_is_the_release_name()
     {
         Assert.That(

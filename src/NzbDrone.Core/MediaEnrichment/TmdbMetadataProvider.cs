@@ -390,7 +390,7 @@ public class TmdbMetadataProvider : ITmdbMetadataProvider
                     continue;
                 }
 
-                if (TorrentMediaTitle.Matches(query, titleEl.GetString()))
+                if (TorrentMediaTitle.ContainsTitle(query, titleEl.GetString()))
                 {
                     match = item;
                     return true;
