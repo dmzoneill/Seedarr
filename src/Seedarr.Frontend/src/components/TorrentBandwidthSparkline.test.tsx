@@ -50,27 +50,32 @@ void describe("TorrentBandwidthSparkline", () => {
   });
 
   void it("renders an accessible SSR label and optional visible values without DOM APIs", () => {
+    const previousTelemetry = useTorrentStore.getState().telemetry;
     useTorrentStore.setState({
       telemetry: {
         42: { uploadSpeed: 1024, downloadSpeed: 2048, status: "Downloading", lastUpdated: Date.now() },
       },
     });
 
-    const html = renderToStaticMarkup(
-      React.createElement(TorrentBandwidthSparkline, {
-        torrentId: 42,
-        showValues: true,
-        ariaLabel: "Torrent bandwidth: upload 1 KiB/s, download 2 KiB/s",
-      }),
-    );
+    try {
+      const html = renderToStaticMarkup(
+        React.createElement(TorrentBandwidthSparkline, {
+          torrentId: 42,
+          fallbackUploadSpeed: 1024,
+          fallbackDownloadSpeed: 2048,
+          showValues: true,
+          ariaLabel: "Torrent bandwidth: upload 1 KiB/s, download 2 KiB/s",
+        }),
+      );
 
-    assert.match(html, /role="img"/);
-    assert.match(html, /aria-label="Torrent bandwidth: upload 1 KiB\/s, download 2 KiB\/s"/);
-    assert.match(html, /aria-hidden="true"/);
-    assert.match(html, /<canvas/);
-    assert.match(html, /↓ 0 B\/s/);
-    assert.match(html, /↑ 0 B\/s/);
-
-    useTorrentStore.setState({ telemetry: {} });
+      assert.match(html, /role="img"/);
+      assert.match(html, /aria-label="Torrent bandwidth: upload 1 KiB\/s, download 2 KiB\/s"/);
+      assert.match(html, /aria-hidden="true"/);
+      assert.match(html, /<canvas/);
+      assert.match(html, /↓ 2\.0 KB\/s/);
+      assert.match(html, /↑ 1\.0 KB\/s/);
+    } finally {
+      useTorrentStore.setState({ telemetry: previousTelemetry });
+    }
   });
 });
