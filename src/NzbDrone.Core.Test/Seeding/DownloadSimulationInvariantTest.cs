@@ -330,7 +330,7 @@ public class DownloadSimulationInvariantTest
         torrent.ForceCompleted = true;
         torrent.PerpetualDownload = true;
         torrent.SimulatedDownloadSpeed = 3_000;
-        torrent.Progress = 1.0;
+        torrent.Progress = 0.0;
 
         policy.ProcessSeeding(new List<Torrent> { torrent }, Cap(10_000_000), TimeSpan.FromSeconds(1));
 

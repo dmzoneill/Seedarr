@@ -514,7 +514,7 @@ public class SpeedPolicy : ISpeedPolicy,
         {
             var torrent = torrents[i];
             if ((!torrent.ForceCompleted || torrent.PerpetualDownload) &&
-                torrent.Progress > 0.0 &&
+                (torrent.Progress > 0.0 || torrent.PerpetualDownload) &&
                 (torrent.Downloaded > 0 || torrent.PerpetualDownload) &&
                 (torrent.Progress < 1.0 || torrent.PerpetualDownload) &&
                 torrent.TotalSize > 0)
