@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.45](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.45) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve void-expression and unnecessary-condition findings in HnrQueuePanel (#1508)
+
 ## [v3.0.44](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.44) - 2026-12-22
 
 ### 🐛 Bug Fixes
