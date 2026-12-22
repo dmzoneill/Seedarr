@@ -1360,9 +1360,9 @@ export default function DownloadClientTorrents() {
                     const match = history?.find(
                       (h) =>
                         (item.infoHash &&
-                          h.infoHash?.toLowerCase() ===
+                          h.infoHash.toLowerCase() ===
                             item.infoHash.toLowerCase()) ||
-                        h.title?.toLowerCase() === item.title.toLowerCase(),
+                        h.title.toLowerCase() === item.title.toLowerCase(),
                     );
                     const meta = match?.metadata;
                     const displayTitle = meta?.title || item.title;
@@ -1474,12 +1474,12 @@ export default function DownloadClientTorrents() {
                           >
                             <span
                               className={`badge ${
-                                item.status?.toLowerCase() === "seeding"
+                                item.status.toLowerCase() === "seeding"
                                   ? "badge-success"
-                                  : item.status?.toLowerCase() === "downloading"
+                                  : item.status.toLowerCase() === "downloading"
                                     ? "badge-primary"
-                                    : item.status?.toLowerCase() === "paused" ||
-                                        item.status?.toLowerCase() === "stopped"
+                                    : item.status.toLowerCase() === "paused" ||
+                                        item.status.toLowerCase() === "stopped"
                                       ? "badge-warning"
                                       : "badge-secondary"
                               }`}
@@ -1757,8 +1757,8 @@ export default function DownloadClientTorrents() {
                               </button>
                             )}
 
-                            {item.status?.toLowerCase() === "paused" ||
-                            item.status?.toLowerCase() === "stopped" ? (
+                            {item.status.toLowerCase() === "paused" ||
+                            item.status.toLowerCase() === "stopped" ? (
                               <button
                                 className="btn btn-outline"
                                 style={{
