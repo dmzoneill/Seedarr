@@ -169,6 +169,7 @@ const ta = {
     title: "டொரண்டுகள்",
     all: "அனைத்தும்",
     seeding: "சீடிங்",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "பதிவிறக்குகிறது",
     paused: "இடைநிறுத்தப்பட்டது",
     completed: "முடிந்தது",

@@ -169,6 +169,7 @@ const te = {
     title: "టొరెంట్లు",
     all: "అన్నీ",
     seeding: "సీడింగ్",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "డౌన్‌లోడ్ అవుతోంది",
     paused: "పాజ్ చేయబడింది",
     completed: "పూర్తయింది",

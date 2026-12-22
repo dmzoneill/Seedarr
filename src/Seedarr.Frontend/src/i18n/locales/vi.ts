@@ -169,6 +169,7 @@ const vi = {
     title: "Torrent",
     all: "Tất cả",
     seeding: "Đang seed",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "Đang tải",
     paused: "Tạm dừng",
     completed: "Hoàn tất",

@@ -169,6 +169,7 @@ const pt = {
     title: "Torrents",
     all: "Todos",
     seeding: "Semeando",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "Baixando",
     paused: "Pausado",
     completed: "Concluído",

@@ -169,6 +169,7 @@ const it = {
     title: "Torrent",
     all: "Tutti",
     seeding: "In condivisione",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "In download",
     paused: "In pausa",
     completed: "Completato",

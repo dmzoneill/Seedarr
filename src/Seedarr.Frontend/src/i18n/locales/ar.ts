@@ -169,6 +169,7 @@ const ar = {
     title: "التورنت",
     all: "الكل",
     seeding: "جاري البذر",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "جاري التنزيل",
     paused: "متوقف مؤقتاً",
     completed: "مكتمل",

@@ -169,6 +169,7 @@ const zhCN = {
     title: "种子管理",
     all: "全部",
     seeding: "做种中",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "下载中",
     paused: "已暂停",
     completed: "已完成",

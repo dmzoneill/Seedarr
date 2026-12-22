@@ -1126,6 +1126,12 @@ body {
   color: var(--success);
 }
 
+.badge-perpetual {
+  background-color: rgba(168, 85, 247, 0.18);
+  color: #c084fc;
+  border: 1px solid rgba(192, 132, 252, 0.35);
+}
+
 .badge-stopped {
   background-color: var(--muted-bg);
   color: var(--text-muted);

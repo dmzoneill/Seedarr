@@ -169,6 +169,7 @@ const tr = {
     title: "Torrentler",
     all: "Tümü",
     seeding: "Gönderiliyor",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "İndiriliyor",
     paused: "Duraklatıldı",
     completed: "Tamamlandı",

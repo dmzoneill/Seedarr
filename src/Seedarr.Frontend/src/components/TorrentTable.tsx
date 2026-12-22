@@ -300,6 +300,7 @@ export const TorrentStatusCell: React.FC<{
   fallbackUploadSpeed?: number;
   fallbackEta?: number;
   isVpnPaused?: boolean;
+  perpetualDownload?: boolean;
 }> = React.memo(
   ({
     torrentId,
@@ -309,6 +310,7 @@ export const TorrentStatusCell: React.FC<{
     fallbackUploadSpeed = 0,
     fallbackEta,
     isVpnPaused = false,
+    perpetualDownload = false,
   }) => {
     const { t } = useTranslation();
     const rawStatus = useTorrentStore((state) =>
@@ -333,8 +335,10 @@ export const TorrentStatusCell: React.FC<{
 
     const pct = Math.min((progress ?? 0) * 100, 100);
     const st = (rawStatus || "idle").toLowerCase();
+    const isPerpetual = perpetualDownload && st === "seeding";
     const etaStr = eta != null ? formatEta(eta) : "∞";
-    const ariaLabel = `${rawStatus}: ${pct.toFixed(1)}% complete, Down: ${formatSpeed(downloadSpeed)}, Up: ${formatSpeed(uploadSpeed)}, ETA: ${etaStr}`;
+    const displayStatus = isPerpetual ? "Perpetual Download" : rawStatus;
+    const ariaLabel = `${displayStatus}: ${pct.toFixed(1)}% complete, Down: ${formatSpeed(downloadSpeed)}, Up: ${formatSpeed(uploadSpeed)}, ETA: ${etaStr}`;
 
     if (isVpnPaused) {
       return (
@@ -368,7 +372,7 @@ export const TorrentStatusCell: React.FC<{
 
     return (
       <span
-        className={`badge badge-${st}`}
+        className={`badge ${isPerpetual ? "badge-perpetual" : `badge-${st}`}`}
         aria-label={ariaLabel}
         style={{
           fontWeight: 600,
@@ -377,7 +381,13 @@ export const TorrentStatusCell: React.FC<{
           textTransform: "capitalize",
         }}
       >
-        {statusLabel}
+        {isPerpetual
+          ? t(
+              "torrents.perpetualDownload",
+              undefined,
+              "♾️ Perpetual Download",
+            )
+          : statusLabel}
       </span>
     );
   },
@@ -714,6 +724,7 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
             fallbackUploadSpeed={t.uploadSpeed}
             fallbackEta={t.eta}
             isVpnPaused={t.isVpnPaused}
+            perpetualDownload={t.perpetualDownload}
           />
         );
 

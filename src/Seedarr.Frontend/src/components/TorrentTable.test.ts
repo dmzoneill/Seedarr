@@ -4,7 +4,11 @@ import React from "react";
 (globalThis as unknown as { React: typeof React }).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import TorrentTable, { TorrentNameCell, TorrentProgressCell } from "./TorrentTable";
+import TorrentTable, {
+  TorrentNameCell,
+  TorrentProgressCell,
+  TorrentStatusCell,
+} from "./TorrentTable";
 import TorrentGrid from "./TorrentGrid";
 import type { DownloadHistoryEntry, Torrent } from "../api/types";
 
@@ -317,6 +321,21 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
     );
     assert.ok(gridHtml.includes("∞ (0.17)"));
     assert.ok(gridHtml.includes("perpetual download"));
+    assert.ok(gridHtml.includes("♾️ Perpetual Download"));
+
+    const statusHtml = renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: qc },
+        React.createElement(TorrentStatusCell, {
+          torrentId: torrent.id,
+          fallbackStatus: torrent.status,
+          fallbackProgress: torrent.progress,
+          perpetualDownload: torrent.perpetualDownload,
+        }),
+      ),
+    );
+    assert.ok(statusHtml.includes("♾️ Perpetual Download"));
   });
 
   void it('renders grid cards with role="button", tabIndex=0, and aria-selected', () => {

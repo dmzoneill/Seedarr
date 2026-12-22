@@ -169,6 +169,7 @@ const id = {
     title: "Torrent",
     all: "Semua",
     seeding: "Seeding",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "Mengunduh",
     paused: "Dijeda",
     completed: "Selesai",

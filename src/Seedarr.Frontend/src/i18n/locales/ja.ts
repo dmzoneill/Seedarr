@@ -169,6 +169,7 @@ const ja = {
     title: "トレント一覧",
     all: "すべて",
     seeding: "シード中",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "ダウンロード中",
     paused: "一時停止中",
     completed: "完了",

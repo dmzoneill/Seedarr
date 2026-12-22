@@ -169,6 +169,7 @@ const ur = {
     title: "ٹورینٹس",
     all: "تمام",
     seeding: "سیڈنگ",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "ڈاؤن لوڈ ہو رہا ہے",
     paused: "روک دیا گیا",
     completed: "مکمل",

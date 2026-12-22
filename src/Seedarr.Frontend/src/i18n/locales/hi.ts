@@ -169,6 +169,7 @@ const hi = {
     title: "टोरेंट",
     all: "सभी",
     seeding: "सीडिंग",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "डाउनलोडिंग",
     paused: "रोका गया",
     completed: "पूर्ण",

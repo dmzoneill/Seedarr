@@ -169,6 +169,7 @@ const mr = {
     title: "टॉरेंट",
     all: "सर्व",
     seeding: "सीडिंग",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "डाउनलोड होत आहे",
     paused: "थांबवले",
     completed: "पूर्ण झाले",

@@ -169,6 +169,7 @@ const bn = {
     title: "টরেন্ট",
     all: "সমস্ত",
     seeding: "সিড হচ্ছে",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "ডাউনলোড হচ্ছে",
     paused: "স্থগিত",
     completed: "সম্পন্ন",

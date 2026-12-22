@@ -169,6 +169,7 @@ const ko = {
     title: "토렌트",
     all: "전체",
     seeding: "시딩 중",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "다운로드 중",
     paused: "일시 중지됨",
     completed: "완료됨",

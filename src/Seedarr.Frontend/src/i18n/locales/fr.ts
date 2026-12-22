@@ -169,6 +169,7 @@ const fr = {
     title: "Torrents",
     all: "Tous",
     seeding: "En partage",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "Téléchargement",
     paused: "En pause",
     completed: "Terminé",

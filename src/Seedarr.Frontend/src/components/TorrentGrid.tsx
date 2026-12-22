@@ -370,7 +370,8 @@ function TorrentGrid({
         const isSelected =
           selectedTorrentId === torrent.id ||
           (selectedIds?.has(torrent.id) ?? false);
-        const isSeeding = torrent.status === "Seeding";
+        const isSeeding = torrent.status.toLowerCase() === "seeding";
+        const isPerpetual = torrent.perpetualDownload && isSeeding;
         const pct = Math.min((torrent.progress) * 100, 100);
         const progressLabel = torrent.perpetualDownload ? "∞" : `${pct.toFixed(1)}%`;
         const progressAriaLabel = torrent.perpetualDownload
@@ -653,14 +654,16 @@ function TorrentGrid({
                   className={
                     torrent.isVpnPaused
                       ? "badge badge-vpn-paused"
-                      : `badge badge-${torrent.status.toLowerCase()}`
+                      : isPerpetual
+                        ? "badge badge-perpetual"
+                        : `badge badge-${torrent.status.toLowerCase()}`
                   }
                   style={{
                     fontSize: "0.68rem",
                     padding: "0.15rem 0.45rem",
                     borderRadius: "3px",
                   }}
-                  aria-label={`${torrent.status}: ${progressAriaLabel}, Down: ${formatSpeed(torrent.downloadSpeed)}, Up: ${formatSpeed(torrent.uploadSpeed)}, ETA: ${formatEta(torrent.eta)}`}
+                  aria-label={`${isPerpetual ? "Perpetual Download" : torrent.status}: ${progressAriaLabel}, Down: ${formatSpeed(torrent.downloadSpeed)}, Up: ${formatSpeed(torrent.uploadSpeed)}, ETA: ${formatEta(torrent.eta)}`}
                 >
                   {torrent.isVpnPaused
                     ? t(
@@ -668,13 +671,19 @@ function TorrentGrid({
                         undefined,
                         "Paused (VPN Kill Switch)",
                       )
-                    : t(
-                        `torrents.${torrent.status.toLowerCase()}`,
-                        undefined,
-                        torrent.status === "QueuedForChecking"
-                          ? "Queued for Recheck"
-                          : torrent.status,
-                      )}
+                    : isPerpetual
+                      ? t(
+                          "torrents.perpetualDownload",
+                          undefined,
+                          "♾️ Perpetual Download",
+                        )
+                      : t(
+                          `torrents.${torrent.status.toLowerCase()}`,
+                          undefined,
+                          torrent.status === "QueuedForChecking"
+                            ? "Queued for Recheck"
+                            : torrent.status,
+                        )}
                 </span>
               </div>
             </div>

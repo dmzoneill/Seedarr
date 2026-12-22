@@ -169,6 +169,7 @@ const ru = {
     title: "Торренты",
     all: "Все",
     seeding: "Раздача",
+    perpetualDownload: "♾️ Perpetual Download",
     downloading: "Загрузка",
     paused: "Приостановлено",
     completed: "Завершено",

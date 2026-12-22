@@ -11,7 +11,11 @@ export function StatusTab({ torrent }: { torrent: Torrent }) {
   const rows: [string, string][] = [
     [
       "Status",
-      torrent.isVpnPaused ? "Paused (VPN Kill Switch)" : torrent.status,
+      torrent.isVpnPaused
+        ? "Paused (VPN Kill Switch)"
+        : torrent.perpetualDownload && torrent.status.toLowerCase() === "seeding"
+          ? "♾️ Perpetual Download"
+          : torrent.status,
     ],
     [
       "Progress",
