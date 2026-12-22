@@ -207,8 +207,15 @@ export const TorrentProgressCell: React.FC<{
   fallbackProgress?: number;
   fallbackStatus?: string;
   fallbackRatio?: number;
+  perpetualDownload?: boolean;
 }> = React.memo(
-  ({ torrentId, fallbackProgress = 0, fallbackStatus, fallbackRatio = 0 }) => {
+  ({
+    torrentId,
+    fallbackProgress = 0,
+    fallbackStatus,
+    fallbackRatio = 0,
+    perpetualDownload = false,
+  }) => {
     const progress = useTorrentStore(
       (state) => state.telemetry[torrentId]?.progress ?? fallbackProgress,
     );
@@ -224,6 +231,10 @@ export const TorrentProgressCell: React.FC<{
 
     const rawPct = Math.min(100, Math.max(0, progress * 100));
     const isChecking = (status || "").toLowerCase() === "checking";
+    const progressLabel = perpetualDownload ? "∞" : `${rawPct.toFixed(1)}%`;
+    const progressAriaLabel = perpetualDownload
+      ? "perpetual download"
+      : `${rawPct.toFixed(1)}% downloaded`;
 
     return (
       <div
@@ -232,7 +243,7 @@ export const TorrentProgressCell: React.FC<{
         aria-valuenow={Math.round(rawPct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuetext={`${rawPct.toFixed(1)}% downloaded, ratio ${formatRatio(ratio)}`}
+        aria-valuetext={`${progressAriaLabel}, ratio ${formatRatio(ratio)}`}
         style={{
           display: "flex",
           alignItems: "center",
@@ -273,7 +284,7 @@ export const TorrentProgressCell: React.FC<{
             color: isChecking ? "var(--accent, #c8a84e)" : undefined,
           }}
         >
-          {rawPct.toFixed(1)}%
+          {progressLabel}
         </span>
       </div>
     );
@@ -713,6 +724,7 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
             fallbackProgress={t.progress}
             fallbackStatus={t.status}
             fallbackRatio={t.ratio}
+            perpetualDownload={t.perpetualDownload}
           />
         );
 

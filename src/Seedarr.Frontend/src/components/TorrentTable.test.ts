@@ -4,7 +4,7 @@ import React from "react";
 (globalThis as unknown as { React: typeof React }).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import TorrentTable, { TorrentNameCell } from "./TorrentTable";
+import TorrentTable, { TorrentNameCell, TorrentProgressCell } from "./TorrentTable";
 import TorrentGrid from "./TorrentGrid";
 import type { DownloadHistoryEntry, Torrent } from "../api/types";
 
@@ -284,6 +284,41 @@ void describe("TorrentTable Accessibility (Issue #349)", () => {
 });
 
 void describe("TorrentGrid Accessibility (Issue #349)", () => {
+  void it("shows an infinity symbol for perpetual download progress", () => {
+    const torrent = createMockTorrent({
+      perpetualDownload: true,
+      progress: 1,
+    });
+    const qc = createQueryClient([torrent]);
+
+    const tableHtml = renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: qc },
+        React.createElement(TorrentProgressCell, {
+          torrentId: torrent.id,
+          fallbackProgress: torrent.progress,
+          fallbackStatus: torrent.status,
+          fallbackRatio: torrent.ratio,
+          perpetualDownload: torrent.perpetualDownload,
+        }),
+      ),
+    );
+    assert.ok(tableHtml.includes(">∞</span>"));
+    assert.ok(tableHtml.includes("perpetual download"));
+    assert.ok(!tableHtml.includes("100.0% downloaded"));
+
+    const gridHtml = renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: qc },
+        React.createElement(TorrentGrid, { torrents: [torrent] }),
+      ),
+    );
+    assert.ok(gridHtml.includes("∞ (0.17)"));
+    assert.ok(gridHtml.includes("perpetual download"));
+  });
+
   void it('renders grid cards with role="button", tabIndex=0, and aria-selected', () => {
     const torrent1 = createMockTorrent({
       id: 1,

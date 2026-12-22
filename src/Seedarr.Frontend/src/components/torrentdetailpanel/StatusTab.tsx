@@ -13,7 +13,10 @@ export function StatusTab({ torrent }: { torrent: Torrent }) {
       "Status",
       torrent.isVpnPaused ? "Paused (VPN Kill Switch)" : torrent.status,
     ],
-    ["Progress", `${(torrent.progress * 100).toFixed(1)}%`],
+    [
+      "Progress",
+      torrent.perpetualDownload ? "∞" : `${(torrent.progress * 100).toFixed(1)}%`,
+    ],
     ["Uploaded", formatBytes(torrent.uploaded)],
     ["Downloaded", formatBytes(torrent.downloaded)],
     ["Ratio", formatRatio(torrent.ratio)],

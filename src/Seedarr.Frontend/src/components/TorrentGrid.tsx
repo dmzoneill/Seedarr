@@ -372,6 +372,10 @@ function TorrentGrid({
           (selectedIds?.has(torrent.id) ?? false);
         const isSeeding = torrent.status === "Seeding";
         const pct = Math.min((torrent.progress) * 100, 100);
+        const progressLabel = torrent.perpetualDownload ? "∞" : `${pct.toFixed(1)}%`;
+        const progressAriaLabel = torrent.perpetualDownload
+          ? "perpetual download"
+          : `${pct.toFixed(1)}% complete`;
         const arrLink = getMediaDeepLink(
           {
             source: torrent.source,
@@ -656,7 +660,7 @@ function TorrentGrid({
                     padding: "0.15rem 0.45rem",
                     borderRadius: "3px",
                   }}
-                  aria-label={`${torrent.status}: ${pct.toFixed(1)}% complete, Down: ${formatSpeed(torrent.downloadSpeed)}, Up: ${formatSpeed(torrent.uploadSpeed)}, ETA: ${formatEta(torrent.eta)}`}
+                  aria-label={`${torrent.status}: ${progressAriaLabel}, Down: ${formatSpeed(torrent.downloadSpeed)}, Up: ${formatSpeed(torrent.uploadSpeed)}, ETA: ${formatEta(torrent.eta)}`}
                 >
                   {torrent.isVpnPaused
                     ? t(
@@ -747,14 +751,14 @@ function TorrentGrid({
                 aria-valuenow={Math.round(pct)}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuetext={`${pct.toFixed(1)}% downloaded, ratio ${formatRatio(torrent.ratio)}`}
+                aria-valuetext={`${progressAriaLabel}, ratio ${formatRatio(torrent.ratio)}`}
               >
                 <div
                   className="torrent-progress-fill"
                   style={{ width: `${pct}%` }}
                 />
                 <span className="torrent-progress-text">
-                  {pct.toFixed(1)}% ({formatRatio(torrent.ratio)})
+                  {progressLabel} ({formatRatio(torrent.ratio)})
                 </span>
               </div>
 
