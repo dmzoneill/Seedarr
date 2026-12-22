@@ -104,7 +104,7 @@ public class StopPolicy : IStopPolicy
         {
             return policyTags.All(tag =>
             {
-                var ratioRequired = tag.MinSeedRatio.HasValue && tag.MinSeedRatio.Value > 0;
+                var ratioRequired = !torrent.PerpetualDownload && tag.MinSeedRatio.HasValue && tag.MinSeedRatio.Value > 0;
                 var timeRequired = tag.MinSeedTimeSeconds.HasValue && tag.MinSeedTimeSeconds.Value > 0;
 
                 if (ratioRequired && timeRequired)
@@ -122,7 +122,7 @@ public class StopPolicy : IStopPolicy
             });
         }
 
-        if (torrent.RatioLimit.HasValue && torrent.RatioLimit.Value > 0 && torrent.Ratio >= torrent.RatioLimit.Value)
+        if (!torrent.PerpetualDownload && torrent.RatioLimit.HasValue && torrent.RatioLimit.Value > 0 && torrent.Ratio >= torrent.RatioLimit.Value)
         {
             return true;
         }
@@ -133,7 +133,7 @@ public class StopPolicy : IStopPolicy
         }
 
         var isUnlimitedRatio = torrent.RatioLimit.HasValue && torrent.RatioLimit.Value < 0;
-        if (!isUnlimitedRatio)
+        if (!torrent.PerpetualDownload && !isUnlimitedRatio)
         {
             var effectiveGlobalRatio = globalRatioLimit ?? _configService?.GlobalSeedRatioLimit ?? 0;
             if (effectiveGlobalRatio > 0 && torrent.Ratio >= effectiveGlobalRatio)

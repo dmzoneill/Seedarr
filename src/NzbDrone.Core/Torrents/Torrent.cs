@@ -57,6 +57,8 @@ public class Torrent : ModelBase
     public int? SeedingTimeLimit { get; set; }
     public bool IsVpnPaused { get; set; }
     public int? DownloadClientId { get; set; }
+    public bool PerpetualDownload { get; set; }
+    public long? SimulatedDownloadSpeed { get; set; }
 
     [Ignore]
     public bool IsSimulated { get; set; }
@@ -183,6 +185,9 @@ public class Torrent : ModelBase
         {
             SeedingTimeLimit = updates.SeedingTimeLimit;
         }
+
+        PerpetualDownload = updates.PerpetualDownload;
+        SimulatedDownloadSpeed = updates.SimulatedDownloadSpeed;
 
         if (!string.IsNullOrWhiteSpace(updates.TrackerUrl))
         {

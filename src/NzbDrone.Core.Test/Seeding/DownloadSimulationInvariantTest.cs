@@ -306,6 +306,22 @@ public class DownloadSimulationInvariantTest
         }
     }
 
+    [Test]
+    public void Perpetual_download_adds_residual_bytes_at_override_speed_without_losing_completion()
+    {
+        var policy = CreatePolicy();
+        var torrent = IncompleteSeeder(1, 10_000_000, 10_000_000);
+        torrent.PerpetualDownload = true;
+        torrent.SimulatedDownloadSpeed = 2_000;
+        torrent.Progress = 1.0;
+
+        policy.ProcessSeeding(new List<Torrent> { torrent }, Cap(10_000_000), TimeSpan.FromSeconds(1));
+
+        Assert.That(torrent.Downloaded, Is.EqualTo(10_002_000));
+        Assert.That(torrent.Progress, Is.EqualTo(1.0));
+        Assert.That(torrent.DownloadSpeed, Is.EqualTo(2_000));
+    }
+
     private static SpeedPolicy CreatePolicy(
         ITagService tags = null,
         ICategoryService categories = null,

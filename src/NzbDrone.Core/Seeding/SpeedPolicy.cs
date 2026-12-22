@@ -511,7 +511,7 @@ public class SpeedPolicy : ISpeedPolicy,
             if (!torrent.ForceCompleted &&
                 torrent.Progress > 0.0 &&
                 torrent.Downloaded > 0 &&
-                torrent.Progress < 1.0 &&
+                (torrent.Progress < 1.0 || torrent.PerpetualDownload) &&
                 torrent.TotalSize > 0)
             {
                 incomplete.Add(i);
@@ -768,6 +768,10 @@ public class SpeedPolicy : ISpeedPolicy,
         {
             var torrent = torrents[indices[j]];
             var bytesPerSecond = j < rates.Length ? rates[j] : 0L;
+            if (torrent.PerpetualDownload && torrent.SimulatedDownloadSpeed.HasValue && torrent.SimulatedDownloadSpeed.Value >= 0)
+            {
+                bytesPerSecond = torrent.SimulatedDownloadSpeed.Value;
+            }
             if (bytesPerSecond < 0)
             {
                 bytesPerSecond = 0;
@@ -817,7 +821,7 @@ public class SpeedPolicy : ISpeedPolicy,
                 }
             }
 
-            var room = RemainingSelectedBytes(torrent);
+            var room = torrent.PerpetualDownload ? -1 : RemainingSelectedBytes(torrent);
             if (room >= 0 && bytesThisTick > room)
             {
                 bytesThisTick = room;
@@ -845,6 +849,10 @@ public class SpeedPolicy : ISpeedPolicy,
             applied += bytesThisTick;
             torrent.DownloadSpeed = appliedRates[j];
             UpdateDownloadProgress(torrent);
+            if (torrent.PerpetualDownload)
+            {
+                torrent.Progress = 1.0;
+            }
             torrent.UpdateRatio();
 
             if (checkThreshold)

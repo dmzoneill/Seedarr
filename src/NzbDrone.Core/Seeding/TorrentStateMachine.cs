@@ -95,6 +95,10 @@ public class TorrentStateMachine : ITorrentStateMachine
         for (var i = seedingTorrents.Count - 1; i >= 0; i--)
         {
             var torrent = seedingTorrents[i];
+            if (torrent.PerpetualDownload)
+            {
+                continue;
+            }
             if (_hnrPolicyGate != null && !_hnrPolicyGate.CanStop(torrent))
             {
                 continue;

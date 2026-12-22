@@ -505,6 +505,8 @@ UPDATE ""{_table}"" SET
     ""Threshold"" = @Threshold,
     ""RatioLimit"" = @RatioLimit,
     ""SeedingTimeLimit"" = @SeedingTimeLimit,
+    ""PerpetualDownload"" = @PerpetualDownload,
+    ""SimulatedDownloadSpeed"" = @SimulatedDownloadSpeed,
     ""TrackerUrl"" = @TrackerUrl,
     ""ForceCompleted"" = @ForceCompleted,
     ""Progress"" = @Progress,
