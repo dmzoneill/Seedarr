@@ -4,10 +4,24 @@ import { Torrent } from "../api/types";
 import {
   clearPieceBitInPlace,
   decodeBase64Bitfield,
+  mergeBitfields,
   setPieceBitInPlace,
   setPieceBitsInPlace,
   setPieceRangesInPlace,
 } from "../utils/pieceMapUtils";
+
+function getById<T>(record: Record<number, T>, id: number): T | undefined {
+  const key = String(id);
+  const entry = Object.entries(record).find(([k]) => k === key);
+  return entry ? entry[1] : undefined;
+}
+
+function omitById<T>(record: Record<number, T>, id: number): Record<number, T> {
+  const key = String(id);
+  return Object.fromEntries(
+    Object.entries(record).filter(([k]) => k !== key),
+  ) as Record<number, T>;
+}
 
 export interface TorrentTelemetry {
   uploadSpeed?: number;
@@ -91,7 +105,7 @@ export const useTorrentStore = create<TorrentStoreState>((set) => ({
   telemetry: {},
   pieceMaps: {},
   updatePieceMap: (torrentId, data) => { set((state) => {
-      const prevData = state.pieceMaps[torrentId];
+      const prevData = getById(state.pieceMaps, torrentId);
       const prevVersion = prevData?.version ?? 0;
       const pieceIndices =
         data?.pieceIndices ??
@@ -140,16 +154,14 @@ export const useTorrentStore = create<TorrentStoreState>((set) => ({
       // Determine required max piece index from data
       let maxIdx = -1;
       if (Array.isArray(data?.ranges)) {
-        for (let i = 0; i < data.ranges.length; i++) {
-          const r = data.ranges[i];
+        for (const r of data.ranges) {
           if (Array.isArray(r) && r.length >= 2 && r[1] > maxIdx) {
             maxIdx = r[1];
           }
         }
       }
       if (Array.isArray(pieceIndices)) {
-        for (let i = 0; i < pieceIndices.length; i++) {
-          const idx = pieceIndices[i];
+        for (const idx of pieceIndices) {
           if (typeof idx === "number" && idx > maxIdx) {
             maxIdx = idx;
           }
@@ -175,24 +187,10 @@ export const useTorrentStore = create<TorrentStoreState>((set) => ({
       if (typeof data?.bitfield === "string" && data.bitfield.length > 0) {
         const decoded = decodeBase64Bitfield(data.bitfield);
         if (decoded) {
-          if (bitfield.length < decoded.length) {
-            const newBuf = new Uint8Array(decoded.length);
-            newBuf.set(bitfield);
-            bitfield = newBuf;
-          }
-          for (let i = 0; i < decoded.length; i++) {
-            bitfield[i] |= decoded[i];
-          }
+          bitfield = mergeBitfields(bitfield, decoded);
         }
       } else if (data?.bitfield instanceof Uint8Array) {
-        if (bitfield.length < data.bitfield.length) {
-          const newBuf = new Uint8Array(data.bitfield.length);
-          newBuf.set(bitfield);
-          bitfield = newBuf;
-        }
-        for (let i = 0; i < data.bitfield.length; i++) {
-          bitfield[i] |= data.bitfield[i];
-        }
+        bitfield = mergeBitfields(bitfield, data.bitfield);
       }
 
       if (Array.isArray(data?.ranges) && data.ranges.length > 0) {
@@ -256,10 +254,8 @@ export const useTorrentStore = create<TorrentStoreState>((set) => ({
     }); },
   clearTelemetry: () => { set({ telemetry: {} }); },
   clearTorrentTelemetry: (id) => { set((state) => {
-      if (!state.telemetry[id]) return state;
-      const nextTelemetry = { ...state.telemetry };
-      delete nextTelemetry[id];
-      return { telemetry: nextTelemetry };
+      if (!getById(state.telemetry, id)) return state;
+      return { telemetry: omitById(state.telemetry, id) };
     }); },
   purgeStaleTelemetry: (maxAgeMs = 5000) => { set((state) => {
       const now = Date.now();
@@ -296,12 +292,9 @@ export const useTorrentStore = create<TorrentStoreState>((set) => ({
   removeTorrent: (id: number) => { set((state) => {
       const nextSelected = new Set(state.selectedIds);
       nextSelected.delete(id);
-      const nextTelemetry = { ...state.telemetry };
-      delete nextTelemetry[id];
-      const nextPieceMaps = { ...state.pieceMaps };
-      delete nextPieceMaps[id];
-      const nextOptimistic = { ...state.optimisticUpdates };
-      delete nextOptimistic[id];
+      const nextTelemetry = omitById(state.telemetry, id);
+      const nextPieceMaps = omitById(state.pieceMaps, id);
+      const nextOptimistic = omitById(state.optimisticUpdates, id);
       return {
         selectedIds: nextSelected,
         selectedTorrentId:
@@ -315,15 +308,13 @@ export const useTorrentStore = create<TorrentStoreState>((set) => ({
   updateTorrentOptimistic: (id, partial) => { set((state) => ({
       optimisticUpdates: {
         ...state.optimisticUpdates,
-        [id]: { ...(state.optimisticUpdates[id] || {}), ...partial },
+        [id]: { ...(getById(state.optimisticUpdates, id) || {}), ...partial },
       },
     })); },
   clearOptimisticUpdates: (id) => { set((state) => {
       if (id !== undefined) {
-        if (!state.optimisticUpdates[id]) return state;
-        const next = { ...state.optimisticUpdates };
-        delete next[id];
-        return { optimisticUpdates: next };
+        if (!getById(state.optimisticUpdates, id)) return state;
+        return { optimisticUpdates: omitById(state.optimisticUpdates, id) };
       }
       if (Object.keys(state.optimisticUpdates).length === 0) return state;
       return { optimisticUpdates: {} };
