@@ -235,6 +235,7 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
       historyRef.current = [...historyRef.current, nextSample].slice(-MAX_SAMPLES);
       animatedRef.current = nextSample.upload > 0 || nextSample.download > 0;
       dirtyRef.current = true;
+      ensureAnimationLoop();
     }, [effective.download, effective.upload]);
 
     useEffect(() => {

@@ -49,6 +49,7 @@ import AddTorrentModal from "./AddTorrentModal";
 import DeleteTorrentModal from "./DeleteTorrentModal";
 import TrackerFavicon from "./TrackerFavicon";
 import MediaArtwork from "./MediaArtwork";
+import { TorrentBandwidthSparkline } from "./TorrentBandwidthSparkline";
 import type { Torrent, DownloadHistoryEntry, ArrConnection } from "../api/types";
 import {
   ALL_COLUMNS,
@@ -900,6 +901,17 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
       case "sessionDownloaded":
         return <span>{formatBytes(t.sessionDownloaded)}</span>;
 
+      case "activity":
+        return (
+          <TorrentBandwidthSparkline
+            torrentId={t.id}
+            fallbackUploadSpeed={t.uploadSpeed}
+            fallbackDownloadSpeed={t.downloadSpeed}
+            ariaLabel={`Activity for ${t.name}`}
+            style={{ width: 112, height: 28, marginLeft: "auto" }}
+          />
+        );
+
       default:
         return <span>{String((t as unknown as Record<string, unknown>)[columnKey] ?? "-")}</span>;
     }
@@ -1049,6 +1061,7 @@ export const TorrentTableRow = React.memo<TorrentTableRowProps>(
             className={col.key === "#" ? "torrent-table-index" : undefined}
             style={{
               padding: "0.55rem 0.75rem",
+              textAlign: col.key === "activity" ? "right" : undefined,
               whiteSpace: col.key === "name" ? "normal" : "nowrap",
               overflow: col.key === "name" ? "hidden" : undefined,
             }}
