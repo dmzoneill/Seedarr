@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.43](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.43) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve xss/no-mixed-html findings in useFocusTrap and SpeedGraph tests and run them in CI (#1505)
+
 ## [v3.0.42](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.42) - 2026-12-22
 
 ### 🐛 Bug Fixes
