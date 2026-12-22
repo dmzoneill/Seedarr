@@ -17,6 +17,8 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
   const [superSeeding, setSuperSeeding] = useState(torrent.superSeeding);
   const [forceStart, setForceStart] = useState(torrent.forceStart);
   const [label, setLabel] = useState(torrent.label ?? "");
+  const [perpetualDownload, setPerpetualDownload] = useState(torrent.perpetualDownload ?? false);
+  const [simulatedDownloadSpeed, setSimulatedDownloadSpeed] = useState(torrent.simulatedDownloadSpeed ?? 0);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
@@ -27,6 +29,8 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
     setSuperSeeding(torrent.superSeeding);
     setForceStart(torrent.forceStart);
     setLabel(torrent.label ?? "");
+    setPerpetualDownload(torrent.perpetualDownload ?? false);
+    setSimulatedDownloadSpeed(torrent.simulatedDownloadSpeed ?? 0);
   }, [torrent, dirty]);
 
   const handleSave = () => {
@@ -47,6 +51,8 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
         superSeeding,
         forceStart,
         label: label || null,
+        perpetualDownload,
+        simulatedDownloadSpeed: simulatedDownloadSpeed > 0 ? simulatedDownloadSpeed : null,
       },
       { onSuccess: () => { setDirty(false); } },
     );
@@ -62,6 +68,23 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
   return (
     <div className="card">
       <h3>Options</h3>
+      <div className="form-group">
+        <label htmlFor="popt-perpetual-download" className="form-label">
+          Perpetual Download
+          <span className="form-hint">Continue simulated downloading after completion</span>
+        </label>
+        <label htmlFor="popt-perpetual-download" className="toggle-switch" aria-label="Perpetual Download">
+          <input id="popt-perpetual-download" type="checkbox" checked={perpetualDownload} onChange={(e) => { mark(setPerpetualDownload)(e.target.checked); }} />
+          <span className="toggle-slider" />
+        </label>
+      </div>
+      <div className="form-group">
+        <label htmlFor="popt-simulated-download-speed" className="form-label">
+          Simulated Download Override
+          <span className="form-hint">Bytes per second, 0 = automatic</span>
+        </label>
+        <input id="popt-simulated-download-speed" type="number" className="form-input" value={simulatedDownloadSpeed} onChange={(e) => { mark(setSimulatedDownloadSpeed)(Number.parseInt(e.target.value, 10) || 0); }} min={0} />
+      </div>
       <div className="form-group">
         <label htmlFor="popt-priority" className="form-label">
           Priority

@@ -42,6 +42,8 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
   const [sessionDownloaded, setSessionDownloaded] = useState(
     torrent.sessionDownloaded,
   );
+  const [perpetualDownload, setPerpetualDownload] = useState(torrent.perpetualDownload ?? false);
+  const [simulatedDownloadSpeed, setSimulatedDownloadSpeed] = useState(torrent.simulatedDownloadSpeed ?? 0);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {
@@ -65,6 +67,8 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
     setDownloaded(torrent.downloaded);
     setSessionUploaded(torrent.sessionUploaded);
     setSessionDownloaded(torrent.sessionDownloaded);
+    setPerpetualDownload(torrent.perpetualDownload ?? false);
+    setSimulatedDownloadSpeed(torrent.simulatedDownloadSpeed ?? 0);
   }, [torrent, dirty]);
 
   const handleSave = () => {
@@ -98,6 +102,8 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
         downloaded,
         sessionUploaded,
         sessionDownloaded,
+        perpetualDownload,
+        simulatedDownloadSpeed: simulatedDownloadSpeed > 0 ? simulatedDownloadSpeed : null,
       },
       { onSuccess: () => { setDirty(false); } },
     );
@@ -254,6 +260,17 @@ export function OptionsTab({ torrent }: { torrent: Torrent }) {
 
       <div className="options-section-title">Simulation</div>
       <div className="options-grid">
+        <div className="form-group form-group-inline">
+          <label htmlFor="opt-perpetual-download" className="form-label">Perpetual Download</label>
+          <label htmlFor="opt-perpetual-download" className="toggle-switch" aria-label="Perpetual Download">
+            <input id="opt-perpetual-download" type="checkbox" checked={perpetualDownload} onChange={(e) => { mark(setPerpetualDownload)(e.target.checked); }} />
+            <span className="toggle-slider" />
+          </label>
+        </div>
+        <div className="form-group form-group-inline">
+          <label htmlFor="opt-simulated-download-speed" className="form-label">Simulated Download Override (B/s)</label>
+          <input id="opt-simulated-download-speed" type="number" className="form-input" value={simulatedDownloadSpeed} onChange={numChange(setSimulatedDownloadSpeed)} min={0} />
+        </div>
         <div className="form-group form-group-inline">
           <label htmlFor="opt-announce-interval" className="form-label">Announce Interval (s)</label>
           <input

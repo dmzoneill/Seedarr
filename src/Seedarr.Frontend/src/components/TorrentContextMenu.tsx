@@ -679,6 +679,49 @@ function TorrentContextMenu({
                   )}
                 </div>
 
+                {/* Download Simulation submenu */}
+                <div
+                  className="context-menu-item context-menu-submenu-trigger"
+                  onMouseEnter={() => { setOpenSubmenu("download-simulation"); }}
+                  onMouseLeave={() => { setOpenSubmenu(null); }}
+                >
+                  Download Simulation{countSuffix} ▶
+                  {openSubmenu === "download-simulation" && (
+                    <div className="context-menu context-menu-submenu">
+                      <button className="context-menu-item" onClick={() => {
+                        setPromptConfig({
+                          title: `Configure Simulated Download${countSuffix}`,
+                          description: "Enter override speed in bytes per second (0 for automatic):",
+                          initialValue: !isMulti ? ct?.simulatedDownloadSpeed || 0 : 0,
+                          inputType: "number",
+                          min: 0,
+                          suffix: "B/s",
+                          onConfirm: (value) => {
+                            const speed = Number.parseInt(value, 10);
+                            if (!Number.isNaN(speed) && speed >= 0) {
+                              handleUpdateAll((t) => ({ ...t, simulatedDownloadSpeed: speed > 0 ? speed : null }));
+                            }
+                          },
+                        });
+                      }}>Configure Override...{countSuffix}</button>
+                      {!isMulti && ct && (
+                        <button className="context-menu-item" onClick={() => { navigate(`/torrents/${ct.id}`); onClose(); }}>
+                          Open Details
+                        </button>
+                      )}
+                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => ({ ...t, perpetualDownload: true })); }}>
+                        Enable Perpetual Mode{countSuffix}
+                      </button>
+                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => ({ ...t, perpetualDownload: false })); }}>
+                        Disable Perpetual Mode{countSuffix}
+                      </button>
+                      <button className="context-menu-item" onClick={() => { handleUpdateAll((t) => ({ ...t, perpetualDownload: false, simulatedDownloadSpeed: null })); }}>
+                        Reset Simulation{countSuffix}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 {/* Queue submenu */}
                 <div
                   className="context-menu-item context-menu-submenu-trigger"
