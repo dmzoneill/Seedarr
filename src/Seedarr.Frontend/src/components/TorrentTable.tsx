@@ -42,6 +42,7 @@ import {
 } from "../utils/seriesPoster";
 import { getTorrentBadges } from "../utils/milestones";
 import { getTorrentNameDisplay } from "../utils/torrentNameDisplay";
+import { getPerpetualStatusPresentation } from "../utils/torrentStatus";
 import { filterTorrents } from "../utils/filterUtils";
 import { SkeletonTableRow } from "./Skeleton";
 import TorrentContextMenu from "./TorrentContextMenu";
@@ -335,9 +336,12 @@ export const TorrentStatusCell: React.FC<{
 
     const pct = Math.min((progress ?? 0) * 100, 100);
     const st = (rawStatus || "idle").toLowerCase();
-    const isPerpetual = perpetualDownload && st === "seeding";
+    const perpetualPresentation = getPerpetualStatusPresentation(
+      rawStatus,
+      perpetualDownload,
+    );
     const etaStr = eta != null ? formatEta(eta) : "∞";
-    const displayStatus = isPerpetual ? "Perpetual Download" : rawStatus;
+    const displayStatus = perpetualPresentation?.fallback ?? rawStatus;
     const ariaLabel = `${displayStatus}: ${pct.toFixed(1)}% complete, Down: ${formatSpeed(downloadSpeed)}, Up: ${formatSpeed(uploadSpeed)}, ETA: ${etaStr}`;
 
     if (isVpnPaused) {
@@ -372,7 +376,7 @@ export const TorrentStatusCell: React.FC<{
 
     return (
       <span
-        className={`badge ${isPerpetual ? "badge-perpetual" : `badge-${st}`}`}
+        className={`badge ${perpetualPresentation ? "badge-perpetual" : `badge-${st}`}`}
         aria-label={ariaLabel}
         style={{
           fontWeight: 600,
@@ -381,11 +385,11 @@ export const TorrentStatusCell: React.FC<{
           textTransform: "capitalize",
         }}
       >
-        {isPerpetual
+        {perpetualPresentation
           ? t(
-              "torrents.perpetualDownload",
+              perpetualPresentation.key,
               undefined,
-              "♾️ Perpetual Download",
+              perpetualPresentation.fallback,
             )
           : statusLabel}
       </span>

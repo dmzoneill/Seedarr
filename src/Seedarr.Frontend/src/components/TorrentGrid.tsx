@@ -25,6 +25,7 @@ import {
   buildSeriesPosterIndex,
   resolveTorrentPoster,
 } from "../utils/seriesPoster";
+import { getPerpetualStatusPresentation } from "../utils/torrentStatus";
 import { filterTorrents } from "../utils/filterUtils";
 import { usePermissions } from "../hooks/usePermissions";
 import TorrentContextMenu from "./TorrentContextMenu";
@@ -371,7 +372,10 @@ function TorrentGrid({
           selectedTorrentId === torrent.id ||
           (selectedIds?.has(torrent.id) ?? false);
         const isSeeding = torrent.status.toLowerCase() === "seeding";
-        const isPerpetual = torrent.perpetualDownload && isSeeding;
+        const perpetualPresentation = getPerpetualStatusPresentation(
+          torrent.status,
+          torrent.perpetualDownload,
+        );
         const pct = Math.min((torrent.progress) * 100, 100);
         const progressLabel = torrent.perpetualDownload ? "∞" : `${pct.toFixed(1)}%`;
         const progressAriaLabel = torrent.perpetualDownload
@@ -654,7 +658,7 @@ function TorrentGrid({
                   className={
                     torrent.isVpnPaused
                       ? "badge badge-vpn-paused"
-                      : isPerpetual
+                      : perpetualPresentation
                         ? "badge badge-perpetual"
                         : `badge badge-${torrent.status.toLowerCase()}`
                   }
@@ -663,7 +667,7 @@ function TorrentGrid({
                     padding: "0.15rem 0.45rem",
                     borderRadius: "3px",
                   }}
-                  aria-label={`${isPerpetual ? "Perpetual Download" : torrent.status}: ${progressAriaLabel}, Down: ${formatSpeed(torrent.downloadSpeed)}, Up: ${formatSpeed(torrent.uploadSpeed)}, ETA: ${formatEta(torrent.eta)}`}
+                  aria-label={`${perpetualPresentation?.fallback ?? torrent.status}: ${progressAriaLabel}, Down: ${formatSpeed(torrent.downloadSpeed)}, Up: ${formatSpeed(torrent.uploadSpeed)}, ETA: ${formatEta(torrent.eta)}`}
                 >
                   {torrent.isVpnPaused
                     ? t(
@@ -671,11 +675,11 @@ function TorrentGrid({
                         undefined,
                         "Paused (VPN Kill Switch)",
                       )
-                    : isPerpetual
+                    : perpetualPresentation
                       ? t(
-                          "torrents.perpetualDownload",
+                          perpetualPresentation.key,
                           undefined,
-                          "♾️ Perpetual Download",
+                          perpetualPresentation.fallback,
                         )
                       : t(
                           `torrents.${torrent.status.toLowerCase()}`,

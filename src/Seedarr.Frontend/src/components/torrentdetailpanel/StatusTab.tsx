@@ -6,15 +6,20 @@ import {
 } from "../../utils/formatters";
 import type { Torrent } from "../../api/types";
 import { InfoRow } from "./shared";
+import { getPerpetualStatusPresentation } from "../../utils/torrentStatus";
 
 export function StatusTab({ torrent }: { torrent: Torrent }) {
+  const perpetualPresentation = getPerpetualStatusPresentation(
+    torrent.status,
+    torrent.perpetualDownload,
+  );
   const rows: [string, string][] = [
     [
       "Status",
       torrent.isVpnPaused
         ? "Paused (VPN Kill Switch)"
-        : torrent.perpetualDownload && torrent.status.toLowerCase() === "seeding"
-          ? "♾️ Perpetual Download"
+        : perpetualPresentation
+          ? perpetualPresentation.fallback
           : torrent.status,
     ],
     [

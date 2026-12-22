@@ -292,6 +292,7 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
     const torrent = createMockTorrent({
       perpetualDownload: true,
       progress: 1,
+      status: "Seeding",
     });
     const qc = createQueryClient([torrent]);
 
@@ -321,7 +322,7 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
     );
     assert.ok(gridHtml.includes("∞ (0.17)"));
     assert.ok(gridHtml.includes("perpetual download"));
-    assert.ok(gridHtml.includes("♾️ Perpetual Download"));
+    assert.ok(gridHtml.includes("Seeding ♾️"));
 
     const statusHtml = renderToStaticMarkup(
       React.createElement(
@@ -335,7 +336,26 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
         }),
       ),
     );
-    assert.ok(statusHtml.includes("♾️ Perpetual Download"));
+    assert.ok(statusHtml.includes("Seeding ♾️"));
+
+    const downloadingTorrent = createMockTorrent({
+      status: "Downloading",
+      perpetualDownload: true,
+      progress: 0.4,
+    });
+    const downloadingHtml = renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: qc },
+        React.createElement(TorrentStatusCell, {
+          torrentId: downloadingTorrent.id,
+          fallbackStatus: downloadingTorrent.status,
+          fallbackProgress: downloadingTorrent.progress,
+          perpetualDownload: downloadingTorrent.perpetualDownload,
+        }),
+      ),
+    );
+    assert.ok(downloadingHtml.includes("Downloading ♾️"));
   });
 
   void it('renders grid cards with role="button", tabIndex=0, and aria-selected', () => {
