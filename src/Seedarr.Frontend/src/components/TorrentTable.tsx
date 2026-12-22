@@ -339,6 +339,7 @@ export const TorrentStatusCell: React.FC<{
     const perpetualPresentation = getPerpetualStatusPresentation(
       rawStatus,
       perpetualDownload,
+      downloadSpeed,
     );
     const etaStr = eta != null ? formatEta(eta) : "∞";
     const displayStatus = perpetualPresentation?.fallback ?? rawStatus;

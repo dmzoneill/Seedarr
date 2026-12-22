@@ -11,9 +11,17 @@ export interface PerpetualStatusPresentation {
 export function getPerpetualStatusPresentation(
   status: string | null | undefined,
   perpetualDownload = false,
+  downloadSpeed = 0,
 ): PerpetualStatusPresentation | null {
   if (!perpetualDownload) {
     return null;
+  }
+
+  if (downloadSpeed > 0) {
+    return {
+      key: "torrents.downloadingPerpetual",
+      fallback: "Downloading ♾️",
+    };
   }
 
   switch ((status ?? "").toLowerCase()) {

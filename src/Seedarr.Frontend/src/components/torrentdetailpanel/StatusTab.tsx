@@ -12,6 +12,7 @@ export function StatusTab({ torrent }: { torrent: Torrent }) {
   const perpetualPresentation = getPerpetualStatusPresentation(
     torrent.status,
     torrent.perpetualDownload,
+    torrent.downloadSpeed,
   );
   const rows: [string, string][] = [
     [

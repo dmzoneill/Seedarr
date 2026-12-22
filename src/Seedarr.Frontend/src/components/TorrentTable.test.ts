@@ -293,6 +293,7 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
       perpetualDownload: true,
       progress: 1,
       status: "Seeding",
+      downloadSpeed: 0,
     });
     const qc = createQueryClient([torrent]);
 
@@ -339,18 +340,22 @@ void describe("TorrentGrid Accessibility (Issue #349)", () => {
     assert.ok(statusHtml.includes("Seeding ♾️"));
 
     const downloadingTorrent = createMockTorrent({
-      status: "Downloading",
+      status: "Seeding",
       perpetualDownload: true,
       progress: 0.4,
+      downloadSpeed: 1_000_000,
+      id: 2,
     });
+    const downloadingQc = createQueryClient([downloadingTorrent]);
     const downloadingHtml = renderToStaticMarkup(
       React.createElement(
         QueryClientProvider,
-        { client: qc },
+        { client: downloadingQc },
         React.createElement(TorrentStatusCell, {
           torrentId: downloadingTorrent.id,
           fallbackStatus: downloadingTorrent.status,
           fallbackProgress: downloadingTorrent.progress,
+          fallbackDownloadSpeed: downloadingTorrent.downloadSpeed,
           perpetualDownload: downloadingTorrent.perpetualDownload,
         }),
       ),

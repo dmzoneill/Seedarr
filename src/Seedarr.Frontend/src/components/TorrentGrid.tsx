@@ -375,6 +375,7 @@ function TorrentGrid({
         const perpetualPresentation = getPerpetualStatusPresentation(
           torrent.status,
           torrent.perpetualDownload,
+          torrent.downloadSpeed,
         );
         const pct = Math.min((torrent.progress) * 100, 100);
         const progressLabel = torrent.perpetualDownload ? "∞" : `${pct.toFixed(1)}%`;
