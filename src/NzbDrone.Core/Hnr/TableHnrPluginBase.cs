@@ -186,7 +186,7 @@ public abstract class TableHnrPluginBase : HnrPluginBase
         return string.IsNullOrWhiteSpace(externalId) ? null : $"download/{externalId}";
     }
 
-    private IElement FindHnrTable(IDocument document)
+    private static IElement FindHnrTable(IDocument document)
     {
         return document.QuerySelectorAll("table")
             .OfType<IElement>()
