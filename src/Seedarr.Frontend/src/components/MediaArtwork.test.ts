@@ -131,7 +131,7 @@ void describe("MediaArtwork: Helper Utilities", () => {
 
 void describe("MediaArtwork: Component Rendering", () => {
   void it("renders container with loading skeleton and image tag for valid src", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         src: "https://example.com/poster.jpg",
         alt: "The Matrix",
@@ -144,38 +144,38 @@ void describe("MediaArtwork: Component Rendering", () => {
     );
 
     assert.ok(
-      html.includes("media-artwork-container"),
+      markup.includes("media-artwork-container"),
       "Must have container class",
     );
     assert.ok(
-      html.includes("skeleton"),
+      markup.includes("skeleton"),
       "Must initially have loading skeleton",
     );
-    assert.ok(html.includes("<img"), "Must render img element");
+    assert.ok(/<img\b/.test(markup), "Must render img element");
     assert.ok(
-      html.includes('src="https://example.com/poster.jpg"'),
+      markup.includes('src="https://example.com/poster.jpg"'),
       "Img must have correct src",
     );
     assert.ok(
-      html.includes('alt="The Matrix"'),
+      markup.includes('alt="The Matrix"'),
       "Img must have correct alt attribute",
     );
     assert.ok(
-      html.includes("width:150px"),
+      markup.includes("width:150px"),
       "Container must have correct width",
     );
     assert.ok(
-      html.includes("height:225px"),
+      markup.includes("height:225px"),
       "Container must have correct height",
     );
     assert.ok(
-      html.includes("border-radius:4px"),
+      markup.includes("border-radius:4px"),
       "Container must have border-radius",
     );
   });
 
   void it("renders dynamic SVG placeholder as initial src when src is null or absent", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         src: null,
         title: "Ubuntu Desktop",
@@ -183,16 +183,16 @@ void describe("MediaArtwork: Component Rendering", () => {
       }),
     );
 
-    assert.ok(html.includes("media-artwork-container"));
+    assert.ok(markup.includes("media-artwork-container"));
     assert.ok(
-      html.includes(
+      markup.includes(
         "/api/v1/mediacover/placeholder?title=Ubuntu+Desktop&amp;category=software",
       ),
     );
   });
 
   void it("renders 20x28 compact thumbnail for TorrentTable without layout distortion", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         src: "https://example.com/small.jpg",
         alt: "Table row poster",
@@ -205,14 +205,14 @@ void describe("MediaArtwork: Component Rendering", () => {
       }),
     );
 
-    assert.ok(html.includes("width:20px"));
-    assert.ok(html.includes("height:28px"));
-    assert.ok(html.includes("border-radius:2px"));
-    assert.ok(!html.includes("aspect-ratio:auto"));
+    assert.ok(markup.includes("width:20px"));
+    assert.ok(markup.includes("height:28px"));
+    assert.ok(markup.includes("border-radius:2px"));
+    assert.ok(!markup.includes("aspect-ratio:auto"));
   });
 
   void it("renders 32x46 thumbnail for DetailsTab without layout distortion", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         src: "/api/v1/mediacover/5/poster.jpg",
         alt: "DetailsTab Poster",
@@ -225,26 +225,26 @@ void describe("MediaArtwork: Component Rendering", () => {
       }),
     );
 
-    assert.ok(html.includes("width:32px"));
-    assert.ok(html.includes("height:46px"));
-    assert.ok(html.includes("border-radius:3px"));
+    assert.ok(markup.includes("width:32px"));
+    assert.ok(markup.includes("height:46px"));
+    assert.ok(markup.includes("border-radius:3px"));
   });
 
   void it("supports eager loading when specified", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         src: "https://example.com/eager.jpg",
         loading: "eager",
       }),
     );
 
-    assert.ok(html.includes('loading="eager"'));
+    assert.ok(markup.includes('loading="eager"'));
   });
 });
 
 void describe("MediaArtwork: Fallback and Error Handling", () => {
   void it("renders client-side CSS fallback container when state is error", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         src: "https://broken.invalid/poster.jpg",
         title: "Interstellar",
@@ -254,22 +254,22 @@ void describe("MediaArtwork: Fallback and Error Handling", () => {
     );
 
     assert.ok(
-      html.includes("media-artwork-fallback"),
+      markup.includes("media-artwork-fallback"),
       "Must render fallback container",
     );
     assert.ok(
-      !html.includes("<img"),
+      !/<img\b/.test(markup),
       "Must NOT render broken img tag in error state",
     );
-    assert.ok(html.includes("🎬"), "Must render category glyph for radarr");
+    assert.ok(markup.includes("🎬"), "Must render category glyph for radarr");
     assert.ok(
-      html.includes("Interstellar"),
+      markup.includes("Interstellar"),
       "Must render title in non-compact fallback",
     );
   });
 
   void it("uses custom fallbackIcon when provided", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         title: "Special Item",
         category: "radarr",
@@ -278,16 +278,16 @@ void describe("MediaArtwork: Fallback and Error Handling", () => {
       }),
     );
 
-    assert.ok(html.includes("media-artwork-fallback"));
-    assert.ok(html.includes("⭐"), "Must use custom fallbackIcon");
+    assert.ok(markup.includes("media-artwork-fallback"));
+    assert.ok(markup.includes("⭐"), "Must use custom fallbackIcon");
     assert.ok(
-      !html.includes("🎬"),
+      !markup.includes("🎬"),
       "Must not use default glyph when custom fallbackIcon is set",
     );
   });
 
   void it("renders compact 20x28 fallback thumbnail without title overflow", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         title:
           "Very Long Torrent Name That Should Not Render In Table Thumbnail",
@@ -300,24 +300,24 @@ void describe("MediaArtwork: Fallback and Error Handling", () => {
       }),
     );
 
-    assert.ok(html.includes("media-artwork-fallback"));
-    assert.ok(html.includes("🎬"), "Must render glyph");
+    assert.ok(markup.includes("media-artwork-fallback"));
+    assert.ok(markup.includes("🎬"), "Must render glyph");
     assert.ok(
-      html.includes("font-size:0.85rem"),
+      markup.includes("font-size:0.85rem"),
       "Must use compact font size for width <= 30",
     );
     assert.ok(
-      !html.includes("media-artwork-title"),
+      !markup.includes("media-artwork-title"),
       "Must NOT render title element in compact table thumbnail",
     );
     assert.ok(
-      !html.includes(">Very Long Torrent Name"),
+      !markup.includes(">Very Long Torrent Name"),
       "Must NOT render title text element in compact table thumbnail",
     );
   });
 
   void it("renders retry button when allowRetry is enabled in error state", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         title: "Inception",
         category: "radarr",
@@ -327,15 +327,15 @@ void describe("MediaArtwork: Fallback and Error Handling", () => {
     );
 
     assert.ok(
-      html.includes("media-artwork-retry-btn"),
+      markup.includes("media-artwork-retry-btn"),
       "Must render retry button",
     );
-    assert.ok(html.includes('aria-label="Retry loading artwork"'));
-    assert.ok(html.includes("↻"), "Must show retry icon");
+    assert.ok(markup.includes('aria-label="Retry loading artwork"'));
+    assert.ok(markup.includes("↻"), "Must show retry icon");
   });
 
   void it("does NOT render retry button when allowRetry is disabled", () => {
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(MediaArtwork, {
         title: "Inception",
         category: "radarr",
@@ -344,6 +344,6 @@ void describe("MediaArtwork: Fallback and Error Handling", () => {
       }),
     );
 
-    assert.ok(!html.includes("media-artwork-retry-btn"));
+    assert.ok(!markup.includes("media-artwork-retry-btn"));
   });
 });

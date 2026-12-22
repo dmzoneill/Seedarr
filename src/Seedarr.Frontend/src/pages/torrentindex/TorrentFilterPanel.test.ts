@@ -25,40 +25,40 @@ function renderPanel(
 
 void describe("TorrentFilterPanel swarm type", () => {
   void it("hides swarm type until privacy handlers are provided", () => {
-    const html = renderPanel();
-    assert.equal(html.includes("Swarm Type"), false);
-    assert.equal(html.includes("Private Swarm"), false);
-    assert.equal(html.includes("Public Swarm"), false);
+    const markup = renderPanel();
+    assert.equal(markup.includes("Swarm Type"), false);
+    assert.equal(markup.includes("Private Swarm"), false);
+    assert.equal(markup.includes("Public Swarm"), false);
   });
 
   void it("shows public and private swarm filters with counts", () => {
-    const html = renderPanel({
+    const markup = renderPanel({
       selectedPrivacy: "All",
       onSelectPrivacy: () => {},
       privacyCounts: { All: 3, Private: 1, Public: 2 },
     });
-    assert.ok(html.includes("Swarm Type"), "swarm type section header");
-    assert.ok(html.includes("All Swarms"), "all swarms option");
-    assert.ok(html.includes("Private Swarm"), "private swarm option");
-    assert.ok(html.includes("Public Swarm"), "public swarm option");
+    assert.ok(markup.includes("Swarm Type"), "swarm type section header");
+    assert.ok(markup.includes("All Swarms"), "all swarms option");
+    assert.ok(markup.includes("Private Swarm"), "private swarm option");
+    assert.ok(markup.includes("Public Swarm"), "public swarm option");
     assert.ok(
-      html.includes('filter-panel-count">1</span>'),
+      /filter-panel-count">1<\/span>/.test(markup),
       "private count",
     );
     assert.ok(
-      html.includes('filter-panel-count">2</span>'),
+      /filter-panel-count">2<\/span>/.test(markup),
       "public count",
     );
   });
 
   void it("marks the selected swarm type as active", () => {
-    const html = renderPanel({
+    const markup = renderPanel({
       selectedPrivacy: "Private",
       onSelectPrivacy: () => {},
       privacyCounts: { All: 3, Private: 1, Public: 2 },
     });
     assert.ok(
-      html.includes('filter-panel-item active') && html.includes("Private Swarm"),
+      markup.includes('filter-panel-item active') && markup.includes("Private Swarm"),
       "private option is active",
     );
   });
