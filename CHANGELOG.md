@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.44](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.44) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve xss/no-mixed-html findings in TorrentFilterPanel, MediaArtwork and TorrentToolbar tests (#1507)
+- fix(codacy): drop impossible nullish guards in pieceMapUtils and magnetParser (#1506)
+
 ## [v3.0.43](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.43) - 2026-12-22
 
 ### 🐛 Bug Fixes
