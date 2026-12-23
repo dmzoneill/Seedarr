@@ -575,12 +575,31 @@ export const TorrentNameCell: React.FC<{
   return (
     <div
       style={{
+        position: "relative",
         display: "flex",
         alignItems: "center",
         gap: "0.5rem",
         minWidth: 0,
       }}
     >
+      <div
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          inset: 0,
+          zIndex: 0,
+          opacity: 0.58,
+          pointerEvents: "none",
+        }}
+      >
+        <TorrentBandwidthSparkline
+          torrentId={torrent.id}
+          fallbackUploadSpeed={torrent.uploadSpeed}
+          fallbackDownloadSpeed={torrent.downloadSpeed}
+          ariaLabel=""
+          style={{ width: "100%", height: "100%" }}
+        />
+      </div>
       {posterSrc && (
         <MediaArtwork
           src={posterSrc}
@@ -596,6 +615,8 @@ export const TorrentNameCell: React.FC<{
       )}
       <div
         style={{
+          position: "relative",
+          zIndex: 1,
           display: "flex",
           flexDirection: "column",
           minWidth: 0,
