@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.47](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.47) - 2026-12-23
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve object-injection findings in TorrentTable (#1510)
+
 ## [v3.0.46](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.46) - 2026-12-22
 
 ### 🐛 Bug Fixes
