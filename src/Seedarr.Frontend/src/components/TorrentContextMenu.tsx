@@ -682,13 +682,13 @@ function TorrentContextMenu({
                   )}
                 </div>
 
-                {/* Download Simulation submenu */}
+                {/* Download submenu */}
                 <div
                   className="context-menu-item context-menu-submenu-trigger"
                   onMouseEnter={() => { setOpenSubmenu("download-simulation"); }}
                   onMouseLeave={() => { setOpenSubmenu(null); }}
                 >
-                  Download Simulation{countSuffix} ▶
+                  Download{countSuffix} ▶
                   {openSubmenu === "download-simulation" && (
                     <div className="context-menu context-menu-submenu">
                       <button className="context-menu-item" onClick={() => {
