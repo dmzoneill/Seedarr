@@ -44,6 +44,7 @@ import { getTorrentBadges } from "../utils/milestones";
 import { getTorrentNameDisplay } from "../utils/torrentNameDisplay";
 import { getPerpetualStatusPresentation } from "../utils/torrentStatus";
 import { filterTorrents } from "../utils/filterUtils";
+import { getTorrentPriority, getTorrentPriorityBackground, getTorrentPriorityIndicator } from "../utils/torrentPriority";
 import { SkeletonTableRow } from "./Skeleton";
 import TorrentContextMenu from "./TorrentContextMenu";
 import AddTorrentModal from "./AddTorrentModal";
@@ -870,8 +871,19 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
 
       case "priority":
         return (
-          <span>
-            {t.priority === 2 ? "High" : t.priority === 1 ? "Normal" : "Low"}
+          <span
+            aria-label={`Priority: ${getTorrentPriority(t.priority)}`}
+            title={`Priority: ${getTorrentPriority(t.priority)}`}
+            style={{
+              color: t.priority === 2
+                ? "var(--success, #22c55e)"
+                : t.priority === 0
+                  ? "var(--danger, #ef4444)"
+                  : undefined,
+              fontWeight: t.priority === 1 ? 400 : 700,
+            }}
+          >
+            {getTorrentPriorityIndicator(t.priority)}
           </span>
         );
 
@@ -1064,7 +1076,7 @@ export const TorrentTableRow = React.memo<TorrentTableRowProps>(
             ? "var(--bg-card-hover, #3a352e)"
             : isChecked
               ? "rgba(255, 209, 102, 0.05)"
-              : "transparent",
+              : getTorrentPriorityBackground(t.priority) ?? "transparent",
           borderBottom: "1px solid var(--border-light)",
           fontSize: "0.82rem",
         }}

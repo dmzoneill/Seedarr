@@ -8,6 +8,11 @@ import TorrentGrid, {
   TORRENT_GRID_INITIAL_WIDTH,
 } from "./TorrentGrid";
 import type { Torrent } from "../api/types";
+import {
+  getTorrentPriority,
+  getTorrentPriorityBackground,
+  getTorrentPriorityIndicator,
+} from "../utils/torrentPriority";
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
@@ -61,6 +66,19 @@ function gridTorrent(id: number, name: string): Torrent {
   };
 }
 
+void describe("Torrent priority presentation", () => {
+  void it("maps priorities to accessible arrows and subtle backgrounds", () => {
+    assert.equal(getTorrentPriorityIndicator(2), "↑");
+    assert.equal(getTorrentPriorityIndicator(1), "");
+    assert.equal(getTorrentPriorityIndicator(0), "↓");
+    assert.equal(getTorrentPriority(2), "high");
+    assert.equal(getTorrentPriority(1), "normal");
+    assert.equal(getTorrentPriority(0), "low");
+    assert.ok(getTorrentPriorityBackground(2));
+    assert.equal(getTorrentPriorityBackground(1), undefined);
+    assert.ok(getTorrentPriorityBackground(0));
+  });
+});
 void describe("TorrentGrid load errors", () => {
   void it("shows a failure state instead of an empty torrent list", () => {
     const queryClient = new QueryClient({

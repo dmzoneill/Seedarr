@@ -28,6 +28,11 @@ import {
 import { getPerpetualStatusPresentation } from "../utils/torrentStatus";
 import { filterTorrents } from "../utils/filterUtils";
 import { usePermissions } from "../hooks/usePermissions";
+import {
+  getTorrentPriority,
+  getTorrentPriorityBackground,
+  getTorrentPriorityIndicator,
+} from "../utils/torrentPriority";
 import TorrentContextMenu from "./TorrentContextMenu";
 import AddTorrentModal from "./AddTorrentModal";
 import DeleteTorrentModal from "./DeleteTorrentModal";
@@ -412,7 +417,7 @@ function TorrentGrid({
                 : "1px solid var(--border-light)",
               backgroundColor: isSelected
                 ? "var(--bg-hover-elevated)"
-                : "var(--bg-secondary)",
+                : getTorrentPriorityBackground(torrent.priority) ?? "var(--bg-secondary)",
               boxShadow: isSelected
                 ? "0 8px 24px rgba(200, 168, 78, 0.25), 0 2px 6px rgba(0, 0, 0, 0.3)"
                 : "0 4px 14px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2)",
@@ -493,6 +498,25 @@ function TorrentGrid({
                   background: "linear-gradient(180deg, rgba(8, 12, 18, 0.08), rgba(8, 12, 18, 0.5))",
                 }}
               />
+
+              <div
+                aria-label={`Priority: ${getTorrentPriority(torrent.priority)}`}
+                title={`Priority: ${getTorrentPriority(torrent.priority)}`}
+                style={{
+                  position: "absolute",
+                  top: "8px",
+                  left: "8px",
+                  zIndex: 4,
+                  fontSize: "1rem",
+                  fontWeight: 700,
+                  color: getTorrentPriority(torrent.priority) === "high"
+                    ? "var(--success, #22c55e)"
+                    : "var(--danger, #ef4444)",
+                  textShadow: "0 1px 3px rgba(0, 0, 0, 0.8)",
+                }}
+              >
+                {getTorrentPriorityIndicator(torrent.priority)}
+              </div>
 
               {/* Selection Checkbox & Source Badge (Top Left) */}
               <div
