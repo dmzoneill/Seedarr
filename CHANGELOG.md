@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.53](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.53) - 2026-12-24
+
+### 🐛 Bug Fixes
+- Fix crash when a category prefix has nothing after it in parseSearchQuery (#1521)
+
 ## [v3.0.52](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.52) - 2026-12-24
 
 ### 🔧 Maintenance & Improvements
