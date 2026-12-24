@@ -12,6 +12,7 @@ import {
 import { HnrPluginCatalog } from "../hnr/HnrPluginCatalog";
 import { HnrFavicon } from "../hnr/HnrFavicon";
 import { stateBadgeClass } from "../hnr/hnrViewUtils";
+import { HnrBrowserLogin } from "./HnrBrowserLogin";
 
 export function HnrTab() {
   const { data: plugins, isLoading, isError, error, refetch } = useHnrPlugins();
@@ -68,6 +69,7 @@ function HnrPluginPage({
   const refresh = useRefreshHnrPlugin(pluginId);
   const [settings, setSettings] = useState<HnrPluginSettings | null>(null);
   const [poll, setPoll] = useState<HnrPollResponse | null>(null);
+  const [showBrowserLogin, setShowBrowserLogin] = useState(false);
 
   useEffect(() => {
     if (data?.settings) {
@@ -191,6 +193,9 @@ function HnrPluginPage({
             disabled={save.isPending}
           >
             Save
+          </button>
+          <button type="button" className="btn btn-secondary" onClick={() => setShowBrowserLogin(true)}>
+            Login in browser
           </button>
         </div>
       </div>
@@ -350,6 +355,7 @@ function HnrPluginPage({
           </label>
         ))}
       </section>
+      {showBrowserLogin && <HnrBrowserLogin pluginId={data.id} onClose={() => setShowBrowserLogin(false)} />}
 
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>

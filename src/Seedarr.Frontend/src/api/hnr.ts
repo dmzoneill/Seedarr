@@ -82,6 +82,25 @@ export interface HnrPluginDetail extends HnrPluginCatalogItem {
   lastPoll?: HnrPollResponse | null;
 }
 
+export interface HnrBrowserSession {
+  sessionId: string;
+  pluginId: string;
+  status: string;
+  loginUrl?: string | null;
+  createdAt: string;
+  expiresAt: string;
+  cookieCaptured: boolean;
+  error?: string | null;
+}
+
+export interface HnrBrowserInput {
+  type: "click" | "key" | "text" | "wheel";
+  x?: number;
+  y?: number;
+  key?: string;
+  text?: string;
+}
+
 export interface HnrParsedRow {
   externalId?: string | null;
   name?: string | null;
@@ -280,6 +299,27 @@ export function useTestHnrPlugin(id: string) {
   return useMutation({
     mutationFn: () =>
       apiClient.post<HnrPollResponse>(`/hnr/plugins/${id}/test`, {}),
+  });
+}
+
+export function useStartHnrBrowserSession(id: string) {
+  return useMutation({
+    mutationFn: () => apiClient.post<HnrBrowserSession>(`/hnr/plugins/${id}/browser-session`, {}),
+  });
+}
+
+export function useHnrBrowserSession(id: string, sessionId: string | null) {
+  return useQuery({
+    queryKey: ["hnr", "browser-session", id, sessionId],
+    queryFn: () => apiClient.get<HnrBrowserSession>(`/hnr/plugins/${id}/browser-session/${sessionId}`),
+    enabled: Boolean(sessionId),
+    refetchInterval: 2000,
+  });
+}
+
+export function useSendHnrBrowserInput(id: string, sessionId: string) {
+  return useMutation({
+    mutationFn: (input: HnrBrowserInput) => apiClient.post<void>(`/hnr/plugins/${id}/browser-session/${sessionId}/input`, input),
   });
 }
 

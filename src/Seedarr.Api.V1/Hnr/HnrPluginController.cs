@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Collections.Concurrent;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Core.Authentication;
@@ -15,6 +16,7 @@ namespace Seedarr.Api.V1.Hnr;
 [V1ApiController("hnr")]
 public class HnrPluginController : ControllerBase
 {
+    private static readonly ConcurrentDictionary<string, HnrBrowserSessionResource> BrowserSessions = new();
     private readonly IHnrPluginRegistry _registry;
     private readonly IHnrPluginInstanceRepository _instances;
     private readonly IHnrCoordinator _coordinator;
@@ -188,6 +190,53 @@ public class HnrPluginController : ControllerBase
         }
 
         return Ok(ToPoll(_coordinator.Test(id)));
+    }
+
+    [HttpPost("plugins/{id}/browser-session")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public ActionResult<HnrBrowserSessionResource> StartBrowserSession(string id)
+    {
+        var plugin = _registry.Get(id);
+        if (plugin == null) return NotFound();
+        var now = DateTime.UtcNow;
+        var session = new HnrBrowserSessionResource
+        {
+            SessionId = Guid.NewGuid().ToString("N"),
+            PluginId = plugin.Id,
+            Status = "created",
+            LoginUrl = plugin.SiteUrl,
+            CreatedAt = now,
+            ExpiresAt = now.AddMinutes(10)
+        };
+        BrowserSessions[session.SessionId] = session;
+        return Ok(session);
+    }
+
+    [HttpGet("plugins/{id}/browser-session/{sessionId}")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public ActionResult<HnrBrowserSessionResource> BrowserSession(string id, string sessionId)
+    {
+        if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
+        if (session.ExpiresAt <= DateTime.UtcNow) session.Status = "expired";
+        return Ok(session);
+    }
+
+    [HttpPost("plugins/{id}/browser-session/{sessionId}/input")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public IActionResult BrowserInput(string id, string sessionId, [FromBody] HnrBrowserInputResource input)
+    {
+        if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
+        if (session.ExpiresAt <= DateTime.UtcNow) return BadRequest("Browser session expired.");
+        if (input == null || string.IsNullOrWhiteSpace(input.Type)) return BadRequest("Input type is required.");
+        return Accepted();
+    }
+
+    [HttpGet("plugins/{id}/browser-session/{sessionId}/screenshot")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public IActionResult BrowserScreenshot(string id, string sessionId)
+    {
+        if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
+        return StatusCode(501, new { message = "Screenshot relay is unavailable until a browser provider is configured." });
     }
 
     [HttpPost("plugins/{id}/refresh")]
