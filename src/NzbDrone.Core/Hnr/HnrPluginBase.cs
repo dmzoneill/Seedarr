@@ -122,7 +122,17 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
             currentUrl = GetNextPageUrl(html, currentUrl);
         }
 
-        var combined = string.Join("\n", htmlParts);
+        return BuildListResult(settings, trace, htmlParts, pagesFetched);
+    }
+
+    protected HnrListResult BuildListResult(
+        HnrPluginInstance settings,
+        HnrDebugTrace trace,
+        IReadOnlyList<string> htmlParts,
+        int pagesFetched)
+    {
+        trace ??= new HnrDebugTrace();
+        var combined = string.Join("\n", htmlParts ?? Array.Empty<string>());
         if (settings?.IncludeHtmlInDebug == true)
         {
             var preview = combined.Length > 20000 ? combined.Substring(0, 20000) : combined;

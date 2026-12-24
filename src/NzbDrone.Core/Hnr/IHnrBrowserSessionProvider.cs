@@ -10,7 +10,10 @@ public sealed record BrowserInput(string Type, double X = 0, double Y = 0, strin
 public interface IHnrBrowserSessionProvider : IAsyncDisposable
 {
     Task<BrowserSessionInfo> StartAsync(string pluginId, string url, CancellationToken cancellationToken);
+    Task<BrowserSessionInfo> EnsureAsync(string pluginId, string url, CancellationToken cancellationToken);
     Task<BrowserSessionInfo> GetAsync(string sessionId, CancellationToken cancellationToken);
     Task SendInputAsync(string sessionId, BrowserInput input, CancellationToken cancellationToken);
     Task<byte[]> ScreenshotAsync(string sessionId, CancellationToken cancellationToken);
+    Task<string> FetchHtmlAsync(string pluginId, string url, CancellationToken cancellationToken);
+    Task<byte[]> DownloadAsync(string pluginId, string url, CancellationToken cancellationToken);
 }

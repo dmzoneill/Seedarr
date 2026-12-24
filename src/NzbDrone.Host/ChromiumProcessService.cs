@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Hosting;
@@ -27,19 +28,21 @@ public sealed class ChromiumProcessService : BackgroundService
         var executable = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_EXECUTABLE") ?? "chromium";
         var port = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_CDP_PORT") ?? "9222";
         var userData = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_USER_DATA") ?? "/config/hnr/browser/privatehd";
+        Directory.CreateDirectory(userData);
 
         var startInfo = new ProcessStartInfo
         {
             FileName = executable,
             UseShellExecute = false,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
+            RedirectStandardError = false,
+            RedirectStandardOutput = false,
             CreateNoWindow = true,
         };
         startInfo.ArgumentList.Add("--headless=new");
         startInfo.ArgumentList.Add("--no-sandbox");
         startInfo.ArgumentList.Add("--disable-dev-shm-usage");
         startInfo.ArgumentList.Add("--disable-gpu");
+        startInfo.ArgumentList.Add("--window-size=1280,900");
         startInfo.ArgumentList.Add("--remote-debugging-address=127.0.0.1");
         startInfo.ArgumentList.Add($"--remote-debugging-port={port}");
         startInfo.ArgumentList.Add($"--user-data-dir={userData}");

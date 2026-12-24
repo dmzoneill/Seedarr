@@ -355,7 +355,21 @@ function HnrPluginPage({
           </label>
         ))}
       </section>
-      {showBrowserLogin && <HnrBrowserLogin pluginId={data.id} onClose={() => setShowBrowserLogin(false)} />}
+      {showBrowserLogin && (
+        <HnrBrowserLogin
+          pluginId={data.id}
+          onClose={() => setShowBrowserLogin(false)}
+          onAuthenticated={() => {
+            const next = {
+              ...settings,
+              enabled: true,
+              extra: { ...settings.extra, browserMode: "true" },
+            };
+            update(next);
+            save.mutate(next);
+          }}
+        />
+      )}
 
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>

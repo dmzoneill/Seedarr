@@ -317,6 +317,17 @@ export function useHnrBrowserSession(id: string, sessionId: string | null) {
   });
 }
 
+export function useHnrBrowserScreenshot(id: string, sessionId: string | null) {
+  return useQuery({
+    queryKey: ["hnr", "browser-screenshot", id, sessionId],
+    queryFn: () => apiClient.get<Blob>(`/hnr/plugins/${id}/browser-session/${sessionId}/screenshot`, { responseType: "blob" }),
+    enabled: Boolean(sessionId),
+    refetchInterval: 1000,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
 export function useSendHnrBrowserInput(id: string, sessionId: string) {
   return useMutation({
     mutationFn: (input: HnrBrowserInput) => apiClient.post<void>(`/hnr/plugins/${id}/browser-session/${sessionId}/input`, input),

@@ -1,7 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Collections.Concurrent;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Core.Authentication;
@@ -180,7 +181,8 @@ public class HnrPluginController : ControllerBase
         }
 
         return !string.IsNullOrWhiteSpace(instance.Cookie) ||
-            (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password));
+            (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password)) ||
+            string.Equals(HnrExtraSettings.Get(instance, "browserMode"), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     [HttpPost("plugins/{id}/test")]
@@ -220,7 +222,10 @@ public class HnrPluginController : ControllerBase
         if (_browser == null) return StatusCode(503, new { message = "Browser provider unavailable." });
         var info = await _browser.GetAsync(sessionId, HttpContext.RequestAborted);
         if (info == null) return NotFound();
-        session.Status = info.Status; session.LoginUrl = info.Url; session.ExpiresAt = info.ExpiresAt;
+        session.Status = info.Status;
+        session.LoginUrl = info.Url;
+        session.ExpiresAt = info.ExpiresAt;
+        session.Error = info.Error;
         session.CookieCaptured = false;
         return Ok(session);
     }
