@@ -168,7 +168,7 @@ class FakeElement extends FakeNode {
   }
   get children(): FakeElement[] & { item: (i: number) => FakeElement | null } {
     const arr = this.childNodes.filter((c): c is FakeElement => c.nodeType === 1);
-    return Object.assign(arr, { item: (i: number) => arr[i] ?? null });
+    return Object.assign(arr, { item: (i: number) => arr.slice(i, i + 1)[0] ?? null });
   }
   get parentElement(): FakeElement | null {
     return this.parentNode instanceof FakeElement ? this.parentNode : null;
@@ -311,7 +311,7 @@ function installTestDom(): TestDom {
   g.window = globalThis;
   g.Node = FakeElement;
   g.Element = FakeElement;
-  g.HTMLElement = FakeElement;
+  Object.defineProperty(g, "HTMLElement", { value: FakeElement, configurable: true, writable: true });
   g.HTMLIFrameElement = class {};
   g.Event = FakeEventImpl;
   g.KeyboardEvent = FakeEventImpl;
@@ -319,7 +319,7 @@ function installTestDom(): TestDom {
   g.SVGElement = class {};
   g.DocumentFragment = class {};
   g.Text = FakeText;
-  g.HTMLInputElement = FakeElement;
+  Object.defineProperty(g, "HTMLInputElement", { value: FakeElement, configurable: true, writable: true });
   Object.assign(g, {
     localStorage: {
       getItem: (k: string) => store.get(k) ?? null,
