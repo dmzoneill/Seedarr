@@ -54,6 +54,11 @@ public class PrivateHdHnrPluginTest
         {
             return ResolveHnrUrl(settings);
         }
+
+        public bool UsesPidAuthentication(HnrPluginInstance settings)
+        {
+            return UsesAlternativeAuthentication(settings);
+        }
     }
 
     [Test]
@@ -113,5 +118,28 @@ public class PrivateHdHnrPluginTest
         plugin.MatchesHost("https://tracker.privatehd.to/announce").Should().BeTrue();
         plugin.MatchesHost("https://privatehd.to/announce").Should().BeTrue();
         plugin.MatchesHost("https://example.com/announce").Should().BeFalse();
+    }
+
+    [Test]
+    public void exposes_pid_authentication_and_requires_all_api_credentials()
+    {
+        var plugin = new ExposedPlugin();
+
+        plugin.ExtraSettingsSchema.Should().Contain(field => field.Key == "pid");
+        plugin.UsesPidAuthentication(new HnrPluginInstance
+        {
+            Username = "account",
+            Password = "password",
+            ExtraSettingsJson = HnrExtraSettings.Serialize(new Dictionary<string, string>
+            {
+                ["pid"] = "pid-value"
+            })
+        }).Should().BeTrue();
+
+        plugin.UsesPidAuthentication(new HnrPluginInstance
+        {
+            Username = "account",
+            Password = "password"
+        }).Should().BeFalse();
     }
 }

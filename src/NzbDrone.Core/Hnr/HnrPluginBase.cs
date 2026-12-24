@@ -48,10 +48,11 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
         trace ??= new HnrDebugTrace();
         var cookiePresent = !string.IsNullOrWhiteSpace(settings?.Cookie);
         var hasLogin = !string.IsNullOrWhiteSpace(settings?.Username) && !string.IsNullOrWhiteSpace(settings?.Password);
+        var hasAlternativeAuthentication = UsesAlternativeAuthentication(settings);
         trace.Session.CookiePresent = cookiePresent;
-        trace.Session.Mode = cookiePresent ? "cookie" : (hasLogin ? "login" : "none");
+        trace.Session.Mode = cookiePresent ? "cookie" : (hasLogin ? "login" : (hasAlternativeAuthentication ? "alternative" : "none"));
 
-        if (!cookiePresent && !hasLogin)
+        if (!cookiePresent && !hasLogin && !hasAlternativeAuthentication)
         {
             var error = "No cookie or login credentials saved";
             trace.Session.Error = error;
@@ -68,7 +69,15 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
 
         EnsureClient(settings, hnrUri);
 
-        if (hasLogin && !cookiePresent)
+        if (hasAlternativeAuthentication)
+        {
+            var alternative = AuthenticateAlternative(settings, trace);
+            if (!alternative.Success)
+            {
+                return alternative;
+            }
+        }
+        else if (hasLogin && !cookiePresent)
         {
             var login = LoginIfNeeded(settings, trace);
             if (!login.Success)
@@ -320,7 +329,26 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
         return false;
     }
 
-    private void EnsureClient(HnrPluginInstance settings, Uri uri)
+    protected virtual bool UsesAlternativeAuthentication(HnrPluginInstance settings)
+    {
+        return false;
+    }
+
+    protected virtual HnrSessionResult AuthenticateAlternative(HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        return new HnrSessionResult
+        {
+            Success = false,
+            Mode = "alternative",
+            Error = "Alternative authentication is not implemented"
+        };
+    }
+
+    protected virtual void ConfigureRequest(HttpRequestMessage request)
+    {
+    }
+
+    protected void EnsureClient(HnrPluginInstance settings, Uri uri)
     {
         lock (_clientLock)
         {
@@ -351,7 +379,7 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
         }
     }
 
-    private byte[] Send(HttpMethod method, string url, HttpContent content, HnrDebugTrace trace, out int status)
+    protected byte[] Send(HttpMethod method, string url, HttpContent content, HnrDebugTrace trace, out int status)
     {
         status = 0;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
@@ -375,6 +403,7 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
             try
             {
                 using var request = new HttpRequestMessage(method, current) { Content = hop == 0 ? content : null };
+                ConfigureRequest(request);
                 var sw = Stopwatch.StartNew();
                 using var response = _client.Send(request);
                 sw.Stop();

@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
@@ -26,6 +30,8 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         @"(?<ratio>\d+(?:[.,]\d+)?)",
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
+
+    private string _apiToken;
 
     public override string Id => "privatehd";
 
@@ -54,6 +60,10 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
             "H&R URL",
             "PrivateHD H&R history page. The supplied HTML uses history?hnr=1. Override this if your account uses a different route.",
             DefaultHnrUrl),
+        HnrSettingsField.String(
+            "pid",
+            "PrivateHD PID",
+            "Optional PrivateHD PID used with Username and Password for the documented /api/v1/jackett/auth bearer-token flow."),
         HnrSettingsField.Number(
             "requiredHours",
             "Fallback required seed hours",
@@ -81,7 +91,7 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
     protected override double DefaultRequiredRatio => DefaultRequiredRatioValue;
 
     protected override string DefaultPageDescription =>
-        "PrivateHD H&R history page. Cookie authentication is recommended.";
+        "PrivateHD H&R history page. PID authentication uses the documented API bearer-token flow; cookie authentication remains available as a fallback.";
 
     protected override string DefaultHnrPath => DefaultHnrUrl;
 
@@ -103,6 +113,70 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
     protected override string BuildDownloadUrl(string externalId)
     {
         return string.IsNullOrWhiteSpace(externalId) ? null : $"download/torrent/{externalId}.torrent";
+    }
+
+    protected override bool UsesAlternativeAuthentication(HnrPluginInstance settings)
+    {
+        return !string.IsNullOrWhiteSpace(HnrExtraSettings.Get(settings, "pid")) &&
+               !string.IsNullOrWhiteSpace(settings?.Username) &&
+               !string.IsNullOrWhiteSpace(settings?.Password);
+    }
+
+    protected override HnrSessionResult AuthenticateAlternative(HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        var authUrl = "https://privatehd.to/api/v1/jackett/auth";
+        var body = JsonSerializer.Serialize(new
+        {
+            username = settings.Username.Trim(),
+            password = settings.Password.Trim(),
+            pid = HnrExtraSettings.Get(settings, "pid")?.Trim()
+        });
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+        var response = Send(HttpMethod.Post, authUrl, content, trace, out var status);
+        trace.Session.HttpStatus = status;
+
+        if (response == null || status < 200 || status >= 300)
+        {
+            var error = $"PrivateHD PID authentication failed with HTTP {status}";
+            trace.Session.Error = error;
+            trace.Line(error);
+            return new HnrSessionResult { Success = false, Mode = "pid", Error = error, HttpStatus = status };
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(response);
+            if (!document.RootElement.TryGetProperty("token", out var tokenElement) ||
+                tokenElement.ValueKind != JsonValueKind.String ||
+                string.IsNullOrWhiteSpace(tokenElement.GetString()))
+            {
+                var error = "PrivateHD PID authentication returned no bearer token";
+                trace.Session.Error = error;
+                trace.Line(error);
+                return new HnrSessionResult { Success = false, Mode = "pid", Error = error, HttpStatus = status };
+            }
+
+            _apiToken = tokenElement.GetString();
+            trace.Session.Mode = "pid";
+            trace.Line("PrivateHD PID authentication succeeded");
+            return new HnrSessionResult { Success = true, Mode = "pid", HttpStatus = status };
+        }
+        catch (JsonException)
+        {
+            var error = "PrivateHD PID authentication returned invalid JSON";
+            trace.Session.Error = error;
+            trace.Line(error);
+            return new HnrSessionResult { Success = false, Mode = "pid", Error = error, HttpStatus = status };
+        }
+    }
+
+    protected override void ConfigureRequest(HttpRequestMessage request)
+    {
+        if (!string.IsNullOrWhiteSpace(_apiToken) &&
+            !string.Equals(request.RequestUri?.AbsolutePath, "/api/v1/jackett/auth", StringComparison.OrdinalIgnoreCase))
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _apiToken);
+        }
     }
 
     protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
