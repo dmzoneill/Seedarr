@@ -590,7 +590,7 @@ export function CommandPalette({
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      e.nativeEvent?.stopImmediatePropagation?.();
+      e.nativeEvent.stopImmediatePropagation();
       onClose();
       return;
     }
@@ -629,16 +629,20 @@ export function CommandPalette({
       setSelectedIndex((prev) => Math.max(prev - 5, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (filteredItems[selectedIndex]) {
-        filteredItems[selectedIndex].onSelect();
+      for (const selectedItem of filteredItems.slice(
+        selectedIndex,
+        selectedIndex + 1,
+      )) {
+        selectedItem.onSelect();
       }
     }
   };
 
   useEffect(() => {
-    const el = listRef.current?.children[selectedIndex] as HTMLElement;
-    if (el) {
-      el.scrollIntoView({ block: "nearest" });
+    const selectedElement =
+      listRef.current?.children.item(selectedIndex) ?? null;
+    if (selectedElement) {
+      selectedElement.scrollIntoView({ block: "nearest" });
     }
   }, [selectedIndex]);
 
@@ -813,7 +817,7 @@ export function CommandPalette({
                       src={item.posterUrl}
                       alt={item.title}
                       title={item.title}
-                      category={item.category || undefined}
+                      category={item.category}
                       fallbackIcon={item.icon}
                       width="28px"
                       height="40px"
