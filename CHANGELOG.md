@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.51](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.51) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in SpeedSchedule day lookups (#1517)
+- Codacy: fix object injection, xss and unnecessary conditions in CommandPalette (#1516)
+
 ## [v3.0.50](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.50) - 2026-12-24
 
 ### 🔧 Maintenance & Improvements
