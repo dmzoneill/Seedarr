@@ -203,7 +203,7 @@ public class HnrPluginController : ControllerBase
         {
             SessionId = Guid.NewGuid().ToString("N"),
             PluginId = plugin.Id,
-            Status = "created",
+            Status = "provider-unavailable",
             LoginUrl = plugin.SiteUrl,
             CreatedAt = now,
             ExpiresAt = now.AddMinutes(10)
@@ -228,7 +228,7 @@ public class HnrPluginController : ControllerBase
         if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
         if (session.ExpiresAt <= DateTime.UtcNow) return BadRequest("Browser session expired.");
         if (input == null || string.IsNullOrWhiteSpace(input.Type)) return BadRequest("Input type is required.");
-        return Accepted();
+        return StatusCode(501, new { message = "Input relay is unavailable until a browser provider is configured." });
     }
 
     [HttpGet("plugins/{id}/browser-session/{sessionId}/screenshot")]

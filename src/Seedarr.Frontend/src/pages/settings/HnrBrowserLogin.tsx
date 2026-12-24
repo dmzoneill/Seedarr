@@ -18,7 +18,9 @@ export function HnrBrowserLogin({ pluginId, onClose }: { pluginId: string; onClo
           <button type="button" className="btn btn-secondary" onClick={onClose}>Close</button>
         </div>
         <p>Use the tracker login page below. Seedarr does not record credentials or page contents.</p>
-        {session?.loginUrl ? (
+        {session?.status === "provider-unavailable" ? (
+          <p>The in-container browser provider is not configured. Screenshot and input relay remain unavailable. Open the tracker site separately if needed, then paste the resulting cookie into HnR settings.</p>
+        ) : session?.loginUrl ? (
           <iframe title="Tracker login" src={session.loginUrl} style={{ width: "100%", height: 560, border: "1px solid var(--border-light)" }} />
         ) : (
           <p>{start.isPending ? "Starting secure login session..." : "The in-container browser provider is unavailable."}</p>
