@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, useMemo } from "react";
 import { useSpeedHistory, useSeedingStats } from "../api/hooks";
 import { formatSpeed } from "../utils/formatters";
+import { ownValue } from "../utils/ownValue";
 import {
   downsampleLTTB,
   SpeedRingBuffer,
@@ -242,7 +243,10 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
   const [selectedRange, setSelectedRange] = useState<TimeRange>(() =>
     getInitialRange(maxPoints),
   );
-  const currentRangeConfig = TIME_RANGES[selectedRange];
+  const currentRangeConfig = ownValue(
+    TIME_RANGES,
+    selectedRange,
+  ) as TimeRangeConfig;
   const ringBufferRef = useRef<SpeedRingBuffer>(
     new SpeedRingBuffer(MAX_BUFFER_POINTS),
   );
@@ -479,7 +483,7 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
 
   const handleRangeChange = (range: TimeRange) => {
     setSelectedRange(range);
-    const cfg = TIME_RANGES[range];
+    const cfg = ownValue(TIME_RANGES, range);
     if (cfg) {
       const points = ringBufferRef.current.getPoints(cfg.points);
       setHistory(points);
@@ -772,8 +776,7 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
 
           ctx.beginPath();
           ctx.moveTo(firstX, bottom);
-          for (let i = 0; i < data.length; i++) {
-            const pt = data[i];
+          for (const pt of data) {
             const px =
               PADDING.left +
               ((offset + pt.index) / Math.max(1, windowPoints - 1)) *
@@ -782,7 +785,9 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
               PADDING.top,
               PADDING.top +
                 curChartHeight -
-                (pt[key] / niceMax) * curChartHeight,
+                ((key === "uploadSpeed" ? pt.uploadSpeed : pt.downloadSpeed) /
+                  niceMax) *
+                  curChartHeight,
             );
             ctx.lineTo(px, py);
           }
@@ -798,15 +803,18 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
 
         // Line stroke
         ctx.beginPath();
-        for (let i = 0; i < data.length; i++) {
-          const pt = data[i];
+        for (const [i, pt] of data.entries()) {
           const px =
             PADDING.left +
             ((offset + pt.index) / Math.max(1, windowPoints - 1)) *
               curChartWidth;
           const py = Math.max(
             PADDING.top,
-            PADDING.top + curChartHeight - (pt[key] / niceMax) * curChartHeight,
+            PADDING.top +
+              curChartHeight -
+              ((key === "uploadSpeed" ? pt.uploadSpeed : pt.downloadSpeed) /
+                niceMax) *
+                curChartHeight,
           );
           if (i === 0) {
             ctx.moveTo(px, py);
@@ -829,7 +837,11 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
               curChartWidth;
           const py = Math.max(
             PADDING.top,
-            PADDING.top + curChartHeight - (pt[key] / niceMax) * curChartHeight,
+            PADDING.top +
+              curChartHeight -
+              ((key === "uploadSpeed" ? pt.uploadSpeed : pt.downloadSpeed) /
+                niceMax) *
+                curChartHeight,
           );
           ctx.beginPath();
           ctx.arc(px, py, 2, 0, Math.PI * 2);
