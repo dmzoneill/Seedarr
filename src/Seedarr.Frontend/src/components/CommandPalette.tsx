@@ -633,7 +633,13 @@ export function CommandPalette({
         selectedIndex,
         selectedIndex + 1,
       )) {
-        selectedItem.onSelect();
+        // onSelect may be async; a rejection still surfaces as an
+        // unhandled rejection, as it did when the promise was ignored.
+        Promise.resolve(selectedItem.onSelect()).catch((error: unknown) => {
+          queueMicrotask(() => {
+            throw error;
+          });
+        });
       }
     }
   };
