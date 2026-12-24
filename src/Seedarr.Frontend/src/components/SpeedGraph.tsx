@@ -166,7 +166,7 @@ function safeCancelAnimationFrame(id: number): void {
 function getInitialRange(propMaxPoints?: number): TimeRange {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved in TIME_RANGES) {
+    if (saved && Object.prototype.hasOwnProperty.call(TIME_RANGES, saved)) {
       return saved as TimeRange;
     }
   } catch {
@@ -243,10 +243,8 @@ function SpeedGraph({ maxPoints }: SpeedGraphProps) {
   const [selectedRange, setSelectedRange] = useState<TimeRange>(() =>
     getInitialRange(maxPoints),
   );
-  const currentRangeConfig = ownValue(
-    TIME_RANGES,
-    selectedRange,
-  ) as TimeRangeConfig;
+  const currentRangeConfig =
+    ownValue(TIME_RANGES, selectedRange) ?? TIME_RANGES["60s"];
   const ringBufferRef = useRef<SpeedRingBuffer>(
     new SpeedRingBuffer(MAX_BUFFER_POINTS),
   );
