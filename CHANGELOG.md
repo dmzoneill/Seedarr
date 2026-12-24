@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.48](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.48) - 2026-12-24
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve object-injection findings in MediaPlayerModal (#1511)
+
+### 🔧 Maintenance & Improvements
+- chore(deps): bump the github-actions group with 2 updates (#1512)
+
 ## [v3.0.47](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.47) - 2026-12-23
 
 ### 🐛 Bug Fixes
