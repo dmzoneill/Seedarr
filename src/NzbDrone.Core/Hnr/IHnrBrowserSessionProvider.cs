@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace NzbDrone.Core.Hnr;
 
 public sealed record BrowserSessionInfo(string SessionId, string PluginId, string Status, string Url, DateTime CreatedAt, DateTime ExpiresAt, bool Authenticated, string Error = null);
-public sealed record BrowserInput(string Type, double X = 0, double Y = 0, string Key = null, string Text = null);
+public sealed record BrowserInput(string Type, double X = 0, double Y = 0, string Key = null, string Text = null, double DeltaX = 0, double DeltaY = 0);
 
 public interface IHnrBrowserSessionProvider : IAsyncDisposable
 {

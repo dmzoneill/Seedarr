@@ -51,6 +51,22 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
     });
   };
 
+  const sendWheel = (event: React.WheelEvent<HTMLImageElement>) => {
+    const image = imageRef.current;
+    if (!image || !sessionId) return;
+    event.preventDefault();
+    const bounds = image.getBoundingClientRect();
+    const scaleX = image.naturalWidth / bounds.width;
+    const scaleY = image.naturalHeight / bounds.height;
+    sendInput.mutate({
+      type: "wheel",
+      x: (event.clientX - bounds.left) * scaleX,
+      y: (event.clientY - bounds.top) * scaleY,
+      deltaX: event.deltaX * scaleX,
+      deltaY: event.deltaY * scaleY,
+    });
+  };
+
   return (
     <div className="modal-overlay" role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.75)", zIndex: 10000, padding: "2rem" }}>
       <div className="modal" style={{ background: "var(--bg-card, #2a2620)", maxWidth: 900, margin: "auto", padding: "1rem" }}>
@@ -66,6 +82,7 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
             alt="PrivateHD browser login"
             tabIndex={0}
             onClick={sendClick}
+            onWheel={sendWheel}
             onKeyDown={(event) => {
               if (!sessionId) return;
               event.preventDefault();

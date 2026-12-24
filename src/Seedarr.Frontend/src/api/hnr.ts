@@ -99,6 +99,8 @@ export interface HnrBrowserInput {
   y?: number;
   key?: string;
   text?: string;
+  deltaX?: number;
+  deltaY?: number;
 }
 
 export interface HnrParsedRow {

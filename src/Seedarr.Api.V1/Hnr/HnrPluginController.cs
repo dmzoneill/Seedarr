@@ -237,7 +237,7 @@ public class HnrPluginController : ControllerBase
         if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
         if (input == null || string.IsNullOrWhiteSpace(input.Type)) return BadRequest("Input type is required.");
         if (_browser == null) return StatusCode(503, new { message = "Browser provider unavailable." });
-        await _browser.SendInputAsync(sessionId, new BrowserInput(input.Type, input.X, input.Y, input.Key, input.Text), HttpContext.RequestAborted);
+        await _browser.SendInputAsync(sessionId, new BrowserInput(input.Type, input.X, input.Y, input.Key, input.Text, input.DeltaX, input.DeltaY), HttpContext.RequestAborted);
         return Accepted();
     }
 

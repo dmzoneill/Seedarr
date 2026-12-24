@@ -139,6 +139,8 @@ public class HnrBrowserInputResource
     public double Y { get; set; }
     public string Key { get; set; }
     public string Text { get; set; }
+    public double DeltaX { get; set; }
+    public double DeltaY { get; set; }
 }
 
 public class HnrPollResponse
