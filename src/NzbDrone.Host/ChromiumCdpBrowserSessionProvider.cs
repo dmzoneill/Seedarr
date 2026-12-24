@@ -37,7 +37,10 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
 
     public async Task<BrowserSessionInfo> StartAsync(string pluginId, string url, CancellationToken cancellationToken)
     {
-        var targets = await JsonDocument.ParseAsync(await _http.GetStreamAsync(_endpoint + "/json/new?" + Uri.EscapeDataString(url ?? "about:blank"), cancellationToken), cancellationToken: cancellationToken);
+        using var request = new HttpRequestMessage(HttpMethod.Put, _endpoint + "/json/new?" + Uri.EscapeDataString(url ?? "about:blank"));
+        using var response = await _http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var targets = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
         var ws = targets.RootElement.GetProperty("webSocketDebuggerUrl").GetString();
         var socket = new ClientWebSocket();
         await socket.ConnectAsync(new Uri(ws), cancellationToken);
@@ -79,11 +82,18 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
         var id = Interlocked.Increment(ref s.NextId);
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { id, method, @params = parameters }));
         await s.Socket.SendAsync(bytes, WebSocketMessageType.Text, true, ct);
-        var buffer = new byte[1024 * 1024]; var count = 0;
-        WebSocketReceiveResult part;
-        do { part = await s.Socket.ReceiveAsync(buffer.AsMemory(count), ct); count += part.Count; } while (!part.EndOfMessage);
-        using var doc = JsonDocument.Parse(buffer.AsSpan(0, count));
-        return doc.RootElement.Clone();
+        var buffer = new byte[1024 * 1024];
+        while (true)
+        {
+            var count = 0;
+            WebSocketReceiveResult part;
+            do { part = await s.Socket.ReceiveAsync(buffer.AsMemory(count), ct); count += part.Count; } while (!part.EndOfMessage);
+            using var doc = JsonDocument.Parse(buffer.AsSpan(0, count));
+            if (doc.RootElement.TryGetProperty("id", out var responseId) && responseId.GetInt32() == id)
+            {
+                return doc.RootElement.Clone();
+            }
+        }
     }
 
     public async ValueTask DisposeAsync() { foreach (var pair in _sessions) await pair.Value.DisposeAsync(); _sessions.Clear(); _http.Dispose(); }

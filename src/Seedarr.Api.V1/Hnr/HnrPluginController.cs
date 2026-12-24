@@ -209,7 +209,7 @@ public class HnrPluginController : ControllerBase
             BrowserSessions[session.SessionId] = session;
             return Ok(session);
         }
-        catch (Exception ex) { return StatusCode(503, new { message = "Unable to start browser session.", error = ex.Message }); }
+        catch (Exception) { return StatusCode(503, new { message = "Unable to start browser session." }); }
     }
 
     [HttpGet("plugins/{id}/browser-session/{sessionId}")]

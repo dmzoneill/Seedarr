@@ -26,7 +26,7 @@ public sealed class ChromiumProcessService : BackgroundService
 
         var executable = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_EXECUTABLE") ?? "chromium";
         var port = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_CDP_PORT") ?? "9222";
-        var userData = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_USER_DATA") ?? "/tmp/seedarr-chromium";
+        var userData = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_USER_DATA") ?? "/config/hnr/browser/privatehd";
 
         var startInfo = new ProcessStartInfo
         {
