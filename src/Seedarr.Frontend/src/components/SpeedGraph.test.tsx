@@ -307,4 +307,87 @@ void describe("SpeedGraph: Canvas Telemetry & HiDPI Retina Migration (Issue #310
       assert.equal(Number.isFinite(res.downloadSpeed), true);
     });
   });
+
+  // Mock localStorage for the Node test runner environment
+  const mockStorage = new Map<string, string>();
+  const storageMock = {
+    getItem: (key: string) => mockStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      mockStorage.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      mockStorage.delete(key);
+    },
+    clear: () => {
+      mockStorage.clear();
+    },
+    length: 0,
+    key: () => null,
+  } as unknown as Storage;
+
+  function activeRangeButtons(markup: string): string[] {
+    const labels: string[] = [];
+    const re =
+      /<button\b[^>]*class="speed-range-btn active"[^>]*>([^<]*)<\/button>/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(markup)) !== null) {
+      labels.push(m[1]);
+    }
+    return labels;
+  }
+
+  void describe("SpeedGraph: saved time range from localStorage", () => {
+    const originalStorage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "localStorage",
+    );
+
+    void it("restores a saved valid range", () => {
+      Object.defineProperty(globalThis, "localStorage", {
+        value: storageMock,
+        configurable: true,
+        writable: true,
+      });
+      try {
+        mockStorage.clear();
+        mockStorage.set("seedarr_speedgraph_range", "5m");
+        const markup = renderSpeedGraphMarkup();
+        assert.ok(/<canvas\b/.test(markup), "Must render canvas element");
+        assert.deepEqual(activeRangeButtons(markup), ["5m"]);
+      } finally {
+        if (originalStorage) {
+          Object.defineProperty(globalThis, "localStorage", originalStorage);
+        } else {
+          Reflect.deleteProperty(globalThis, "localStorage");
+        }
+      }
+    });
+
+    for (const saved of ["constructor", "__proto__", "toString"]) {
+      void it(`falls back to the default 60s range when the saved range is "${saved}"`, () => {
+        Object.defineProperty(globalThis, "localStorage", {
+          value: storageMock,
+          configurable: true,
+          writable: true,
+        });
+        try {
+          mockStorage.clear();
+          mockStorage.set("seedarr_speedgraph_range", saved);
+          const markup = renderSpeedGraphMarkup();
+          assert.ok(/<canvas\b/.test(markup), "Must render canvas element");
+          assert.deepEqual(
+            activeRangeButtons(markup),
+            ["60s"],
+            "Inherited property names must not be accepted as a saved range",
+          );
+        } finally {
+          if (originalStorage) {
+            Object.defineProperty(globalThis, "localStorage", originalStorage);
+          } else {
+            Reflect.deleteProperty(globalThis, "localStorage");
+          }
+        }
+      });
+    }
+  });
 });
