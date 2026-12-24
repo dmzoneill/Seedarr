@@ -11,18 +11,32 @@ public class PrivateHdHnrPluginTest
 {
     private const string Fixture = """
         <html>
-          <table class="table reseed">
+          <table class="table table-condensed table-striped table-bordered">
             <thead>
-              <tr><th>Torrent</th><th>Seeded</th><th>Ratio</th></tr>
+              <tr>
+                <th></th><th>File</th><th>Dl</th><th>A</th><th>Co</th><th>Up</th><th>Down</th><th>Ratio</th><th>Added</th><th>Updated</th><th></th><th>H&amp;R</th>
+              </tr>
             </thead>
             <tbody>
-              <tr>
+              <tr class="danger">
+                <td><i class="torrent-icon"></i></td>
                 <td>
-                  <a class="torrent-link" href="/torrent/8869-underworld-awakening-2012-1080p-bluray-avc-dts-hd-ma-71-blurg">Underworld Awakening 2012 1080p BluRay AVC DTS-HD MA 7.1 BLURG</a>
-                  <a class="torrent-download-icon" href="/download/torrent/8869.underworld.awakening.2012.1080p.bluray.avc.dts.hd.ma.7.1.blurg.torrent">Download</a>
+                  <a class="torrent-filename" href="https://privatehd.to/torrent/8869-underworld-awakening-2012-1080p-bluray-avc-dts-hd-ma-71-blurg" title="Underworld Awakening 2012 1080p BluRay AVC DTS-HD MA 7.1 BLURG">Underworld Awakening 2012 1080p...</a>
+                  <span title="File Size">4.77 GB</span>
                 </td>
-                <td>12 days / 14 days</td>
-                <td>0.42</td>
+                <td><a class="torrent-download-icon" href="https://privatehd.to/download/torrent/8869.underworld.awakening.2012.1080p.bluray.avc.dts.hd.ma.7.1.blurg.torrent">Download</a></td>
+                <td>no</td><td>yes</td>
+                <td><span>0.00 B</span></td>
+                <td><span>4.77 GB</span></td>
+                <td><span>0.00</span></td>
+                <td><span title="2026-12-22 17:28:55">1 day</span></td>
+                <td><span title="2026-12-22 20:14:08">1 day</span></td>
+                <td><span title="130 Mins">2h</span></td>
+                <td><span class="text-danger" title="Hit and Run Download, You need to seed this for 2 days!" data-hnr="4190">Yes: 2d</span></td>
+              </tr>
+              <tr>
+                <td></td><td><a class="torrent-filename" href="/torrent/9999-cleared">Cleared torrent</a></td>
+                <td></td><td>yes</td><td>yes</td><td>1 GB</td><td>1 GB</td><td>1.00</td><td></td><td></td><td>7d</td><td>Yes</td>
               </tr>
             </tbody>
           </table>
@@ -43,7 +57,7 @@ public class PrivateHdHnrPluginTest
     }
 
     [Test]
-    public void parses_privatehd_reseed_rows_and_download_links()
+    public void parses_privatehd_history_hnr_rows()
     {
         var rows = new ExposedPlugin().Parse(Fixture);
 
@@ -51,29 +65,44 @@ public class PrivateHdHnrPluginTest
         var row = rows[0];
         row.Name.Should().Be("Underworld Awakening 2012 1080p BluRay AVC DTS-HD MA 7.1 BLURG");
         row.ExternalId.Should().Be("8869");
-        row.DetailsUrl.Should().Be("/torrent/8869-underworld-awakening-2012-1080p-bluray-avc-dts-hd-ma-71-blurg");
-        row.DownloadUrl.Should().Be("/download/torrent/8869.underworld.awakening.2012.1080p.bluray.avc.dts.hd.ma.7.1.blurg.torrent");
-        row.CurrentSeedSeconds.Should().Be(12 * 24 * 3600);
-        row.RequiredSeedSeconds.Should().Be(14 * 24 * 3600);
-        row.RemainingSeedSeconds.Should().Be(2 * 24 * 3600);
-        row.Ratio.Should().BeApproximately(0.42, 0.001);
+        row.DetailsUrl.Should().Be("https://privatehd.to/torrent/8869-underworld-awakening-2012-1080p-bluray-avc-dts-hd-ma-71-blurg");
+        row.DownloadUrl.Should().Be("https://privatehd.to/download/torrent/8869.underworld.awakening.2012.1080p.bluray.avc.dts.hd.ma.7.1.blurg.torrent");
+        row.CurrentSeedSeconds.Should().Be(130 * 60);
+        row.RequiredSeedSeconds.Should().Be(2 * 24 * 3600);
+        row.RemainingSeedSeconds.Should().Be(2 * 24 * 3600 - 130 * 60);
+        row.Ratio.Should().Be(0);
+        row.UploadedBytes.Should().Be(0);
+        row.DownloadedBytes.Should().Be(4770000000);
         row.ClearanceRule.Mode.Should().Be(HnrClearanceMode.TimeOrRatio);
         row.ClearanceRule.RequiredRatio.Should().Be(0.9);
     }
 
     [Test]
-    public void resolves_profile_username_in_default_reseed_url()
+    public void returns_empty_for_a_privatehd_history_table_without_hnr_rows()
+    {
+        var html = """
+            <table>
+              <thead><tr><th>File</th><th>Ratio</th><th>H&amp;R</th></tr></thead>
+              <tbody><tr><td>No outstanding H&amp;R</td><td>1.00</td><td></td></tr></tbody>
+            </table>
+            """;
+
+        new ExposedPlugin().Parse(html).Should().BeEmpty();
+    }
+
+    [Test]
+    public void resolves_profile_username_in_default_history_url()
     {
         var plugin = new ExposedPlugin();
         var settings = new HnrPluginInstance { Username = "profile.user" };
 
-        plugin.Resolve(settings).Should().Be("https://privatehd.to/profile/profile.user/reseed");
+        plugin.Resolve(settings).Should().Be("https://privatehd.to/profile/profile.user/history?hnr=1");
 
         settings.ExtraSettingsJson = HnrExtraSettings.Serialize(new Dictionary<string, string>
         {
             ["profileUsername"] = "account-name"
         });
-        plugin.Resolve(settings).Should().Be("https://privatehd.to/profile/account-name/reseed");
+        plugin.Resolve(settings).Should().Be("https://privatehd.to/profile/account-name/history?hnr=1");
     }
 
     [Test]

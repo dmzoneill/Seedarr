@@ -232,7 +232,7 @@ flowchart TD
 | `IpTorrentsHnrPlugin` | IPTorrents `seeding_required.php` plus `/peers` active-torrent status (cookie session, 14 days or 1.0 ratio, announce hosts `routing.bgp.technology` / `ssl.empirehost.me` / `localhost.stackoverflow.tec` / `localhost.stackoverflow.tech`); deletion of rows marked `Requirement met` is opt-in and disabled by default |
 | `TorrentLeechHnrPlugin` | TorrentLeech profile or configured HnR page, table parsing with cookie session, configurable seed-time and ratio fallback |
 | `FileListHnrPlugin` | FileList account or configured HnR page, table parsing with cookie session, configurable seed-time and ratio fallback |
-| `PrivateHdHnrPlugin` | PrivateHD `/profile/{username}/reseed` page, `tracker.privatehd.to` announce host, profile username substitution, and PrivateHD torrent/download URL parsing; seed requirements remain configurable until an HnR fixture confirms the exact rule |
+| `PrivateHdHnrPlugin` | PrivateHD `/profile/{username}/history?hnr=1` H&R history page, `tracker.privatehd.to` announce host, profile username substitution, `[data-hnr]` row filtering, H&R tooltip required duration, upload/download/ratio/updated parsing, and exact torrent/download URL extraction; pagination remains pending |
 | `HnrPolicyGate` | Blocks stop/pause/delete for obligated torrents |
 | Settings > Hit and Run | Per-plugin settings, parsed list, active cleanup candidates, debug, and the HnR queue |
 

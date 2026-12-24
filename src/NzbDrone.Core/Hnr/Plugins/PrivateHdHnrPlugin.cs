@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
+using AngleSharp.Dom;
+using AngleSharp.Html.Parser;
 
 namespace NzbDrone.Core.Hnr.Plugins;
 
@@ -10,9 +13,18 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
     public const long DefaultRequiredHoursValue = 336;
     public const double DefaultRequiredRatioValue = 0.9;
 
-    private static readonly Regex TorrentSlug = new(
-        @"/torrent/(?<id>\d+)-(?<slug>[^/?#]+)",
+    private static readonly HtmlParser HtmlParser = new();
+    private static readonly Regex TorrentId = new(
+        @"/torrent/(?<id>\d+)(?:-|/)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+    private static readonly Regex ByteValue = new(
+        @"(?<value>[\d.,]+)\s*(?<unit>b|kb|kib|mb|mib|gb|gib|tb|tib)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
+    private static readonly Regex Ratio = new(
+        @"(?<ratio>\d+(?:[.,]\d+)?)",
+        RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 
     public override string Id => "privatehd";
@@ -26,7 +38,7 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         "tracker.privatehd.to"
     };
 
-    public override string DefaultHnrUrl => "https://privatehd.to/profile/{username}/reseed";
+    public override string DefaultHnrUrl => "https://privatehd.to/profile/{username}/history?hnr=1";
 
     public override HnrClearanceRule DefaultClearanceRule =>
         HnrClearanceRule.TimeOrRatio(DefaultRequiredHoursValue * 3600, DefaultRequiredRatioValue);
@@ -36,21 +48,21 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         HnrSettingsField.String(
             "profileUsername",
             "Profile username",
-            "PrivateHD profile username used to resolve {username} in the default reseed URL."),
+            "PrivateHD profile username used to resolve {username} in the default H&R history URL."),
         HnrSettingsField.String(
             "hnrUrl",
             "H&R URL",
-            "PrivateHD reseed page. Use {username} in the URL or set Profile username above.",
+            "PrivateHD H&R history page. The supplied HTML uses history?hnr=1. Override this if your account uses a different route.",
             DefaultHnrUrl),
         HnrSettingsField.Number(
             "requiredHours",
-            "Required seed hours",
-            "Fallback only when the reseed page does not expose a requirement. Verify this value against your PrivateHD account.",
+            "Fallback required seed hours",
+            "Used only when a row does not include the required time in its H&R tooltip. Verify this value against your PrivateHD account.",
             DefaultRequiredHoursValue.ToString(CultureInfo.InvariantCulture)),
         HnrSettingsField.Number(
             "requiredRatio",
             "Required ratio",
-            "Fallback ratio requirement. PrivateHD clears a row at 0.90 ratio. Set 0 to use seed time only.",
+            "PrivateHD clears a row at 0.90 ratio or when the required seed time is met. Set 0 to use seed time only.",
             DefaultRequiredRatioValue.ToString("0.0", CultureInfo.InvariantCulture))
     };
 
@@ -60,7 +72,8 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         HnrListColumn.From("current", "Seeded"),
         HnrListColumn.From("required", "Required"),
         HnrListColumn.From("remaining", "Remaining"),
-        HnrListColumn.From("ratio", "Ratio")
+        HnrListColumn.From("ratio", "Ratio"),
+        HnrListColumn.From("lastAction", "Updated")
     };
 
     protected override long DefaultRequiredHours => DefaultRequiredHoursValue;
@@ -68,7 +81,7 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
     protected override double DefaultRequiredRatio => DefaultRequiredRatioValue;
 
     protected override string DefaultPageDescription =>
-        "PrivateHD profile reseed page. Cookie authentication is recommended.";
+        "PrivateHD H&R history page. Cookie authentication is recommended.";
 
     protected override string DefaultHnrPath => DefaultHnrUrl;
 
@@ -94,29 +107,228 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
 
     protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
     {
-        var rows = base.ParseRows(html, settings, trace);
-        foreach (var row in rows)
+        if (string.IsNullOrWhiteSpace(html))
         {
-            if (string.IsNullOrWhiteSpace(row?.DetailsUrl) || string.IsNullOrWhiteSpace(row.ExternalId))
-            {
-                continue;
-            }
-
-            var match = TorrentSlug.Match(row.DetailsUrl);
-            if (row.DownloadUrl?.Contains("/download/torrent/", StringComparison.OrdinalIgnoreCase) == true)
-            {
-                continue;
-            }
-
-            if (!match.Success || !string.Equals(match.Groups["id"].Value, row.ExternalId, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var slug = match.Groups["slug"].Value;
-            row.DownloadUrl = $"download/torrent/{row.ExternalId}.{slug}.torrent";
+            return new List<HnrRow>();
         }
 
+        var document = HtmlParser.ParseDocument(html);
+        var table = FindHistoryTable(document);
+        if (table == null)
+        {
+            throw new InvalidOperationException("Could not find the PrivateHD H&R history table.");
+        }
+
+        var headers = ReadHeaders(table);
+        var uploadedIndex = FindHeader(headers, "up");
+        var downloadedIndex = FindHeader(headers, "down");
+        var ratioIndex = FindHeader(headers, "ratio");
+        var updatedIndex = FindHeader(headers, "updated");
+        var fallbackRequiredSeconds = ReadRequiredHours(settings) * 3600;
+        var requiredRatio = ReadRequiredRatio(settings);
+        var rows = new List<HnrRow>();
+
+        foreach (var tr in table.QuerySelectorAll("tbody tr"))
+        {
+            var hnrElement = tr.QuerySelector("[data-hnr]");
+            if (hnrElement == null)
+            {
+                continue;
+            }
+
+            var torrentLink = tr.QuerySelector("a.torrent-filename") ?? tr.QuerySelector("a[href*='/torrent/']");
+            if (torrentLink == null)
+            {
+                trace?.Parse.Warnings.Add("PrivateHD H&R row has no torrent details link");
+                continue;
+            }
+
+            var detailsUrl = torrentLink.GetAttribute("href");
+            var externalId = ExtractTorrentId(detailsUrl);
+            var name = torrentLink.GetAttribute("title");
+            name = string.IsNullOrWhiteSpace(name) ? VisibleText(torrentLink) : name.Trim();
+            var downloadUrl = tr.QuerySelector("a.torrent-download-icon[href]")?.GetAttribute("href");
+            downloadUrl ??= tr.QuerySelector("a[href*='/download/torrent/']")?.GetAttribute("href");
+            downloadUrl ??= BuildDownloadUrl(externalId);
+
+            var cells = tr.QuerySelectorAll("td").OfType<IElement>().ToList();
+            var hnrCell = hnrElement.ParentElement;
+            var seedCell = FindSeedCell(cells, hnrCell);
+            var current = ParseDuration(seedCell, trace);
+            var required = ParseRequiredDuration(hnrElement, fallbackRequiredSeconds);
+            var ratio = ParseRatio(CellAt(cells, ratioIndex));
+            var uploaded = ParseBytes(CellAt(cells, uploadedIndex));
+            var downloaded = ParseBytes(CellAt(cells, downloadedIndex));
+            var updated = ParseDate(CellAt(cells, updatedIndex));
+
+            rows.Add(new HnrRow
+            {
+                Name = name,
+                ExternalId = externalId,
+                DetailsUrl = detailsUrl,
+                DownloadUrl = downloadUrl,
+                CurrentSeedSeconds = current,
+                RequiredSeedSeconds = required,
+                RemainingSeedSeconds = Math.Max(0, required - current),
+                Ratio = ratio,
+                UploadedBytes = uploaded,
+                DownloadedBytes = downloaded,
+                LastActionAt = updated,
+                ClearanceRule = requiredRatio > 0
+                    ? HnrClearanceRule.TimeOrRatio(required, requiredRatio)
+                    : HnrClearanceRule.Time(required)
+            });
+        }
+
+        trace?.Line($"Parsed {rows.Count} PrivateHD H&R row(s)");
         return rows;
+    }
+
+    private static IElement FindHistoryTable(IDocument document)
+    {
+        return document.QuerySelectorAll("table")
+            .OfType<IElement>()
+            .FirstOrDefault(table => table.QuerySelector("tbody [data-hnr]") != null || IsHistoryTable(table));
+    }
+
+    private static bool IsHistoryTable(IElement table)
+    {
+        var headers = ReadHeaders(table);
+        return FindHeader(headers, "file") >= 0 &&
+               headers.Any(header => header.Contains("h&r", StringComparison.OrdinalIgnoreCase) ||
+                                     header.Contains("h & r", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static List<string> ReadHeaders(IElement table)
+    {
+        var row = table.QuerySelector("thead tr") ?? table.QuerySelector("tr");
+        return row?.QuerySelectorAll("th,td")
+            .Select(VisibleText)
+            .ToList() ?? new List<string>();
+    }
+
+    private static int FindHeader(IReadOnlyList<string> headers, string value)
+    {
+        for (var index = 0; index < headers.Count; index++)
+        {
+            if (headers[index].Equals(value, StringComparison.OrdinalIgnoreCase) ||
+                headers[index].Contains(value, StringComparison.OrdinalIgnoreCase))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    private static IElement FindSeedCell(IReadOnlyList<IElement> cells, IElement hnrCell)
+    {
+        if (hnrCell == null)
+        {
+            return null;
+        }
+
+        for (var index = 0; index < cells.Count; index++)
+        {
+            if (ReferenceEquals(cells[index], hnrCell))
+            {
+                return index > 0 ? cells[index - 1] : null;
+            }
+        }
+
+        return null;
+    }
+
+    private static IElement CellAt(IReadOnlyList<IElement> cells, int index)
+    {
+        return index >= 0 && index < cells.Count ? cells[index] : null;
+    }
+
+    private static string VisibleText(IElement element)
+    {
+        return element == null ? string.Empty : Regex.Replace(element.TextContent ?? string.Empty, @"\s+", " ").Trim();
+    }
+
+    private static string ExtractTorrentId(string url)
+    {
+        var match = string.IsNullOrWhiteSpace(url) ? null : TorrentId.Match(url);
+        return match?.Success == true ? match.Groups["id"].Value : null;
+    }
+
+    private static long ParseDuration(IElement element, HnrDebugTrace trace)
+    {
+        var text = element?.QuerySelector("[title]")?.GetAttribute("title") ?? VisibleText(element);
+        if (HnrDurationParser.TryParseDuration(text, out var duration))
+        {
+            trace?.Line($"parsed PrivateHD seed duration \"{text}\" -> current={duration}");
+            return duration;
+        }
+
+        return 0;
+    }
+
+    private static long ParseRequiredDuration(IElement element, long fallback)
+    {
+        var text = element?.GetAttribute("title") ?? VisibleText(element);
+        return HnrDurationParser.TryParseDuration(text, out var duration) ? duration : fallback;
+    }
+
+    private static double? ParseRatio(IElement element)
+    {
+        var match = Ratio.Match(VisibleText(element));
+        return match.Success &&
+               double.TryParse(match.Groups["ratio"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio)
+            ? ratio
+            : null;
+    }
+
+    private static long? ParseBytes(IElement element)
+    {
+        var match = ByteValue.Match(VisibleText(element));
+        if (!match.Success ||
+            !double.TryParse(match.Groups["value"].Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+        {
+            return null;
+        }
+
+        var multiplier = match.Groups["unit"].Value.ToLowerInvariant() switch
+        {
+            "b" => 1d,
+            "kb" => 1000d,
+            "kib" => 1024d,
+            "mb" => 1000d * 1000,
+            "mib" => 1024d * 1024,
+            "gb" => 1000d * 1000 * 1000,
+            "gib" => 1024d * 1024 * 1024,
+            "tb" => 1000d * 1000 * 1000 * 1000,
+            "tib" => 1024d * 1024 * 1024 * 1024,
+            _ => 1d
+        };
+
+        return (long)(value * multiplier);
+    }
+
+    private static DateTime? ParseDate(IElement element)
+    {
+        var value = element?.QuerySelector("[title]")?.GetAttribute("title");
+        return DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date)
+            ? date.ToUniversalTime()
+            : null;
+    }
+
+    private static long ReadRequiredHours(HnrPluginInstance settings)
+    {
+        var value = HnrExtraSettings.Get(settings, "requiredHours");
+        return long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var hours) && hours > 0
+            ? hours
+            : DefaultRequiredHoursValue;
+    }
+
+    private static double ReadRequiredRatio(HnrPluginInstance settings)
+    {
+        var value = HnrExtraSettings.Get(settings, "requiredRatio");
+        return double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var ratio) && ratio >= 0
+            ? ratio
+            : DefaultRequiredRatioValue;
     }
 }
