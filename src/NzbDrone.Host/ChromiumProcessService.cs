@@ -25,7 +25,10 @@ public sealed class ChromiumProcessService : BackgroundService
             return;
         }
 
-        var executable = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_EXECUTABLE") ?? "chromium";
+        var configuredExecutable = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_EXECUTABLE");
+        var executable = string.IsNullOrWhiteSpace(configuredExecutable)
+            ? (File.Exists("/usr/bin/chromium") ? "chromium" : "chromium-browser")
+            : configuredExecutable;
         var port = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_CDP_PORT") ?? "9222";
         var userData = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_USER_DATA") ?? "/config/hnr/browser/privatehd";
         Directory.CreateDirectory(userData);
