@@ -41,13 +41,11 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
   const sendClick = (event: React.MouseEvent<HTMLImageElement>) => {
     const image = imageRef.current;
     if (!image || !sessionId) return;
-    const bounds = image.getBoundingClientRect();
-    const scaleX = image.naturalWidth / bounds.width;
-    const scaleY = image.naturalHeight / bounds.height;
+    const { x, y } = browserPoint(image, event.clientX, event.clientY);
     sendInput.mutate({
       type: "click",
-      x: (event.clientX - bounds.left) * scaleX,
-      y: (event.clientY - bounds.top) * scaleY,
+      x,
+      y,
     });
   };
 
@@ -55,15 +53,13 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
     const image = imageRef.current;
     if (!image || !sessionId) return;
     event.preventDefault();
-    const bounds = image.getBoundingClientRect();
-    const scaleX = image.naturalWidth / bounds.width;
-    const scaleY = image.naturalHeight / bounds.height;
+    const { x, y, scale } = browserPoint(image, event.clientX, event.clientY);
     sendInput.mutate({
       type: "wheel",
-      x: (event.clientX - bounds.left) * scaleX,
-      y: (event.clientY - bounds.top) * scaleY,
-      deltaX: event.deltaX * scaleX,
-      deltaY: event.deltaY * scaleY,
+      x,
+      y,
+      deltaX: event.deltaX / scale,
+      deltaY: event.deltaY / scale,
     });
   };
 
@@ -97,4 +93,28 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
       </div>
     </div>
   );
+}
+
+function browserPoint(image: HTMLImageElement, clientX: number, clientY: number) {
+  const bounds = image.getBoundingClientRect();
+  const scale = Math.min(
+    bounds.width / image.naturalWidth,
+    bounds.height / image.naturalHeight,
+  );
+  const renderedWidth = image.naturalWidth * scale;
+  const renderedHeight = image.naturalHeight * scale;
+  const offsetX = (bounds.width - renderedWidth) / 2;
+  const offsetY = (bounds.height - renderedHeight) / 2;
+
+  return {
+    x: Math.max(
+      0,
+      Math.min(image.naturalWidth, (clientX - bounds.left - offsetX) / scale),
+    ),
+    y: Math.max(
+      0,
+      Math.min(image.naturalHeight, (clientY - bounds.top - offsetY) / scale),
+    ),
+    scale,
+  };
 }

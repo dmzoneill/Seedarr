@@ -100,13 +100,26 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
     public async Task SendInputAsync(string sessionId, BrowserInput input, CancellationToken cancellationToken)
     {
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Expires <= DateTime.UtcNow) throw new InvalidOperationException("Browser session expired.");
-        var method = input.Type?.ToLowerInvariant() switch { "mouse" or "click" => "Input.dispatchMouseEvent", "wheel" => "Input.dispatchMouseEvent", "key" => "Input.dispatchKeyEvent", "text" => "Input.insertText", _ => throw new ArgumentException("Unsupported input type.") };
-        object parameters = method == "Input.dispatchMouseEvent" && string.Equals(input.Type, "wheel", StringComparison.OrdinalIgnoreCase)
-            ? new { type = "mouseWheel", x = input.X, y = input.Y, deltaX = input.DeltaX, deltaY = input.DeltaY }
-            : method == "Input.dispatchMouseEvent"
-                ? new { type = "mousePressed", x = input.X, y = input.Y, button = "left", clickCount = 1 }
-                : method == "Input.dispatchKeyEvent" ? new { type = "keyDown", key = input.Key, text = input.Text } : new { text = input.Text };
-        await Command(s, method, parameters, cancellationToken);
+        var type = input.Type?.ToLowerInvariant();
+        switch (type)
+        {
+            case "mouse":
+            case "click":
+                await Command(s, "Input.dispatchMouseEvent", new { type = "mousePressed", x = input.X, y = input.Y, button = "left", clickCount = 1 }, cancellationToken);
+                await Command(s, "Input.dispatchMouseEvent", new { type = "mouseReleased", x = input.X, y = input.Y, button = "left", clickCount = 1 }, cancellationToken);
+                return;
+            case "wheel":
+                await Command(s, "Input.dispatchMouseEvent", new { type = "mouseWheel", x = input.X, y = input.Y, deltaX = input.DeltaX, deltaY = input.DeltaY }, cancellationToken);
+                return;
+            case "key":
+                await Command(s, "Input.dispatchKeyEvent", new { type = "keyDown", key = input.Key, text = input.Text }, cancellationToken);
+                return;
+            case "text":
+                await Command(s, "Input.insertText", new { text = input.Text }, cancellationToken);
+                return;
+            default:
+                throw new ArgumentException("Unsupported input type.");
+        }
     }
 
     public async Task<byte[]> ScreenshotAsync(string sessionId, CancellationToken cancellationToken)
