@@ -1,4 +1,11 @@
-import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+  useDeferredValue,
+} from "react";
 import type { DownloadHistoryEntry } from "../api/types";
 import { filterAndRankItems } from "../utils/fuzzySearch";
 import { useNavigate } from "react-router";
@@ -582,9 +589,30 @@ export function CommandPalette({
     return filterAndRankItems(items, deferredQuery, 30);
   }, [items, deferredQuery]);
 
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [filteredItems]);
+  // The results list is rebuilt whenever any dependency of `items` changes
+  // identity (the mutation hooks return a new object on every render), so a
+  // rebuilt list must not throw away the keyboard selection. Only a changed
+  // search or a freshly opened palette goes back to the first row; otherwise
+  // the selection stays where it is, moved up only if the list got shorter.
+  const prevSelectionScope = useRef<{
+    isOpen: boolean;
+    query: string;
+  } | null>(null);
+  useLayoutEffect(() => {
+    const prev = prevSelectionScope.current;
+    prevSelectionScope.current = { isOpen, query };
+    if (
+      prev === null ||
+      prev.query !== query ||
+      (isOpen && !prev.isOpen)
+    ) {
+      setSelectedIndex(0);
+      return;
+    }
+    setSelectedIndex((current) =>
+      Math.max(0, Math.min(current, filteredItems.length - 1)),
+    );
+  }, [filteredItems, query, isOpen]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
