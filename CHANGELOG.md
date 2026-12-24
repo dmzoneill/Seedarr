@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.50](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.50) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in SpeedGraph (#1514)
+
 ## [v3.0.49](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.49) - 2026-12-24
 
 ### 🔧 Maintenance & Improvements
