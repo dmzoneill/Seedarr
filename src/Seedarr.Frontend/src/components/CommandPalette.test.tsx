@@ -21,7 +21,8 @@ class FakeEventImpl implements FakeEvent {
   target?: FakeNode;
   defaultPrevented = false;
   nativeEvent: FakeEvent;
-  [key: string]: unknown;
+  bubbles?: boolean;
+  key?: string;
   constructor(type: string, init: Record<string, unknown> = {}) {
     this.type = type;
     Object.assign(this, init);
@@ -40,7 +41,7 @@ class FakeNode {
   childNodes: FakeNode[] = [];
   parentNode: FakeNode | null = null;
   ownerDocument: FakeDocument | null = null;
-  listeners: Record<string, Set<FakeListener>> = {};
+  listeners = new Map<string, Set<FakeListener>>();
 
   get firstChild(): FakeNode | null {
     return this.childNodes[0] ?? null;
@@ -80,17 +81,22 @@ class FakeNode {
     return child;
   }
   addEventListener(type: string, fn: FakeListener): void {
-    (this.listeners[type] ||= new Set()).add(fn);
+    let set = this.listeners.get(type);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(type, set);
+    }
+    set.add(fn);
   }
   removeEventListener(type: string, fn: FakeListener): void {
-    this.listeners[type]?.delete(fn);
+    this.listeners.get(type)?.delete(fn);
   }
   dispatchEvent(event: FakeEvent): boolean {
     event.target ||= this;
-    for (const fn of [...(this.listeners[event.type] ?? [])]) fn.call(this, event);
+    for (const fn of [...(this.listeners.get(event.type) ?? [])]) fn.call(this, event);
     let node: FakeNode | null = this.parentNode;
     while (node) {
-      for (const fn of [...(node.listeners[event.type] ?? [])]) fn.call(node, event);
+      for (const fn of [...(node.listeners.get(event.type) ?? [])]) fn.call(node, event);
       node = node.parentNode;
     }
     return true;
@@ -118,10 +124,14 @@ class FakeNode {
   }
 }
 
-interface FakeStyle {
-  setProperty: (k: string, v: string) => void;
-  removeProperty: (k: string) => void;
-  [key: string]: unknown;
+class FakeStyle {
+  private readonly props = new Map<string, string>();
+  setProperty(k: string, v: string): void {
+    this.props.set(k, v);
+  }
+  removeProperty(k: string): void {
+    this.props.delete(k);
+  }
 }
 
 class FakeElement extends FakeNode {
@@ -129,7 +139,7 @@ class FakeElement extends FakeNode {
   nodeName: string;
   localName: string;
   namespaceURI: string;
-  attributes: Record<string, string> = {};
+  attributes = new Map<string, string>();
   value = "";
   style: FakeStyle;
   constructor(tag: string, ns?: string) {
@@ -139,30 +149,22 @@ class FakeElement extends FakeNode {
     this.nodeName = this.tagName;
     this.localName = tag;
     this.namespaceURI = ns ?? "http://www.w3.org/1999/xhtml";
-    const style: FakeStyle = {
-      setProperty(k: string, v: string) {
-        style[k] = v;
-      },
-      removeProperty(k: string) {
-        delete style[k];
-      },
-    };
-    this.style = style;
+    this.style = new FakeStyle();
   }
   setAttribute(k: string, v: string): void {
-    this.attributes[k] = String(v);
+    this.attributes.set(k, String(v));
   }
   setAttributeNS(_ns: string, k: string, v: string): void {
-    this.attributes[k] = String(v);
+    this.attributes.set(k, String(v));
   }
   removeAttribute(k: string): void {
-    delete this.attributes[k];
+    this.attributes.delete(k);
   }
   getAttribute(k: string): string | null {
-    return k in this.attributes ? this.attributes[k] : null;
+    return this.attributes.get(k) ?? null;
   }
   hasAttribute(k: string): boolean {
-    return k in this.attributes;
+    return this.attributes.has(k);
   }
   get children(): FakeElement[] & { item: (i: number) => FakeElement | null } {
     const arr = this.childNodes.filter((c): c is FakeElement => c.nodeType === 1);
@@ -199,11 +201,12 @@ class FakeElement extends FakeNode {
     }
   }
   querySelectorAll(selector: string): FakeElement[] {
-    const m = /^\[([\w-]+)(?:="([^"]*)")?\]$/.exec(selector);
+    const m = parseAttributeSelector(selector);
     const out: FakeElement[] = [];
     for (const el of this.walk()) {
       if (m) {
-        if (m[2] === undefined ? el.hasAttribute(m[1]) : el.getAttribute(m[1]) === m[2]) out.push(el);
+        const actual = el.getAttribute(m.name);
+        if (m.value === null ? actual !== null : actual === m.value) out.push(el);
       } else if (el.localName === selector) {
         out.push(el);
       }
@@ -213,6 +216,27 @@ class FakeElement extends FakeNode {
   querySelector(selector: string): FakeElement | null {
     return this.querySelectorAll(selector)[0] ?? null;
   }
+}
+
+interface AttributeSelector {
+  name: string;
+  value: string | null;
+}
+
+// Parses [name] and [name="value"] selectors without a regular expression.
+function parseAttributeSelector(selector: string): AttributeSelector | null {
+  if (!selector.startsWith("[") || !selector.endsWith("]")) return null;
+  const inner = selector.slice(1, -1);
+  const eq = inner.indexOf("=");
+  if (eq < 0) {
+    return inner.length > 0 ? { name: inner, value: null } : null;
+  }
+  const name = inner.slice(0, eq);
+  let value = inner.slice(eq + 1);
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+    value = value.slice(1, -1);
+  }
+  return name.length > 0 ? { name, value } : null;
 }
 
 class FakeText extends FakeNode {
@@ -283,20 +307,20 @@ function installTestDom(): TestDom {
 
   const g = globalThis as unknown as Record<string, unknown>;
   const store = new Map<string, string>();
+  g.document = doc;
+  g.window = globalThis;
+  g.Node = FakeElement;
+  g.Element = FakeElement;
+  g.HTMLElement = FakeElement;
+  g.HTMLIFrameElement = class {};
+  g.Event = FakeEventImpl;
+  g.KeyboardEvent = FakeEventImpl;
+  g.MouseEvent = FakeEventImpl;
+  g.SVGElement = class {};
+  g.DocumentFragment = class {};
+  g.Text = FakeText;
+  g.HTMLInputElement = FakeElement;
   Object.assign(g, {
-    document: doc,
-    window: globalThis,
-    Node: FakeElement,
-    Element: FakeElement,
-    HTMLElement: FakeElement,
-    HTMLIFrameElement: class {},
-    Event: FakeEventImpl,
-    KeyboardEvent: FakeEventImpl,
-    MouseEvent: FakeEventImpl,
-    SVGElement: class {},
-    DocumentFragment: class {},
-    Text: FakeText,
-    HTMLInputElement: FakeElement,
     localStorage: {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => {
