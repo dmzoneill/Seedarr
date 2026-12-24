@@ -16,6 +16,7 @@ public sealed class ChromiumProcessService : BackgroundService
 {
     private readonly Logger _logger = LogManager.GetCurrentClassLogger();
     private Process _process;
+    private Process _displayProcess;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -34,7 +35,36 @@ public sealed class ChromiumProcessService : BackgroundService
         var port = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_CDP_PORT") ?? "9222";
         var userData = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_USER_DATA") ?? "/config/hnr/browser/privatehd";
         Directory.CreateDirectory(userData);
-
+        foreach (var singleton in new[] { "SingletonLock", "SingletonCookie", "SingletonSocket" })
+        {
+            try
+            {
+                File.Delete(Path.Combine(userData, singleton));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.Warn(ex, "Unable to clear stale Chromium profile lock {0}.", singleton);
+            }
+        }
+        var headless = !string.Equals(Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_HEADLESS"), "false", StringComparison.OrdinalIgnoreCase);
+        var display = Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_DISPLAY") ?? ":99";
+        if (!headless)
+        {
+            var displayStartInfo = new ProcessStartInfo
+            {
+                FileName = "Xvfb",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            displayStartInfo.ArgumentList.Add(display);
+            displayStartInfo.ArgumentList.Add("-screen");
+            displayStartInfo.ArgumentList.Add("0");
+            displayStartInfo.ArgumentList.Add("1280x900x24");
+            displayStartInfo.ArgumentList.Add("-nolisten");
+            displayStartInfo.ArgumentList.Add("tcp");
+            _displayProcess = Process.Start(displayStartInfo) ?? throw new InvalidOperationException("Xvfb did not start.");
+            await Task.Delay(250, stoppingToken);
+        }
         var startInfo = new ProcessStartInfo
         {
             FileName = executable,
@@ -43,7 +73,16 @@ public sealed class ChromiumProcessService : BackgroundService
             RedirectStandardOutput = false,
             CreateNoWindow = true,
         };
-        startInfo.ArgumentList.Add("--headless=new");
+        if (headless)
+        {
+            startInfo.ArgumentList.Add("--headless=new");
+        }
+        else
+        {
+            startInfo.Environment["DISPLAY"] = display;
+        }
+        startInfo.ArgumentList.Add("--no-first-run");
+        startInfo.ArgumentList.Add("--no-default-browser-check");
         startInfo.ArgumentList.Add("--no-sandbox");
         startInfo.ArgumentList.Add("--disable-dev-shm-usage");
         startInfo.ArgumentList.Add("--disable-gpu");
@@ -83,7 +122,21 @@ public sealed class ChromiumProcessService : BackgroundService
             }
         }
 
+        if (_displayProcess is { HasExited: false })
+        {
+            try
+            {
+                _displayProcess.Kill(entireProcessTree: true);
+                await _displayProcess.WaitForExitAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                _logger.Warn(ex, "Unable to stop Xvfb cleanly.");
+            }
+        }
+
         _process?.Dispose();
+        _displayProcess?.Dispose();
         await base.StopAsync(cancellationToken);
     }
 
