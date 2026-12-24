@@ -32,7 +32,7 @@ interface CommandItem {
   posterUrl?: string | null;
   badge?: string;
   badgeClass?: string;
-  onSelect: () => void | Promise<void>;
+  onSelect: () => void;
 }
 
 interface CommandPaletteProps {
@@ -633,13 +633,7 @@ export function CommandPalette({
         selectedIndex,
         selectedIndex + 1,
       )) {
-        // onSelect may be async; a rejection still surfaces as an
-        // unhandled rejection, as it did when the promise was ignored.
-        Promise.resolve(selectedItem.onSelect()).catch((error: unknown) => {
-          queueMicrotask(() => {
-            throw error;
-          });
-        });
+        selectedItem.onSelect();
       }
     }
   };
