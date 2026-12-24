@@ -52,7 +52,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 
 # hadolint ignore=DL3008
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends curl gosu && \
+    apt-get install -y --no-install-recommends curl gosu chromium xvfb && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/*
 
 RUN mkdir -p /config /data /app/fixtures
