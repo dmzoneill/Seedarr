@@ -69,8 +69,10 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
             DefaultHnrUrl),
         HnrSettingsField.String(
             "pid",
-            "PrivateHD PID",
-            "Optional PrivateHD PID used with Username and Password for the documented /api/v1/jackett/auth bearer-token flow."),
+            "PrivateHD API PID",
+            "Optional API PID used only with the fallback Username and Password fields for the documented /api/v1/jackett/auth bearer-token flow. This is not the linked indexer ID.",
+            null,
+            true),
         HnrSettingsField.Boolean(
             "browserMode",
             "Use embedded browser session",

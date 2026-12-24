@@ -14,9 +14,9 @@ public class HnrSettingsField
 
     public bool Secret { get; set; }
 
-    public static HnrSettingsField String(string key, string label, string help = null, string defaultValue = null)
+    public static HnrSettingsField String(string key, string label, string help = null, string defaultValue = null, bool secret = false)
     {
-        return new HnrSettingsField { Key = key, Label = label, Type = "string", HelpText = help, DefaultValue = defaultValue };
+        return new HnrSettingsField { Key = key, Label = label, Type = "string", HelpText = help, DefaultValue = defaultValue, Secret = secret };
     }
 
     public static HnrSettingsField Number(string key, string label, string help = null, string defaultValue = null)
