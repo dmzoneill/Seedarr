@@ -86,8 +86,9 @@ function HnrPluginPage({
   const columns = data?.listColumns || [];
   const extraSchema = data?.extraSettingsSchema || [];
   const browserField = extraSchema.find((field) => field.key === "browserMode");
+  const extra = settings?.extra ?? {};
   const browserEnabled =
-    (settings.extra.browserMode ?? browserField?.defaultValue ?? "false") ===
+    (extra.browserMode ?? browserField?.defaultValue ?? "false") ===
     "true";
   const rows = poll?.rows || [];
   const persistedCleanupCandidates = (cleanupQueue || [])
@@ -114,7 +115,7 @@ function HnrPluginPage({
         ),
     ),
   ];
-  const cleanupEnabled = settings?.extra.deleteClearedTorrents === "true";
+  const cleanupEnabled = extra.deleteClearedTorrents === "true";
 
   const health = useMemo(() => {
     if (poll?.trace) {
@@ -231,7 +232,7 @@ function HnrPluginPage({
                 onChange={(e) =>
                   update({
                     extra: {
-                      ...settings.extra,
+                      ...extra,
                       browserMode: e.target.checked ? "true" : "false",
                     },
                   })
@@ -359,13 +360,13 @@ function HnrPluginPage({
               <input
                 type="checkbox"
                 checked={
-                  (settings.extra[field.key] ?? field.defaultValue ?? "false") ===
+                  (extra[field.key] ?? field.defaultValue ?? "false") ===
                   "true"
                 }
                 onChange={(e) =>
                   update({
                     extra: {
-                      ...settings.extra,
+                      ...extra,
                       [field.key]: e.target.checked ? "true" : "false",
                     },
                   })
@@ -380,10 +381,10 @@ function HnrPluginPage({
                       ? "number"
                       : "text"
                 }
-                value={settings.extra[field.key] ?? field.defaultValue ?? ""}
+                value={extra[field.key] ?? field.defaultValue ?? ""}
                 onChange={(e) =>
                   update({
-                    extra: { ...settings.extra, [field.key]: e.target.value },
+                    extra: { ...extra, [field.key]: e.target.value },
                   })
                 }
                 style={{ width: "100%" }}
@@ -407,7 +408,7 @@ function HnrPluginPage({
             const next = {
               ...settings,
               enabled: true,
-              extra: { ...settings.extra, browserMode: "true" },
+              extra: { ...extra, browserMode: "true" },
             };
             update(next);
             save.mutate(next);
