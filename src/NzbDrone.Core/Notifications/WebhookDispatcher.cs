@@ -97,27 +97,33 @@ public class WebhookDispatcher : IWebhookDispatcher
 
     private static readonly Regex TelegramBotPathRegex = new(
         @"(api\.telegram\.org/bot)[^/?#\s]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TelegramBotTokenRegex = new(
         @"\bbot\d+:[A-Za-z0-9_-]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex DiscordWebhookRegex = new(
         @"/api/webhooks/(?<id>\d+)/[^/?#\s]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SlackWebhookRegex = new(
         @"/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex QueryParamTokenRegex = new(
         @"((?:[?&]|^)(?:api[_-]?key|bot[_-]?token|token|passkey|secret|password|auth|access[_-]?token)=)[^&#\s]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex BasicAuthRegex = new(
         @"(https?://[^:/@\s]+:)([^@/\s]+)(@)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     public static string SanitizeUrlForLogging(string url)
     {
