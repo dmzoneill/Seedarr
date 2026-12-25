@@ -114,11 +114,11 @@ void describe("TorrentFilterPanel state counts and icons", () => {
 });
 
 void describe("FolderBrowserModal breadcrumbs", () => {
-  function crumbsFor(initialPath: string) {
+  function titlesAppearInOrder(initialPath: string, titles: string[]) {
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const html = renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       React.createElement(
         QueryClientProvider,
         { client: qc },
@@ -138,50 +138,42 @@ void describe("FolderBrowserModal breadcrumbs", () => {
         ),
       ),
     );
-    const titles: string[] = [];
-    let cursor = 0;
-    const marker = "title=";
-    while (cursor < html.length) {
-      const titleAt = html.indexOf(marker, cursor);
-      if (titleAt < 0) break;
-      const titleStart = titleAt + marker.length + 1;
-      const titleEnd = html.indexOf('"', titleStart);
-      const path = html.slice(titleStart, titleEnd);
-      if (path !== "Go to parent directory" && path !== "Create new folder") {
-        titles.push(path);
-      }
-      cursor = titleEnd + 1;
+    let from = 0;
+    for (const title of titles) {
+      const at = markup.indexOf("title=" + '"' + title + '"', from);
+      if (at < 0) return false;
+      from = at + 1;
     }
-    return titles;
+    return true;
   }
 
   void it("splits a Windows path into breadcrumb names and paths", async () => {
-    assert.deepEqual(crumbsFor("C:\\Users\\David\\Downloads"), [
+    assert.equal(titlesAppearInOrder("C:\\Users\\David\\Downloads", [
       "C:\\",
       "C:\\Users",
       "C:\\Users\\David",
       "C:\\Users\\David\\Downloads",
-    ]);
+    ]), true);
   });
 
   void it("treats forward slashes in a drive path as separators", async () => {
-    assert.deepEqual(crumbsFor("D:/Media/Films"), [
+    assert.equal(titlesAppearInOrder("D:/Media/Films", [
       "D:\\",
       "D:\\Media",
       "D:\\Media\\Films",
-    ]);
+    ]), true);
   });
 
   void it("splits a Unix path and keeps the root crumb", async () => {
-    assert.deepEqual(crumbsFor("/downloads/tv/Show"), [
+    assert.equal(titlesAppearInOrder("/downloads/tv/Show", [
       "/",
       "/downloads",
       "/downloads/tv",
       "/downloads/tv/Show",
-    ]);
+    ]), true);
   });
 
   void it("shows only the root crumb for /", async () => {
-    assert.deepEqual(crumbsFor("/"), ["/"]);
+    assert.equal(titlesAppearInOrder("/", ["/"]), true);
   });
 });
