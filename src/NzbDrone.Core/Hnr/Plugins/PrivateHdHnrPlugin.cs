@@ -12,7 +12,7 @@ using AngleSharp.Html.Parser;
 
 namespace NzbDrone.Core.Hnr.Plugins;
 
-public class PrivateHdHnrPlugin : TableHnrPluginBase
+public class PrivateHdHnrPlugin : TableHnrPluginBase, IHnrRelaySnapshotPlugin
 {
     public const long DefaultRequiredHoursValue = 336;
     public const double DefaultRequiredRatioValue = 0.9;
@@ -32,6 +32,7 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         TimeSpan.FromSeconds(1));
 
     private string _apiToken;
+    private HnrBrowserRelaySnapshot _relaySnapshot;
 
     public override string Id => "privatehd";
 
@@ -181,9 +182,36 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         }
     }
 
-    protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+    public HnrListResult ImportRelaySnapshot(HnrBrowserRelaySnapshot snapshot, HnrPluginInstance settings, HnrDebugTrace trace)
     {
-        if (string.IsNullOrWhiteSpace(html))
+        _relaySnapshot = snapshot;
+        var rows = snapshot?.Rows ?? new List<HnrRow>();
+        return new HnrListResult
+        {
+            Success = true,
+            Rows = rows,
+            PagesFetched = 1,
+            DefaultClearanceRule = DefaultClearanceRule
+        };
+    }
+
+    public HnrCleanupResult ImportRelayCleanup(HnrBrowserRelaySnapshot snapshot, HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        var rows = new List<HnrCleanupRow>();
+        if (snapshot?.CleanupRows != null)
+        {
+            rows.AddRange(snapshot.CleanupRows);
+        }
+
+        if (snapshot?.ActiveRows != null)
+        {
+            rows.AddRange(snapshot.ActiveRows);
+        }
+
+        return new HnrCleanupResult { Success = true, Rows = rows };
+    }
+
+    protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
         {
             return new List<HnrRow>();
         }

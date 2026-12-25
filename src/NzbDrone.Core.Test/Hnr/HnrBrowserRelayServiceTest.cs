@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Hnr;
@@ -54,10 +55,34 @@ public class HnrBrowserRelayServiceTest
     }
 
     [Test]
+    public void accepts_typed_snapshot_cleanup_rows_without_http()
+    {
+        var plugin = new PrivateHdHnrPlugin();
+        var snapshot = new HnrBrowserRelaySnapshot
+        {
+            Rows = new List<HnrRow>
+            {
+                new() { ExternalId = "42", Name = "Example" }
+            },
+            ActiveRows = new List<HnrCleanupRow>
+            {
+                new() { ExternalId = "42", Name = "Example", RequirementMet = true }
+            }
+        };
+
+        var list = ((IHnrRelaySnapshotPlugin)plugin).ImportRelaySnapshot(snapshot, new HnrPluginInstance(), new HnrDebugTrace());
+        var cleanup = ((IHnrRelaySnapshotPlugin)plugin).ImportRelayCleanup(snapshot, new HnrPluginInstance(), new HnrDebugTrace());
+
+        list.Success.Should().BeTrue();
+        list.Rows.Should().ContainSingle(row => row.ExternalId == "42");
+        cleanup.Success.Should().BeTrue();
+        cleanup.Rows.Should().ContainSingle(row => row.ExternalId == "42" && row.RequirementMet);
+    }
+
+    [Test]
     public void can_claim_without_pairing_code_for_an_allowlisted_host()
     {
         var service = new HnrBrowserRelayService(new HnrPluginRegistry(new[] { new PrivateHdHnrPlugin() }));
-
         service.TryClaimOpen("client-a", new[] { "privatehd.to" }, out var capability).Should().BeTrue();
         capability.Should().NotBeNull();
         capability.PluginId.Should().Be("privatehd");

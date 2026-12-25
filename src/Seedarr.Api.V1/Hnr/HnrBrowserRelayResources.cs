@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using NzbDrone.Core.Hnr;
 
 namespace Seedarr.Api.V1.Hnr;
 
@@ -50,4 +51,6 @@ public class HnrBrowserRelayImportResource
     public string Html { get; set; }
 
     public bool Apply { get; set; }
+
+    public HnrBrowserRelaySnapshot Snapshot { get; set; }
 }

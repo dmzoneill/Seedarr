@@ -55,6 +55,7 @@ public interface IHnrCoordinator
     HnrPollResult Test(string pluginId);
     HnrPollResult Refresh(string pluginId);
     HnrPollResult Import(string pluginId, string html, bool apply = false);
+    HnrPollResult Import(string pluginId, HnrBrowserRelaySnapshot snapshot, bool apply = false);
     void PollAll();
     HnrDebugTrace GetLastTrace(string pluginId);
     HnrPollResult GetLastPoll(string pluginId);
@@ -267,6 +268,21 @@ public class HnrCoordinator : IHnrCoordinator
         });
     }
 
+    public HnrPollResult Import(string pluginId, HnrBrowserRelaySnapshot snapshot, bool apply = false)
+    {
+        return Poll(pluginId, apply, (plugin, instance, trace) =>
+        {
+            trace.Session.Mode = "browser-relay";
+            trace.Session.CookiePresent = false;
+            trace.Line(apply
+                ? "Imported typed snapshot from the desktop browser relay."
+                : "Imported typed snapshot from the desktop browser relay (preview only).");
+            return plugin is IHnrRelaySnapshotPlugin relay
+                ? relay.ImportRelaySnapshot(snapshot, instance, trace)
+                : new HnrListResult { Success = false, Error = "This plugin does not support typed browser relay snapshots.", DefaultClearanceRule = plugin.DefaultClearanceRule };
+        }, snapshot);
+    }
+
     private HnrPollResult Poll(string pluginId, bool apply)
     {
         return Poll(pluginId, apply, (plugin, instance, trace) => plugin.FetchList(instance, trace));
@@ -275,7 +291,8 @@ public class HnrCoordinator : IHnrCoordinator
     private HnrPollResult Poll(
         string pluginId,
         bool apply,
-        Func<IHnrPlugin, HnrPluginInstance, HnrDebugTrace, HnrListResult> fetch)
+        Func<IHnrPlugin, HnrPluginInstance, HnrDebugTrace, HnrListResult> fetch,
+        HnrBrowserRelaySnapshot relaySnapshot = null)
     {
         var plugin = _registry.Get(pluginId);
         if (plugin == null)
@@ -420,7 +437,9 @@ public class HnrCoordinator : IHnrCoordinator
             _policyGate?.InvalidateCache();
         }
 
-        var cleanup = FetchCleanupList(plugin, instance, trace);
+        var cleanup = relaySnapshot != null && plugin is IHnrRelaySnapshotPlugin relayPlugin
+            ? relayPlugin.ImportRelayCleanup(relaySnapshot, instance, trace)
+            : FetchCleanupList(plugin, instance, trace);
         if (cleanup?.Success == true)
         {
             EnrichCleanupRows(cleanup.Rows, list.Rows);
