@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.60](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.60) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in WebhookDispatcher (SonarCSharp S6444) (#1529)
+
 ## [v3.0.59](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.59) - 2026-12-25
 
 ### 🔧 Maintenance & Improvements
