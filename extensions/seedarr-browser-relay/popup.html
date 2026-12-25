@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Seedarr Browser Relay</title>
+  <style>
+    body { width: 340px; margin: 0; padding: 16px; font: 13px system-ui, sans-serif; color: #202124; }
+    h1 { font-size: 16px; margin: 0 0 12px; }
+    label { display: block; margin: 10px 0 4px; font-weight: 600; }
+    input { box-sizing: border-box; width: 100%; padding: 7px; }
+    button { margin-top: 12px; padding: 8px 10px; }
+    #status { margin-top: 12px; white-space: pre-wrap; }
+    .warning { color: #8a3b12; }
+  </style>
+</head>
+<body>
+  <h1>Seedarr Browser Relay</h1>
+  <p class="warning">Only the rendered current tab is sent. Cookies, storage, passwords, and page scripts are never exported.</p>
+  <label for="seedarrUrl">Seedarr URL</label>
+  <input id="seedarrUrl" type="url" placeholder="https://seedarr.example">
+  <label for="pairingCode">Pairing code</label>
+  <input id="pairingCode" autocomplete="off" spellcheck="false">
+  <button id="pair">Pair this browser</button>
+  <button id="capture" disabled>Capture current page</button>
+  <div id="status" role="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

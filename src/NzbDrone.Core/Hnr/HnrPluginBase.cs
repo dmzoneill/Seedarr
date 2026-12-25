@@ -125,6 +125,12 @@ public abstract class HnrPluginBase : IHnrPlugin, IHnrCleanupPlugin, IDisposable
         return BuildListResult(settings, trace, htmlParts, pagesFetched);
     }
 
+    public virtual HnrListResult ParseHtml(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        trace ??= new HnrDebugTrace();
+        return BuildListResult(settings, trace, new[] { html ?? string.Empty }, 1);
+    }
+
     protected HnrListResult BuildListResult(
         HnrPluginInstance settings,
         HnrDebugTrace trace,

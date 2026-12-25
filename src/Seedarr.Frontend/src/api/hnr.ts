@@ -181,6 +181,13 @@ export interface HnrPollResponse {
   trace: HnrDebugTrace;
 }
 
+export interface HnrBrowserRelayPair {
+  pairingCode: string;
+  expiresAt: string;
+  pluginId: string;
+  allowApply: boolean;
+}
+
 export interface HnrQueueItem {
   id: number;
   pluginId: string;
@@ -291,6 +298,16 @@ export function useRefreshHnrPlugin(id: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["hnr"] });
     },
+  });
+}
+
+export function useCreateHnrBrowserRelayPair(id: string) {
+  return useMutation({
+    mutationFn: (allowApply: boolean = false) =>
+      apiClient.post<HnrBrowserRelayPair>("/hnr/relay/pair", {
+        pluginId: id,
+        allowApply,
+      }),
   });
 }
 

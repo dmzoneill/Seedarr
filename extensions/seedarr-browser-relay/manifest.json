@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Seedarr Browser Relay",
+  "version": "0.1.0",
+  "description": "User-activated relay for importing rendered, authenticated indexer pages into Seedarr without exporting cookies.",
+  "action": {
+    "default_title": "Seedarr Browser Relay",
+    "default_popup": "popup.html"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ]
+}

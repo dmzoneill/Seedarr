@@ -596,6 +596,11 @@ public class HnrCoordinatorTest
             };
         }
 
+        public HnrListResult ParseHtml(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+        {
+            return FetchList(settings, trace);
+        }
+
         public byte[] DownloadTorrent(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace) => null;
     }
 

@@ -54,6 +54,7 @@ public interface IHnrCoordinator
 {
     HnrPollResult Test(string pluginId);
     HnrPollResult Refresh(string pluginId);
+    HnrPollResult Import(string pluginId, string html, bool apply = false);
     void PollAll();
     HnrDebugTrace GetLastTrace(string pluginId);
     HnrPollResult GetLastPoll(string pluginId);
@@ -253,7 +254,20 @@ public class HnrCoordinator : IHnrCoordinator
         return Poll(pluginId, apply: true);
     }
 
+    public HnrPollResult Import(string pluginId, string html, bool apply = false)
+    {
+        return Poll(pluginId, apply, (plugin, instance, trace) => plugin.ParseHtml(html, instance, trace));
+    }
+
     private HnrPollResult Poll(string pluginId, bool apply)
+    {
+        return Poll(pluginId, apply, (plugin, instance, trace) => plugin.FetchList(instance, trace));
+    }
+
+    private HnrPollResult Poll(
+        string pluginId,
+        bool apply,
+        Func<IHnrPlugin, HnrPluginInstance, HnrDebugTrace, HnrListResult> fetch)
     {
         var plugin = _registry.Get(pluginId);
         if (plugin == null)
@@ -267,7 +281,7 @@ public class HnrCoordinator : IHnrCoordinator
 
         var instance = _instanceRepository.GetByPluginId(plugin.Id) ?? new HnrPluginInstance { PluginId = plugin.Id };
         var trace = new HnrDebugTrace();
-        var list = plugin.FetchList(instance, trace);
+        var list = fetch(plugin, instance, trace);
         var torrents = _torrentService?.GetAll() ?? new List<Torrent>();
         var existing = _obligationRepository.GetByPluginId(plugin.Id);
         var parsed = new List<HnrParsedRowResource>();

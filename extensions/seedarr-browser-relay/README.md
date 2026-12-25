@@ -1,0 +1,37 @@
+# Seedarr Browser Relay extension
+
+This Chrome MV3 extension lets a user import a rendered HnR page from an already-authenticated desktop tab into Seedarr.
+
+## What it does
+
+1. An administrator creates a short-lived pairing code from the Seedarr HnR relay API.
+2. The user opens the indexer's HnR page in Chrome, opens the extension, and claims the code.
+3. The user clicks **Capture current page**. The extension reads only `document.documentElement.outerHTML` and the page URL from the active tab.
+4. Seedarr validates the short-lived capability, plugin binding, client binding, HTTPS scheme, and indexer host before parsing the page with the existing HnR plugin.
+
+The extension does not read cookies, local storage, passwords, browser history, downloads, or page network traffic. It does not navigate the tab, execute arbitrary page JavaScript, or automate challenges. The user completes any site login or security challenge in normal Chrome first.
+
+## Load locally
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Select **Load unpacked** and choose this directory.
+4. Configure the Seedarr URL in the extension popup.
+
+The extension requests access only to the configured Seedarr origin and uses `activeTab` for the current indexer tab after the user presses a button.
+
+## API flow
+
+The Seedarr admin UI or API client creates a pair:
+
+```http
+POST /api/v1/hnr/relay/pair
+Authorization: <normal Seedarr admin authentication>
+Content-Type: application/json
+
+{"pluginId":"privatehd","allowApply":false}
+```
+
+The extension claims it once through `/api/v1/hnr/relay/claim`, then imports rendered HTML through `/api/v1/hnr/relay/import`. The default capability is preview-only. Applying HnR changes requires an explicitly created capability with `allowApply: true`.
+
+Capabilities are memory-only, expire automatically, and are bound to the extension installation's client ID and one plugin. No browser cookie or Seedarr master API key is transferred.

@@ -26,5 +26,7 @@ public interface IHnrPlugin
 
     HnrListResult FetchList(HnrPluginInstance settings, HnrDebugTrace trace);
 
+    HnrListResult ParseHtml(string html, HnrPluginInstance settings, HnrDebugTrace trace);
+
     byte[] DownloadTorrent(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace);
 }

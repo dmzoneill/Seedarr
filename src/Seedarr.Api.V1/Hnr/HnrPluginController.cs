@@ -23,6 +23,7 @@ public class HnrPluginController : ControllerBase
     private readonly IMediaEnrichmentService _media;
     private readonly IConfigService _config;
     private readonly IHnrPolicyGate _hnrPolicyGate;
+    private readonly IHnrBrowserRelayService _browserRelay;
 
     public HnrPluginController(
         IHnrPluginRegistry registry,
@@ -32,7 +33,8 @@ public class HnrPluginController : ControllerBase
         ITorrentService torrents = null,
         IMediaEnrichmentService media = null,
         IConfigService config = null,
-        IHnrPolicyGate hnrPolicyGate = null)
+        IHnrPolicyGate hnrPolicyGate = null,
+        IHnrBrowserRelayService browserRelay = null)
     {
         _registry = registry;
         _instances = instances;
@@ -42,6 +44,7 @@ public class HnrPluginController : ControllerBase
         _media = media;
         _config = config;
         _hnrPolicyGate = hnrPolicyGate;
+        _browserRelay = browserRelay;
     }
 
     [HttpGet("plugins")]
@@ -212,6 +215,99 @@ public class HnrPluginController : ControllerBase
         }
 
         return Ok(_coordinator.GetLastTrace(id) ?? new HnrDebugTrace());
+    }
+
+    [HttpPost("relay/pair")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    public ActionResult<HnrBrowserRelayPairResource> CreateBrowserRelayPair([FromBody] HnrBrowserRelayPairRequest request)
+    {
+        if (_browserRelay == null)
+        {
+            return StatusCode(503, "Browser relay is unavailable.");
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.PluginId))
+        {
+            return BadRequest("PluginId is required.");
+        }
+
+        var pair = _browserRelay.CreatePair(request.PluginId, request.AllowApply);
+        if (pair == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(new HnrBrowserRelayPairResource
+        {
+            PairingCode = pair.PairingCode,
+            ExpiresAt = pair.ExpiresAt,
+            PluginId = pair.PluginId,
+            AllowApply = pair.AllowApply
+        });
+    }
+
+    [HttpPost("relay/claim")]
+    [AllowAnonymous]
+    public ActionResult<HnrBrowserRelayCapabilityResource> ClaimBrowserRelay([FromBody] HnrBrowserRelayClaimRequest request)
+    {
+        if (_browserRelay == null)
+        {
+            return StatusCode(503, "Browser relay is unavailable.");
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.PairingCode) || string.IsNullOrWhiteSpace(request.ClientId))
+        {
+            return BadRequest("PairingCode and ClientId are required.");
+        }
+
+        if (!_browserRelay.TryClaim(request.PairingCode, request.ClientId, request.Hosts, out var capability))
+        {
+            return Unauthorized("Pairing code is invalid, expired, or does not match the requested hosts.");
+        }
+
+        return Ok(new HnrBrowserRelayCapabilityResource
+        {
+            Token = capability.Token,
+            ExpiresAt = capability.ExpiresAt,
+            PluginId = capability.PluginId,
+            AllowApply = capability.AllowApply,
+            Hosts = capability.Hosts
+        });
+    }
+
+    [HttpPost("relay/import")]
+    [AllowAnonymous]
+    public ActionResult<HnrPollResponse> ImportBrowserPage([FromBody] HnrBrowserRelayImportResource request)
+    {
+        if (_browserRelay == null)
+        {
+            return StatusCode(503, "Browser relay is unavailable.");
+        }
+
+        if (request == null || string.IsNullOrWhiteSpace(request.PluginId) ||
+            string.IsNullOrWhiteSpace(request.PageUrl) || string.IsNullOrWhiteSpace(request.Html))
+        {
+            return BadRequest("PluginId, PageUrl, and Html are required.");
+        }
+
+        if (request.Html.Length > 4 * 1024 * 1024)
+        {
+            return BadRequest("Rendered page exceeds the 4 MiB relay limit.");
+        }
+
+        if (!Uri.TryCreate(request.PageUrl, UriKind.Absolute, out var pageUri))
+        {
+            return BadRequest("PageUrl must be an absolute HTTPS URL.");
+        }
+
+        var token = Request.Headers["X-Seedarr-Relay-Token"].FirstOrDefault();
+        var clientId = Request.Headers["X-Seedarr-Relay-Client"].FirstOrDefault();
+        if (!_browserRelay.TryValidate(token, clientId, request.PluginId, pageUri, request.Apply, out var validationError))
+        {
+            return Unauthorized(validationError);
+        }
+
+        return Ok(ToPoll(_coordinator.Import(request.PluginId, request.Html, request.Apply)));
     }
 
     [HttpGet("queue")]
