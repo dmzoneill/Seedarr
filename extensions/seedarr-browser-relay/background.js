@@ -1,5 +1,6 @@
 const storageKey = 'seedarrBrowserRelay'
 const relayMessage = 'seedarr-capture-rendered-page'
+const discoveryMessage = 'seedarr-discover-hnr-page'
 const triggerMessage = 'seedarr-trigger-capture'
 const privateHdHosts = new Set(['privatehd.to', 'www.privatehd.to'])
 const captureAlarm = 'seedarr-periodic-capture'
@@ -25,9 +26,8 @@ async function closeTemporaryTab(tabId) {
   }
 }
 
-async function openScheduledCapture() {
-  const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
-  if (!stored.baseUrl || !isPrivateHdHnrPage(stored.lastPageUrl)) return
+async function openCapturePage(pageUrl, stored) {
+  if (!stored.baseUrl || !isPrivateHdHnrPage(pageUrl)) return
   if (stored[temporaryTabKey]) {
     try {
       await chrome.tabs.get(stored[temporaryTabKey])
@@ -37,10 +37,17 @@ async function openScheduledCapture() {
     }
   }
 
-  const tab = await chrome.tabs.create({ url: stored.lastPageUrl, active: false })
+  const tab = await chrome.tabs.create({ url: pageUrl, active: false })
   if (!tab.id) return
-  await chrome.storage.local.set({ [storageKey]: { ...stored, [temporaryTabKey]: tab.id } })
+  await chrome.storage.local.set({
+    [storageKey]: { ...stored, lastPageUrl: pageUrl, [temporaryTabKey]: tab.id }
+  })
   await chrome.alarms.create(`${captureAlarm}-timeout-${tab.id}`, { delayInMinutes: temporaryTabTimeoutMinutes })
+}
+
+async function openScheduledCapture() {
+  const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+  await openCapturePage(stored.lastPageUrl, stored)
 }
 
 
@@ -48,6 +55,16 @@ function normalizeBaseUrl(value) {
   const url = new URL(value)
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Seedarr URL must use HTTP or HTTPS')
   return url.origin + (url.pathname === '/' ? '' : url.pathname.replace(/\/$/, ''))
+}
+
+function isPrivateHdPage(pageUrl) {
+  let url
+  try {
+    url = new URL(pageUrl)
+  } catch (_) {
+    return false
+  }
+  return ['http:', 'https:'].includes(url.protocol) && privateHdHosts.has(url.hostname.toLowerCase())
 }
 
 function isPrivateHdHnrPage(pageUrl) {
@@ -60,6 +77,14 @@ function isPrivateHdHnrPage(pageUrl) {
 
   return url.protocol === 'https:' && privateHdHosts.has(url.hostname.toLowerCase()) &&
     /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)
+}
+
+async function rememberDiscoveredHnrPage(pageUrl) {
+  const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+  if (!stored.baseUrl) return
+  const updated = { ...stored, lastPageUrl: pageUrl }
+  await chrome.storage.local.set({ [storageKey]: updated })
+  await openCapturePage(pageUrl, updated)
 }
 
 async function claim(baseUrl, clientId, host) {
@@ -117,7 +142,8 @@ async function relayPage(page) {
         pageUrl: page.pageUrl,
         rows: result.rows?.length ?? 0,
         at: new Date().toISOString()
-      }
+      },
+      lastRelayError: null
     }
   })
   return result
@@ -168,7 +194,19 @@ chrome.storage.onChanged.addListener((changes, area) => {
 })
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  if (message?.type === triggerMessage) return false
+  if (message?.type === discoveryMessage) {
+    const pageUrl = message.pageUrl
+    if (!sender.tab?.id || !isPrivateHdPage(sender.tab.url) || !isPrivateHdHnrPage(pageUrl)) {
+      sendResponse({ ok: false, error: 'The discovered page is not an eligible PrivateHD H&R page.' })
+      return false
+    }
+
+    rememberDiscoveredHnrPage(pageUrl)
+      .then(() => sendResponse({ ok: true }))
+      .catch(error => sendResponse({ ok: false, error: error.message || String(error) }))
+    return true
+  }
+
   if (message?.type !== relayMessage || !message.page?.html || !message.page?.pageUrl) return false
   if (!sender.tab?.id || !isPrivateHdHnrPage(message.page.pageUrl) || sender.tab.url !== message.page.pageUrl) {
     sendResponse({ ok: false, error: 'The captured page is not an eligible PrivateHD H&R page.' })
@@ -183,6 +221,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     })
     .catch(async error => {
       const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+      await chrome.storage.local.set({
+        [storageKey]: {
+          ...stored,
+          lastRelayError: {
+            pageUrl: message.page.pageUrl,
+            message: error.message || String(error),
+            at: new Date().toISOString()
+          }
+        }
+      })
       if (stored[temporaryTabKey] === sender.tab.id) await closeTemporaryTab(sender.tab.id)
       sendResponse({ ok: false, error: error.message || String(error) })
     })

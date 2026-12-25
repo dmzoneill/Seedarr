@@ -24,6 +24,18 @@ async function ensureSeedarrPermission(baseUrl) {
   }
 }
 
+function formatRelayStatus(stored) {
+  if (stored?.lastRelayError) {
+    return `Last capture failed: ${stored.lastRelayError.message}`
+  }
+  if (stored?.lastRelay) {
+    const rows = stored.lastRelay.rows ?? 0
+    const when = new Date(stored.lastRelay.at).toLocaleString()
+    return `Last capture: ${rows} rows at ${when}`
+  }
+  return 'No PrivateHD H&R snapshot has been relayed yet.'
+}
+
 async function startFromInput() {
   try {
     const baseUrl = normalizeBaseUrl(seedarrUrl.value.trim())
@@ -32,7 +44,7 @@ async function startFromInput() {
     await chrome.storage.local.set({
       [storageKey]: { ...stored, baseUrl, clientId: stored.clientId || crypto.randomUUID() }
     })
-    setStatus('Automatic PrivateHD H&R capture is enabled. No popup interaction is needed.')
+    setStatus(`Automatic PrivateHD H&R capture is enabled. No popup interaction is needed.\n${formatRelayStatus(stored)}`)
   } catch (error) {
     setStatus(error.message || String(error), true)
   }
@@ -45,7 +57,7 @@ seedarrUrl.addEventListener('blur', startFromInput)
   const stored = (await chrome.storage.local.get(storageKey))[storageKey]
   if (stored?.baseUrl) {
     seedarrUrl.value = stored.baseUrl
-    setStatus('Automatic PrivateHD H&R capture is enabled. No popup interaction is needed.')
+    setStatus(`Automatic PrivateHD H&R capture is enabled. No popup interaction is needed.\n${formatRelayStatus(stored)}`)
   } else {
     setStatus('Enter the Seedarr URL once. PrivateHD H&R pages will then be captured automatically.')
   }

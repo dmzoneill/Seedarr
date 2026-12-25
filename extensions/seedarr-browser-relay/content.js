@@ -1,9 +1,64 @@
 const relayMessage = 'seedarr-capture-rendered-page'
+const discoveryMessage = 'seedarr-discover-hnr-page'
+
+function isPrivateHdPage() {
+  const host = window.location.hostname.toLowerCase()
+  return host === 'privatehd.to' || host === 'www.privatehd.to'
+}
 
 function isPrivateHdHnrPage() {
-  const host = window.location.hostname.toLowerCase()
-  return (host === 'privatehd.to' || host === 'www.privatehd.to') &&
-    /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(window.location.pathname)
+  return isPrivateHdPage() && /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(window.location.pathname)
+}
+
+function findHnrUrl() {
+  const current = new URL(window.location.href)
+  const currentParts = current.pathname.split('/').filter(Boolean)
+  if (currentParts[0]?.toLowerCase() === 'profile' && currentParts[1]) {
+    return `${current.origin}/profile/${encodeURIComponent(currentParts[1])}/history?hnr=1`
+  }
+
+  const links = [...document.querySelectorAll('a[href]')]
+  const direct = links.find(link => {
+    try {
+      const url = new URL(link.href, window.location.href)
+      return isPrivateHdPage() && /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)
+    } catch (_) {
+      return false
+    }
+  })
+  if (direct) return direct.href
+
+  const profile = links.find(link => {
+    try {
+      const url = new URL(link.href, window.location.href)
+      return /^\/profile\/[^/]+\/?$/i.test(url.pathname)
+    } catch (_) {
+      return false
+    }
+  })
+  if (!profile) return null
+
+  const url = new URL(profile.href, window.location.href)
+  const username = url.pathname.split('/').filter(Boolean)[1]
+  return username
+    ? `${url.origin}/profile/${encodeURIComponent(username)}/history?hnr=1`
+    : null
+}
+
+async function discoverHnrPage() {
+  const pageUrl = findHnrUrl()
+  if (!pageUrl) return
+  try {
+    await chrome.runtime.sendMessage({ type: discoveryMessage, pageUrl })
+  } catch (_) {
+    // The service worker may be restarting. A later navigation will retry.
+  }
+}
+
+function scheduleDiscoveryRetries() {
+  discoverHnrPage()
+  window.setTimeout(discoverHnrPage, 2000)
+  window.setTimeout(discoverHnrPage, 5000)
 }
 
 function looksLikeSecurityChallenge() {
@@ -30,7 +85,12 @@ function waitForRenderedPage() {
 }
 
 async function captureAndRelay() {
-  if (!isPrivateHdHnrPage() || looksLikeSecurityChallenge()) return
+  if (!isPrivateHdPage()) return
+  if (!isPrivateHdHnrPage()) {
+    scheduleDiscoveryRetries()
+    return
+  }
+  if (looksLikeSecurityChallenge()) return
   await waitForRenderedPage()
   if (looksLikeSecurityChallenge()) return
   if (!document.querySelector('table [data-hnr], a[href*="/torrent/"]')) return
