@@ -3,7 +3,7 @@ const relayMessage = 'seedarr-capture-rendered-page'
 function isPrivateHdHnrPage() {
   const host = window.location.hostname.toLowerCase()
   return (host === 'privatehd.to' || host === 'www.privatehd.to') &&
-    /^\/profile\/[^/]+\/history\/?$/i.test(window.location.pathname)
+    /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(window.location.pathname)
 }
 
 function looksLikeSecurityChallenge() {

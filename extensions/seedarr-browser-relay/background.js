@@ -18,7 +18,7 @@ function isPrivateHdHnrPage(pageUrl) {
   }
 
   return url.protocol === 'https:' && privateHdHosts.has(url.hostname.toLowerCase()) &&
-    /^\/profile\/[^/]+\/history\/?$/i.test(url.pathname)
+    /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)
 }
 
 async function claim(baseUrl, clientId, host) {
