@@ -18,9 +18,12 @@
     }
   ],
   "permissions": [
-    "activeTab",
     "scripting",
     "storage"
+  ],
+  "host_permissions": [
+    "https://privatehd.to/*",
+    "https://www.privatehd.to/*"
   ],
   "optional_host_permissions": [
     "http://*/*",

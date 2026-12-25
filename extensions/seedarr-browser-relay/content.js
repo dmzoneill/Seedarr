@@ -2,9 +2,8 @@ const relayMessage = 'seedarr-capture-rendered-page'
 
 function isPrivateHdHnrPage() {
   const host = window.location.hostname.toLowerCase()
-  const path = `${window.location.pathname}${window.location.search}`.toLowerCase()
-  return (host === 'privatehd.to' || host.endsWith('.privatehd.to')) &&
-    /(hit.?and.?run|hnr|history|my.?hit)/i.test(path)
+  return (host === 'privatehd.to' || host === 'www.privatehd.to') &&
+    /^\/profile\/[^/]+\/history\/?$/i.test(window.location.pathname)
 }
 
 function looksLikeSecurityChallenge() {
@@ -34,6 +33,7 @@ async function captureAndRelay() {
   if (!isPrivateHdHnrPage() || looksLikeSecurityChallenge()) return
   await waitForRenderedPage()
   if (looksLikeSecurityChallenge()) return
+  if (!document.querySelector('table [data-hnr], a[href*="/torrent/"]')) return
 
   const page = {
     pageUrl: window.location.href,
@@ -46,5 +46,9 @@ async function captureAndRelay() {
     // The service worker may be restarting. A later navigation will retry.
   }
 }
+
+chrome.runtime.onMessage.addListener(message => {
+  if (message?.type === 'seedarr-trigger-capture') captureAndRelay()
+})
 
 captureAndRelay()
