@@ -24,7 +24,6 @@
 
   <ItemGroup>
     <None Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="botasaurus_bridge.py" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <ItemGroup>

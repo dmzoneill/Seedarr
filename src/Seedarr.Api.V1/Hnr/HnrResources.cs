@@ -120,29 +120,6 @@ public class HnrPluginSettingsResource
     public Dictionary<string, string> Extra { get; set; } = new();
 }
 
-public class HnrBrowserSessionResource
-{
-    public string SessionId { get; set; }
-    public string PluginId { get; set; }
-    public string Status { get; set; }
-    public string LoginUrl { get; set; }
-    public DateTime CreatedAt { get; set; }
-    public DateTime ExpiresAt { get; set; }
-    public bool CookieCaptured { get; set; }
-    public string Error { get; set; }
-}
-
-public class HnrBrowserInputResource
-{
-    public string Type { get; set; }
-    public double X { get; set; }
-    public double Y { get; set; }
-    public string Key { get; set; }
-    public string Text { get; set; }
-    public double DeltaX { get; set; }
-    public double DeltaY { get; set; }
-}
-
 public class HnrPollResponse
 {
     public string PluginId { get; set; }

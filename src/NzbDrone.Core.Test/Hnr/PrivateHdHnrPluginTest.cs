@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 using FluentAssertions;
 using NUnit.Framework;
 using NzbDrone.Core.Hnr;
@@ -61,59 +59,6 @@ public class PrivateHdHnrPluginTest
         public bool UsesPidAuthentication(HnrPluginInstance settings)
         {
             return UsesAlternativeAuthentication(settings);
-        }
-    }
-
-    private sealed class FakeBrowser : IHnrBrowserSessionProvider
-    {
-        public int FetchCount { get; private set; }
-
-        public Task<BrowserSessionInfo> StartAsync(string pluginId, string url, CancellationToken cancellationToken)
-        {
-            return EnsureAsync(pluginId, url, cancellationToken);
-        }
-
-        public Task<BrowserSessionInfo> EnsureAsync(string pluginId, string url, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new BrowserSessionInfo(
-                "session",
-                pluginId,
-                "authenticated",
-                url,
-                DateTime.UtcNow,
-                DateTime.UtcNow.AddMinutes(30),
-                true));
-        }
-
-        public Task<BrowserSessionInfo> GetAsync(string sessionId, CancellationToken cancellationToken)
-        {
-            return Task.FromResult<BrowserSessionInfo>(null);
-        }
-
-        public Task SendInputAsync(string sessionId, BrowserInput input, CancellationToken cancellationToken)
-        {
-            return Task.CompletedTask;
-        }
-
-        public Task<byte[]> ScreenshotAsync(string sessionId, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(Array.Empty<byte>());
-        }
-
-        public Task<string> FetchHtmlAsync(string pluginId, string url, CancellationToken cancellationToken)
-        {
-            FetchCount++;
-            return Task.FromResult(Fixture);
-        }
-
-        public Task<byte[]> DownloadAsync(string pluginId, string url, CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new byte[] { 1, 2, 3 });
-        }
-
-        public ValueTask DisposeAsync()
-        {
-            return ValueTask.CompletedTask;
         }
     }
 
@@ -199,28 +144,4 @@ public class PrivateHdHnrPluginTest
         }).Should().BeFalse();
     }
 
-    [Test]
-    public void uses_authenticated_browser_session_for_privatehd_history_and_downloads()
-    {
-        var browser = new FakeBrowser();
-        var plugin = new PrivateHdHnrPlugin(browser);
-        var settings = new HnrPluginInstance
-        {
-            Username = "account",
-            ExtraSettingsJson = HnrExtraSettings.Serialize(new Dictionary<string, string>
-            {
-                ["browserMode"] = "true",
-                ["profileUsername"] = "account",
-                ["hnrUrl"] = "https://privatehd.to/profile/account/history?hnr=1"
-            })
-        };
-
-        var result = plugin.FetchList(settings, new HnrDebugTrace());
-
-        result.Success.Should().BeTrue();
-        result.Rows.Should().ContainSingle();
-        browser.FetchCount.Should().Be(1);
-        plugin.DownloadTorrent(settings, result.Rows[0], new HnrDebugTrace())
-            .Should().Equal(1, 2, 3);
-    }
 }
