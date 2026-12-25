@@ -28,6 +28,7 @@ from botasaurus_driver import Driver, cdp  # noqa: E402
 from botasaurus_driver.core import browser as _botasaurus_browser  # noqa: E402
 
 _ALLOWED_HOSTS = {"privatehd.to", "www.privatehd.to", "tracker.privatehd.to"}
+_PRIVATEHD_LOGIN_URL = "https://privatehd.to/auth/login"
 _ORIGINAL_ENSURE_CHROME_IS_ALIVE = _botasaurus_browser.ensure_chrome_is_alive
 
 
@@ -110,6 +111,8 @@ class Bridge:
         self.plugin_id = None
         self.created_at = None
         self.expires_at = None
+        self.challenge_seen = False
+        self.challenge_clear_polls = 0
         configured_profile = os.environ.get(
             "SEEDARR__BOTASAURUS_PROFILE", "/config/hnr/browser/privatehd"
         )
@@ -156,6 +159,26 @@ class Bridge:
         self.created_at = self.created_at or now.isoformat()
         self.expires_at = (now + timedelta(minutes=30)).isoformat()
         return _status(self.driver, self.session_id, plugin_id, self.created_at, self.expires_at)
+
+    def status(self):
+        result = _status(self.driver, self.session_id, self.plugin_id, self.created_at, self.expires_at)
+        if result["status"] == "challenge_required":
+            self.challenge_seen = True
+            self.challenge_clear_polls = 0
+            return result
+
+        if self.challenge_seen and not result["authenticated"]:
+            self.challenge_clear_polls += 1
+            path = urllib.parse.urlparse(result["url"]).path.lower()
+            if self.challenge_clear_polls >= 2 and not path.startswith("/auth/login"):
+                # The user has completed the challenge, but the site returned
+                # to an intermediate page. Resume the normal login flow. This
+                # never attempts to solve or bypass the challenge itself.
+                self.driver.get(_PRIVATEHD_LOGIN_URL, timeout=60)
+                self.challenge_clear_polls = 0
+                result = _status(self.driver, self.session_id, self.plugin_id, self.created_at, self.expires_at)
+
+        return result
 
     def input(self, value):
         if self.driver is None:
@@ -271,7 +294,7 @@ class Bridge:
         if operation == "status":
             if self.driver is None or not self.session_id:
                 return {"status": "stopped"}
-            return _status(self.driver, self.session_id, self.plugin_id, self.created_at, self.expires_at)
+            return self.status()
         if operation == "input":
             self.input(request.get("input") or {})
             return {"accepted": True}
