@@ -1,7 +1,7 @@
 const storageKey = 'seedarrBrowserRelay'
 const relayMessage = 'seedarr-capture-rendered-page'
 const discoveryMessage = 'seedarr-discover-hnr-page'
-const triggerMessage = 'seedarr-trigger-capture'
+const triggerMessage = 'seedarr-trigger-capture-v031'
 const privateHdHosts = new Set(['privatehd.to', 'www.privatehd.to'])
 const captureAlarm = 'seedarr-periodic-capture'
 const capturePeriodMinutes = 45
@@ -149,19 +149,22 @@ async function relayPage(page) {
   return result
 }
 
+async function triggerPrivateHdTab(tabId) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] })
+  } catch (_) {
+    return
+  }
+  try {
+    await chrome.tabs.sendMessage(tabId, { type: triggerMessage })
+  } catch (_) {
+    // The tab may have navigated away or become restricted.
+  }
+}
+
 async function triggerExistingPrivateHdTabs() {
   const tabs = await chrome.tabs.query({ url: ['https://privatehd.to/*', 'https://www.privatehd.to/*'] })
-  await Promise.all(tabs.filter(tab => tab.id).map(async tab => {
-    try {
-      await chrome.tabs.sendMessage(tab.id, { type: triggerMessage })
-    } catch (_) {
-      try {
-        await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] })
-      } catch (_) {
-        // The tab may be a restricted browser page or have navigated away.
-      }
-    }
-  }))
+  await Promise.all(tabs.filter(tab => tab.id).map(tab => triggerPrivateHdTab(tab.id)))
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -185,6 +188,11 @@ chrome.alarms.onAlarm.addListener(alarm => {
   if (alarm.name.startsWith(prefix)) {
     const tabId = Number(alarm.name.slice(prefix.length))
     if (Number.isInteger(tabId)) closeTemporaryTab(tabId).catch(() => {})
+  }
+})
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.status === 'complete' && isPrivateHdPage(tab.url)) {
+    triggerPrivateHdTab(tabId)
   }
 })
 chrome.storage.onChanged.addListener((changes, area) => {
