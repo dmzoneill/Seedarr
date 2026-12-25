@@ -1,6 +1,6 @@
 const storageKey = 'seedarrBrowserRelay'
 const relayMessage = 'seedarr-capture-rendered-page'
-const discoveryMessage = 'seedarr-discover-hnr-page'
+const discoveryMessage = 'seedarr-discover-capture-page'
 const triggerMessage = 'seedarr-trigger-capture-v031'
 const privateHdHosts = new Set(['privatehd.to', 'www.privatehd.to'])
 const captureAlarm = 'seedarr-periodic-capture'
@@ -27,7 +27,7 @@ async function closeTemporaryTab(tabId) {
 }
 
 async function openCapturePage(pageUrl, stored) {
-  if (!stored.baseUrl || !isPrivateHdHnrPage(pageUrl)) return
+  if (!stored.baseUrl || !isPrivateHdCapturePage(pageUrl)) return
   if (stored[temporaryTabKey]) {
     try {
       await chrome.tabs.get(stored[temporaryTabKey])
@@ -67,17 +67,19 @@ function isPrivateHdPage(pageUrl) {
   return ['http:', 'https:'].includes(url.protocol) && privateHdHosts.has(url.hostname.toLowerCase())
 }
 
-function isPrivateHdHnrPage(pageUrl) {
+function captureKind(pageUrl) {
   let url
-  try {
-    url = new URL(pageUrl)
-  } catch (_) {
-    return false
-  }
-
-  return url.protocol === 'https:' && privateHdHosts.has(url.hostname.toLowerCase()) &&
-    /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)
+  try { url = new URL(pageUrl) } catch (_) { return null }
+  if (url.protocol !== 'https:' || !privateHdHosts.has(url.hostname.toLowerCase())) return null
+  if (/^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)) return 'hnr'
+  if (/^\/(?:torrents|seeding|active)\/?$/i.test(url.pathname) ||
+      /^\/profile\/[^/]+\/(?:seeding|active)\/?$/i.test(url.pathname)) return 'active'
+  return null
 }
+
+function isPrivateHdHnrPage(pageUrl) { return captureKind(pageUrl) === 'hnr' }
+function isPrivateHdActivePage(pageUrl) { return captureKind(pageUrl) === 'active' }
+function isPrivateHdCapturePage(pageUrl) { return captureKind(pageUrl) !== null }
 
 async function rememberDiscoveredHnrPage(pageUrl) {
   const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
@@ -107,13 +109,13 @@ function importPage(baseUrl, capability, clientId, page) {
       'X-Seedarr-Relay-Token': capability.token,
       'X-Seedarr-Relay-Client': clientId
     },
-    body: JSON.stringify({ pluginId: capability.pluginId, pageUrl: page.pageUrl, html: page.html, apply: false })
+    body: JSON.stringify({ pluginId: capability.pluginId, pageType: page.kind || 'hnr', pageUrl: page.pageUrl, html: page.html, apply: false })
   })
 }
 
 async function relayPage(page) {
   const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
-  if (!stored.baseUrl || !isPrivateHdHnrPage(page.pageUrl) || page.html.length > 4 * 1024 * 1024) {
+  if (!stored.baseUrl || !isPrivateHdCapturePage(page.pageUrl) || page.html.length > 4 * 1024 * 1024) {
     return { skipped: true }
   }
 
@@ -141,6 +143,7 @@ async function relayPage(page) {
       capability,
       lastPageUrl: page.pageUrl,
       lastRelay: {
+        kind: page.kind || captureKind(page.pageUrl),
         pageUrl: page.pageUrl,
         rows: result.rows?.length ?? 0,
         at: new Date().toISOString()
@@ -234,8 +237,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message?.type === discoveryMessage) {
     const pageUrl = message.pageUrl
-    if (!sender.tab?.id || !isPrivateHdPage(sender.tab.url) || !isPrivateHdHnrPage(pageUrl)) {
-      sendResponse({ ok: false, error: 'The discovered page is not an eligible PrivateHD H&R page.' })
+    if (!sender.tab?.id || !isPrivateHdPage(sender.tab.url) || !isPrivateHdCapturePage(pageUrl)) {
+      sendResponse({ ok: false, error: 'The discovered page is not an eligible PrivateHD capture page.' })
       return false
     }
 
@@ -246,8 +249,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type !== relayMessage || !message.page?.html || !message.page?.pageUrl) return false
-  if (!sender.tab?.id || !isPrivateHdHnrPage(message.page.pageUrl) || sender.tab.url !== message.page.pageUrl) {
-    sendResponse({ ok: false, error: 'The captured page is not an eligible PrivateHD H&R page.' })
+  if (!sender.tab?.id || !isPrivateHdCapturePage(message.page.pageUrl) || sender.tab.url !== message.page.pageUrl) {
+    sendResponse({ ok: false, error: 'The captured page is not an eligible PrivateHD capture page.' })
     return false
   }
 

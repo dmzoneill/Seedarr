@@ -2,7 +2,7 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
   document.documentElement.dataset.seedarrBrowserRelayLoaded = 'true'
   ;(async () => {
     const relayMessage = 'seedarr-capture-rendered-page'
-    const discoveryMessage = 'seedarr-discover-hnr-page'
+    const discoveryMessage = 'seedarr-discover-capture-page'
     const debugMessage = 'seedarr-relay-debug'
     let toastTimer
     let lastDebugKey
@@ -51,13 +51,31 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
       chrome.runtime.sendMessage({ type: debugMessage, event }).catch(() => {})
     }
 
-    function isPrivateHdPage() {
-      const host = window.location.hostname.toLowerCase()
-      return host === 'privatehd.to' || host === 'www.privatehd.to'
+    const siteAdapters = [{
+      id: 'privatehd',
+      hostnames: new Set(['privatehd.to', 'www.privatehd.to']),
+      classify(url) {
+        if (!this.hostnames.has(url.hostname.toLowerCase())) return null
+        if (/^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)) return 'hnr'
+        if (/^\/(?:torrents|seeding|active)\/?$/i.test(url.pathname) ||
+            /^\/profile\/[^/]+\/(?:seeding|active)\/?$/i.test(url.pathname)) return 'active'
+        return null
+      },
+      hasRows(kind) {
+        return kind === 'hnr'
+          ? Boolean(document.querySelector('table [data-hnr], a[href*="/torrent/"]'))
+          : Boolean(document.querySelector('table tbody tr, [data-torrent], a[href*="/torrent/"]'))
+      }
+    }]
+
+    function currentAdapter() {
+      const url = new URL(window.location.href)
+      return siteAdapters.find(adapter => adapter.classify(url)) || null
     }
 
-    function isPrivateHdHnrPage() {
-      return isPrivateHdPage() && /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(window.location.pathname)
+    function currentCaptureKind() {
+      const adapter = currentAdapter()
+      return adapter ? adapter.classify(new URL(window.location.href)) : null
     }
 
     function findHnrUrl() {
@@ -71,7 +89,7 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
       const direct = links.find(link => {
         try {
           const url = new URL(link.href, window.location.href)
-          return isPrivateHdPage() && /^\/profile\/[^/]+\/(?:history|reseed)\/?$/i.test(url.pathname)
+          return currentAdapter()?.classify(url) === 'hnr'
         } catch (_) {
           return false
         }
@@ -93,6 +111,13 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
       return username
         ? `${url.origin}/profile/${encodeURIComponent(username)}/history?hnr=1`
         : null
+    }
+
+    function findCaptureUrl(kind) {
+      const link = [...document.querySelectorAll('a[href]')].find(item => {
+        try { return currentAdapter()?.classify(new URL(item.href, window.location.href)) === kind } catch (_) { return false }
+      })
+      return link?.href || null
     }
 
     async function discoverHnrPage() {
@@ -144,13 +169,13 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
     }
 
     async function captureAndRelay() {
-      if (!isPrivateHdPage()) return
-      debug('loaded', `Content script active at ${window.location.pathname || '/'}`)
-      if (!isPrivateHdHnrPage()) {
+      const kind = currentCaptureKind()
+      debug('loaded', `Content script active at ${window.location.pathname || '/'} (${kind || 'discovery'})`)
+      if (!kind) {
         scheduleDiscoveryRetries()
         return
       }
-      debug('capture', 'HnR page detected; waiting for rendered content.')
+      debug('capture', `${kind === 'hnr' ? 'HnR/history' : 'Active/seeding'} page detected; waiting for rendered content.`)
       if (looksLikeSecurityChallenge()) {
         debug('challenge', 'Security challenge detected; waiting for the page to finish.')
         return
@@ -160,12 +185,13 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
         debug('challenge', 'Security challenge is still present; no HTML was sent.')
         return
       }
-      if (!document.querySelector('table [data-hnr], a[href*="/torrent/"]')) {
-        debug('capture', 'Rendered page has no HnR table or torrent links.')
+      if (!currentAdapter().hasRows(kind)) {
+        debug('capture', 'Rendered page has no recognizable torrent rows.')
         return
       }
 
       const page = {
+        kind,
         pageUrl: window.location.href,
         html: document.documentElement.outerHTML
       }
@@ -173,7 +199,7 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
         debug('error', 'Rendered page HTML was empty.')
         return
       }
-      debug('relay', `Sending rendered HnR page (${page.html.length} bytes).`)
+      debug('relay', `Sending rendered ${kind === 'hnr' ? 'HnR/history' : 'active/seeding'} page (${page.html.length} bytes).`)
       try {
         const response = await chrome.runtime.sendMessage({ type: relayMessage, page })
         if (!response?.ok) {
