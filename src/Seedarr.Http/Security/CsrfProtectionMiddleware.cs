@@ -56,6 +56,12 @@ public class CsrfProtectionMiddleware
         "/api/v1/webhook",
     };
 
+    private static readonly string[] RelayBypassPaths = new[]
+    {
+        "/api/v1/hnr/relay/claim",
+        "/api/v1/hnr/relay/import",
+    };
+
     private readonly RequestDelegate _next;
     private readonly Logger _logger = LogManager.GetCurrentClassLogger();
 
@@ -227,6 +233,27 @@ public class CsrfProtectionMiddleware
         return false;
     }
 
+    public static bool IsRelayPath(string path, string urlBase = null)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(urlBase) && path.StartsWith(urlBase, StringComparison.OrdinalIgnoreCase))
+        {
+            path = path.Substring(urlBase.Length);
+            if (!path.StartsWith('/'))
+            {
+                path = "/" + path;
+            }
+        }
+
+        return Array.Exists(
+            RelayBypassPaths,
+            bypassPath => path.Equals(bypassPath, StringComparison.OrdinalIgnoreCase));
+    }
+
     public async Task InvokeAsync(HttpContext context, IConfigService configService, IConfigFileProvider configFileProvider = null)
     {
         if (configService != null && configService.CsrfProtectionEnabled)
@@ -245,6 +272,7 @@ public class CsrfProtectionMiddleware
                 var hasAuthCookie = HasAmbientAuthCookie(context.Request.Cookies);
                 var isAuthPath = IsAuthPath(path, urlBaseForPath);
                 var isRpcPath = IsRpcPath(path, urlBaseForPath);
+                var isRelayPath = IsRelayPath(path, urlBaseForPath);
                 var hasVerifiedCredential = HasVerifiedNonAmbientCredential(context, configFileProvider);
 
                 // CSRF bypass rules:
@@ -253,6 +281,7 @@ public class CsrfProtectionMiddleware
                 // 3. RPC paths ONLY IF ambient session cookies are NOT present
                 var shouldBypass = hasVerifiedCredential ||
                     isAuthPath ||
+                    isRelayPath ||
                     (isRpcPath && !hasAuthCookie);
 
                 if (!shouldBypass)

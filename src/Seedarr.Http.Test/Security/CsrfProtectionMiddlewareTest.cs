@@ -144,6 +144,28 @@ public class CsrfProtectionMiddlewareTest
     }
 
     [Test]
+    public async Task BrowserRelayClaim_BypassesOriginCheckForCapabilityValidation()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/v1/hnr/relay/claim";
+        context.Request.Host = new HostString("seedarr.local:9898");
+        context.Request.Headers["Origin"] = "https://browser-extension.invalid";
+
+        var nextCalled = false;
+        var middleware = new CsrfProtectionMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(context, _config, _configFileProvider);
+
+        Assert.That(nextCalled, Is.True);
+        Assert.That(context.Response.StatusCode, Is.EqualTo(StatusCodes.Status200OK));
+    }
+
+    [Test]
     public async Task LegitimateOrigin_OnRpcEndpoint_WithSidCookie_IsAllowed()
     {
         var context = new DefaultHttpContext();
