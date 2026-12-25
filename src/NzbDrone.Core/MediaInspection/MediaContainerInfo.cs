@@ -378,31 +378,31 @@ public class MediaContainerInspector : IMediaContainerInspector
         }
 
         // Resolution
-        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(2160p|4k|uhd)\b"))
+        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(2160p|4k|uhd)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.Resolution = "2160p";
             info.Width = 3840;
             info.Height = 2160;
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(1080p|1080i)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(1080p|1080i)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.Resolution = "1080p";
             info.Width = 1920;
             info.Height = 1080;
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b720p\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b720p\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.Resolution = "720p";
             info.Width = 1280;
             info.Height = 720;
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(576p|576i)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(576p|576i)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.Resolution = "576p";
             info.Width = 720;
             info.Height = 576;
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(480p|480i)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(480p|480i)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.Resolution = "480p";
             info.Width = 720;
@@ -410,85 +410,85 @@ public class MediaContainerInspector : IMediaContainerInspector
         }
 
         // HDR
-        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(dv|dovi|dolby[\s._-]*vision)\b"))
+        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(dv|dovi|dolby[\s._-]*vision)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.HdrFormat = "Dolby Vision";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(hdr10\+|hdr10plus)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(hdr10\+|hdr10plus)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.HdrFormat = "HDR10+";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(hdr|hdr10)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(hdr|hdr10)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.HdrFormat = "HDR10";
         }
 
         // Video Codec
-        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(hevc|x265|h265|h\.265)\b"))
+        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(hevc|x265|h265|h\.265)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.VideoCodec = "HEVC";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(avc|x264|h264|h\.264)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(avc|x264|h264|h\.264)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.VideoCodec = "AVC";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bav1\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bav1\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.VideoCodec = "AV1";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(xvid|divx)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(xvid|divx)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.VideoCodec = "XviD";
         }
 
         // Audio Codec
-        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(atmos)\b"))
+        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(atmos)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "Dolby Atmos";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(truehd)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(truehd)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "TrueHD";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(dts[\s._-]*hd[\s._-]*ma|dts[\s._-]*hd)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(dts[\s._-]*hd[\s._-]*ma|dts[\s._-]*hd)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "DTS-HD MA";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bdts\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bdts\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "DTS";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(eac3|dd\+|ddp|digital[\s._-]*plus)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(eac3|dd\+|ddp|digital[\s._-]*plus)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "EAC3";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(ac3|dd5\.1|dd2\.0)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(ac3|dd5\.1|dd2\.0)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "AC3";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bflac\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bflac\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "FLAC";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\baac\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\baac\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "AAC";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bmp3\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\bmp3\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioCodec = "MP3";
         }
 
         // Channels
-        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(7\.1|8ch)\b"))
+        if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(7\.1|8ch)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioChannels = "7.1";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(5\.1|6ch)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(5\.1|6ch)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioChannels = "5.1";
         }
-        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(2\.0|stereo)\b"))
+        else if (System.Text.RegularExpressions.Regex.IsMatch(fileName, @"(?i)\b(2\.0|stereo)\b", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             info.AudioChannels = "2.0";
         }
