@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NzbDrone.Core.Authentication;
@@ -17,7 +15,6 @@ namespace Seedarr.Api.V1.Hnr;
 [V1ApiController("hnr")]
 public class HnrPluginController : ControllerBase
 {
-    private static readonly ConcurrentDictionary<string, HnrBrowserSessionResource> BrowserSessions = new();
     private readonly IHnrPluginRegistry _registry;
     private readonly IHnrPluginInstanceRepository _instances;
     private readonly IHnrCoordinator _coordinator;
@@ -26,7 +23,6 @@ public class HnrPluginController : ControllerBase
     private readonly IMediaEnrichmentService _media;
     private readonly IConfigService _config;
     private readonly IHnrPolicyGate _hnrPolicyGate;
-    private readonly IHnrBrowserSessionProvider _browser;
 
     public HnrPluginController(
         IHnrPluginRegistry registry,
@@ -36,8 +32,7 @@ public class HnrPluginController : ControllerBase
         ITorrentService torrents = null,
         IMediaEnrichmentService media = null,
         IConfigService config = null,
-        IHnrPolicyGate hnrPolicyGate = null,
-        IHnrBrowserSessionProvider browser = null)
+        IHnrPolicyGate hnrPolicyGate = null)
     {
         _registry = registry;
         _instances = instances;
@@ -47,7 +42,6 @@ public class HnrPluginController : ControllerBase
         _media = media;
         _config = config;
         _hnrPolicyGate = hnrPolicyGate;
-        _browser = browser;
     }
 
     [HttpGet("plugins")]
@@ -181,8 +175,7 @@ public class HnrPluginController : ControllerBase
         }
 
         return !string.IsNullOrWhiteSpace(instance.Cookie) ||
-            (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password)) ||
-            string.Equals(HnrExtraSettings.Get(instance, "browserMode"), "true", StringComparison.OrdinalIgnoreCase);
+            (!string.IsNullOrWhiteSpace(instance.Username) && !string.IsNullOrWhiteSpace(instance.Password));
     }
 
     [HttpPost("plugins/{id}/test")]
@@ -195,60 +188,6 @@ public class HnrPluginController : ControllerBase
         }
 
         return Ok(ToPoll(_coordinator.Test(id)));
-    }
-
-    [HttpPost("plugins/{id}/browser-session")]
-    [Authorize(Policy = Policies.AdminOnly)]
-    public async Task<ActionResult<HnrBrowserSessionResource>> StartBrowserSession(string id)
-    {
-        var plugin = _registry.Get(id);
-        if (plugin == null) return NotFound();
-        if (_browser == null) return StatusCode(503, new { message = "Browser provider unavailable." });
-        try
-        {
-            var info = await _browser.StartAsync(plugin.Id, plugin.SiteUrl, HttpContext.RequestAborted);
-            var session = new HnrBrowserSessionResource { SessionId = info.SessionId, PluginId = info.PluginId, Status = info.Status, LoginUrl = info.Url, CreatedAt = info.CreatedAt, ExpiresAt = info.ExpiresAt, CookieCaptured = false, Error = info.Error };
-            BrowserSessions[session.SessionId] = session;
-            return Ok(session);
-        }
-        catch (Exception) { return StatusCode(503, new { message = "Unable to start browser session." }); }
-    }
-
-    [HttpGet("plugins/{id}/browser-session/{sessionId}")]
-    [Authorize(Policy = Policies.AdminOnly)]
-    public async Task<ActionResult<HnrBrowserSessionResource>> BrowserSession(string id, string sessionId)
-    {
-        if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
-        if (_browser == null) return StatusCode(503, new { message = "Browser provider unavailable." });
-        var info = await _browser.GetAsync(sessionId, HttpContext.RequestAborted);
-        if (info == null) return NotFound();
-        session.Status = info.Status;
-        session.LoginUrl = info.Url;
-        session.ExpiresAt = info.ExpiresAt;
-        session.Error = info.Error;
-        session.CookieCaptured = false;
-        return Ok(session);
-    }
-
-    [HttpPost("plugins/{id}/browser-session/{sessionId}/input")]
-    [Authorize(Policy = Policies.AdminOnly)]
-    public async Task<IActionResult> BrowserInput(string id, string sessionId, [FromBody] HnrBrowserInputResource input)
-    {
-        if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
-        if (input == null || string.IsNullOrWhiteSpace(input.Type)) return BadRequest("Input type is required.");
-        if (_browser == null) return StatusCode(503, new { message = "Browser provider unavailable." });
-        await _browser.SendInputAsync(sessionId, new BrowserInput(input.Type, input.X, input.Y, input.Key, input.Text, input.DeltaX, input.DeltaY), HttpContext.RequestAborted);
-        return Accepted();
-    }
-
-    [HttpGet("plugins/{id}/browser-session/{sessionId}/screenshot")]
-    [Authorize(Policy = Policies.AdminOnly)]
-    public async Task<IActionResult> BrowserScreenshot(string id, string sessionId)
-    {
-        if (!BrowserSessions.TryGetValue(sessionId, out var session) || !string.Equals(session.PluginId, id, StringComparison.OrdinalIgnoreCase)) return NotFound();
-        if (_browser == null) return StatusCode(503, new { message = "Browser provider unavailable." });
-        var bytes = await _browser.ScreenshotAsync(sessionId, HttpContext.RequestAborted);
-        return File(bytes, "image/png");
     }
 
     [HttpPost("plugins/{id}/refresh")]

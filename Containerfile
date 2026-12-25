@@ -52,10 +52,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 
 # hadolint ignore=DL3008
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl gosu xvfb && \
-    curl -fsSL -o /tmp/google-chrome.deb https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb && \
-    apt-get install -y --no-install-recommends /tmp/google-chrome.deb && \
-    rm -f /tmp/google-chrome.deb && \
+    apt-get install -y --no-install-recommends ca-certificates curl gosu && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/*
 
 RUN mkdir -p /config /data /app/fixtures

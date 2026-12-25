@@ -97,7 +97,6 @@ public class Startup
             .SetApplicationName("Seedarr");
 
         services.AddHttpClient();
-        services.AddSingleton<NzbDrone.Core.Hnr.IHnrBrowserSessionProvider, ChromiumCdpBrowserSessionProvider>();
 
         var configFileProvider = this._container.Resolve<IConfigFileProvider>();
         var httpsListenerAvailability = this._container.IsRegistered<HttpsListenerAvailability>()
