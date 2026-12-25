@@ -200,7 +200,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   }
 })
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes[storageKey]?.newValue?.baseUrl) {
+  const change = changes[storageKey]
+  const oldBaseUrl = change?.oldValue?.baseUrl
+  const newBaseUrl = change?.newValue?.baseUrl
+  if (area === 'local' && newBaseUrl && oldBaseUrl !== newBaseUrl) {
     triggerExistingPrivateHdTabs()
   }
 })

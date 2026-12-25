@@ -22,6 +22,7 @@ assert(content.includes('seedarr-discover-hnr-page'), 'content script must disco
 assert(background.includes('seedarr-relay-debug'), 'background must persist relay diagnostics')
 assert(background.match(/credentials: 'omit'/g)?.length === 2, 'claim and import must omit ambient cookies')
 assert(background.includes('await chrome.tabs.sendMessage(tabId, { type: triggerMessage })'), 'background must ping content scripts before reinjection')
+assert(background.includes('oldValue?.baseUrl'), 'storage diagnostics must not retrigger capture')
 assert(content.includes('data-seedarr-relay-toast'), 'content script must show relay diagnostics')
 assert(content.includes('document.documentElement.dataset.seedarrBrowserRelayLoaded'), 'content script must use a shared DOM load marker')
 assert(content.includes('document.documentElement.outerHTML'), 'content script must capture rendered HTML')
