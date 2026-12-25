@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.55](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.55) - 2026-12-25
+
+### 🐛 Bug Fixes
+- Fix Files tab keyboard error after the focused row disappears (#1523)
+
 ## [v3.0.54](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.54) - 2026-12-25
 
 ### 🐛 Bug Fixes
