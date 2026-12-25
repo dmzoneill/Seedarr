@@ -140,19 +140,18 @@ void describe("FolderBrowserModal breadcrumbs", () => {
     );
     const crumbs: string[][] = [];
     let cursor = 0;
+    const marker = "title=";
     while (cursor < html.length) {
-      const titleAt = html.indexOf('title="', cursor);
+      const titleAt = html.indexOf(marker, cursor);
       if (titleAt < 0) break;
-      const titleStart = titleAt + 'title="'.length;
+      const titleStart = titleAt + marker.length + 1;
       const titleEnd = html.indexOf('"', titleStart);
-      const textStart = html.indexOf(">", titleEnd) + 1;
-      const textEnd = html.indexOf("<", textStart);
-      const name = html.slice(textStart, textEnd);
       const path = html.slice(titleStart, titleEnd);
-      if (name !== "⬆ Up" && name !== "+ New Folder") {
+      if (path !== "Go to parent directory" && path !== "Create new folder") {
+        const name = path === "/" ? "/" : path.split(/[/\\]+/).filter(Boolean).slice(-1)[0] ?? path;
         crumbs.push([name, path]);
       }
-      cursor = textEnd;
+      cursor = titleEnd + 1;
     }
     return crumbs;
   }
