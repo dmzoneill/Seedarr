@@ -61,13 +61,14 @@ function HnrPluginPage({
   pluginId: string;
   onBack: () => void;
 }) {
-  const { data, isLoading, refetch } = useHnrPlugin(pluginId);
+  const { data, isLoading, isFetching, refetch } = useHnrPlugin(pluginId);
   const { data: cleanupQueue } = useHnrQueue();
   const save = useSaveHnrPlugin(pluginId);
   const test = useTestHnrPlugin(pluginId);
   const refresh = useRefreshHnrPlugin(pluginId);
   const [settings, setSettings] = useState<HnrPluginSettings | null>(null);
   const [poll, setPoll] = useState<HnrPollResponse | null>(null);
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
 
   useEffect(() => {
     if (data?.settings) {
@@ -112,6 +113,9 @@ function HnrPluginPage({
   const cleanupEnabled = extra.deleteClearedTorrents === "true";
 
   const isPrivateHd = data?.id === "privatehd";
+  const visibleExtraSchema = isPrivateHd
+    ? extraSchema.filter((field) => !["profileUsername", "hnrUrl", "pid"].includes(field.key))
+    : extraSchema;
   const relayMode = poll?.trace?.session?.mode === "browser-relay";
   const directMode = poll?.trace?.session?.mode || "HTTP";
   const health = useMemo(() => {
@@ -133,6 +137,56 @@ function HnrPluginPage({
 
   const update = (patch: Partial<HnrPluginSettings>) => {
     setSettings((current) => (current ? { ...current, ...patch } : current));
+  };
+
+  const summarizePoll = (source: string, result: HnrPollResponse) => {
+    const rowsParsed = result.trace?.parse?.rowsEmitted ?? result.rows?.length ?? 0;
+    return result.success
+      ? `${source} complete: ${rowsParsed} rows parsed.`
+      : `${source} failed: ${result.error || "unknown error"}`;
+  };
+
+  const handleTest = () => {
+    setActionStatus("Testing direct HTTP...");
+    test.mutate(undefined, {
+      onSuccess: (result) => {
+        setPoll(result);
+        setActionStatus(summarizePoll("Direct HTTP test", result));
+      },
+      onError: (error) => {
+        setActionStatus(`Direct HTTP test failed: ${error instanceof Error ? error.message : "unknown error"}`);
+      },
+    });
+  };
+
+  const handleRefresh = () => {
+    setActionStatus("Refreshing direct HTTP...");
+    refresh.mutate(undefined, {
+      onSuccess: (result) => {
+        setPoll(result);
+        setActionStatus(summarizePoll("Direct HTTP refresh", result));
+      },
+      onError: (error) => {
+        setActionStatus(`Direct HTTP refresh failed: ${error instanceof Error ? error.message : "unknown error"}`);
+      },
+    });
+  };
+
+  const handleRelayStatusRefresh = async () => {
+    setActionStatus("Checking the latest desktop browser relay snapshot...");
+    try {
+      const result = await refetch();
+      const latestPoll = result.data?.lastPoll || null;
+      if (!latestPoll) {
+        setActionStatus("No browser relay snapshot has been received yet.");
+        return;
+      }
+
+      setPoll(latestPoll);
+      setActionStatus(summarizePoll("Browser relay status", latestPoll));
+    } catch (error) {
+      setActionStatus(`Browser relay status failed: ${error instanceof Error ? error.message : "unknown error"}`);
+    }
   };
 
   return (
@@ -170,61 +224,71 @@ function HnrPluginPage({
           </div>
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => { test.mutate(undefined, { onSuccess: setPoll }); }}
-            disabled={test.isPending}
-            title={isPrivateHd ? "Runs the direct HTTP/PID path, not the desktop browser relay." : undefined}
-          >
-            {isPrivateHd ? "Test direct HTTP" : "Test"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => { refresh.mutate(undefined, { onSuccess: setPoll }); }}
-            disabled={refresh.isPending}
-            title={isPrivateHd ? "Runs the direct HTTP/PID path, not the desktop browser relay." : undefined}
-          >
-            {isPrivateHd ? "Refresh direct HTTP" : "Refresh now"}
-          </button>
-          {isPrivateHd ? (
+          {!isPrivateHd ? (
+            <>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleTest}
+                disabled={test.isPending}
+              >
+                {test.isPending ? "Testing..." : "Test"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleRefresh}
+                disabled={refresh.isPending}
+              >
+                {refresh.isPending ? "Refreshing..." : "Refresh now"}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => { void refetch(); }}
-              disabled={isLoading}
-              title="Reload the latest snapshot received from the desktop browser relay."
+              onClick={() => { void handleRelayStatusRefresh(); }}
+              disabled={isFetching}
             >
-              Refresh relay status
+              {isFetching ? "Checking relay..." : "Refresh relay status"}
             </button>
-          ) : null}
+          )}
           <button
             type="button"
             className="btn btn-primary"
             onClick={() => {
+              setActionStatus("Saving settings...");
               save.mutate(settings, {
                 onSuccess: (detail) => {
                   if (detail?.lastPoll) {
                     setPoll(detail.lastPoll);
                   }
+                  setActionStatus("Settings saved.");
+                },
+                onError: (error) => {
+                  setActionStatus(`Save failed: ${error instanceof Error ? error.message : "unknown error"}`);
                 },
               });
             }}
             disabled={save.isPending}
           >
-            Save
+            {save.isPending ? "Saving..." : "Save"}
           </button>
         </div>
       </div>
+      {actionStatus ? (
+        <p role="status" style={{ margin: "-0.5rem 0 1rem", color: "var(--text-muted, #888)" }}>
+          {actionStatus}
+        </p>
+      ) : null}
 
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Settings</h3>
         {isPrivateHd ? (
           <p style={{ color: "var(--text-muted, #888)" }}>
-            PrivateHD uses the desktop Chrome relay for its normal path. Cookie, username, password,
-            and other direct HTTP fields below are only used by the explicit direct HTTP actions and
-            are not required by the relay.
+            PrivateHD relay is active. Direct cookie, username, password, PID, and polling controls
+            are hidden because the desktop Chrome session supplies the rendered HnR page. Save here
+            only for Seedarr processing options such as auto-add and cleanup.
           </p>
         ) : null}
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
@@ -235,37 +299,41 @@ function HnrPluginPage({
           />{" "}
           Enabled
         </label>
-        <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Cookie paste
-          <textarea
-            value={settings.cookie || ""}
-            onChange={(e) => { update({ cookie: e.target.value }); }}
-            rows={3}
-            style={{ width: "100%" }}
-            placeholder={
-              data.cookiePresent
-                ? "Cookie present. Paste to replace."
-                : "uid=...; pass=..."
-            }
-          />
-        </label>
-        <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Username
-          <input
-            value={settings.username || ""}
-            onChange={(e) => { update({ username: e.target.value }); }}
-            style={{ width: "100%" }}
-          />
-        </label>
-        <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Password
-          <input
-            type="password"
-            value={settings.password || ""}
-            onChange={(e) => { update({ password: e.target.value }); }}
-            style={{ width: "100%" }}
-          />
-        </label>
+        {!isPrivateHd ? (
+          <>
+            <label style={{ display: "block", marginBottom: "0.75rem" }}>
+              Cookie paste
+              <textarea
+                value={settings.cookie || ""}
+                onChange={(e) => { update({ cookie: e.target.value }); }}
+                rows={3}
+                style={{ width: "100%" }}
+                placeholder={
+                  data.cookiePresent
+                    ? "Cookie present. Paste to replace."
+                    : "uid=...; pass=..."
+                }
+              />
+            </label>
+            <label style={{ display: "block", marginBottom: "0.75rem" }}>
+              Username
+              <input
+                value={settings.username || ""}
+                onChange={(e) => { update({ username: e.target.value }); }}
+                style={{ width: "100%" }}
+              />
+            </label>
+            <label style={{ display: "block", marginBottom: "0.75rem" }}>
+              Password
+              <input
+                type="password"
+                value={settings.password || ""}
+                onChange={(e) => { update({ password: e.target.value }); }}
+                style={{ width: "100%" }}
+              />
+            </label>
+          </>
+        ) : null}
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
           Linked indexer ID (not the PrivateHD PID)
           <input
@@ -279,17 +347,19 @@ function HnrPluginPage({
             style={{ width: "100%" }}
           />
         </label>
-        <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Poll interval (minutes)
-          <input
-            type="number"
-            value={settings.pollIntervalMinutes}
-            onChange={(e) => {
-              update({ pollIntervalMinutes: Number(e.target.value) || 45 });
-            }}
-            style={{ width: "100%" }}
-          />
-        </label>
+        {!isPrivateHd ? (
+          <label style={{ display: "block", marginBottom: "0.75rem" }}>
+            Poll interval (minutes)
+            <input
+              type="number"
+              value={settings.pollIntervalMinutes}
+              onChange={(e) => {
+                update({ pollIntervalMinutes: Number(e.target.value) || 45 });
+              }}
+              style={{ width: "100%" }}
+            />
+          </label>
+        ) : null}
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
           <input
             type="checkbox"
@@ -330,7 +400,7 @@ function HnrPluginPage({
           />{" "}
           Include HTML in debug
         </label>
-        {extraSchema.map((field) => (
+        {visibleExtraSchema.map((field) => (
           <label
             key={field.key}
             style={{ display: "block", marginBottom: "0.75rem" }}
