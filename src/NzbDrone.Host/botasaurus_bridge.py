@@ -82,16 +82,7 @@ class Bridge:
                 enable_xvfb_virtual_display=True,
                 profile=str(self.profile),
                 window_size=(1280, 900),
-                chrome_executable_path="/usr/bin/google-chrome-stable",
-                arguments=[
-                    "--no-sandbox",
-                    "--disable-dev-shm-usage",
-                    "--disable-gpu",
-                    "--disable-software-rasterizer",
-                    "--no-zygote",
-                    "--no-first-run",
-                    "--no-default-browser-check",
-                ],
+                arguments=["--no-sandbox", "--disable-dev-shm-usage"],
             )
         self.driver.get(url, timeout=60)
         self.session_id = self.session_id or uuid.uuid4().hex
