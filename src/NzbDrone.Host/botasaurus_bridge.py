@@ -187,7 +187,7 @@ class Bridge:
         fd, filename = tempfile.mkstemp(prefix="seedarr-hnr-", suffix=".png")
         os.close(fd)
         try:
-            self.driver.save_screenshot(filename)
+            self.driver.save_screenshot(filename, format="png")
             return base64.b64encode(Path(filename).read_bytes()).decode("ascii")
         finally:
             try:
