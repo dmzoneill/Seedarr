@@ -42,12 +42,13 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
     }
   }, [session?.status, onAuthenticated]);
 
-  const sendClick = (event: React.MouseEvent<HTMLImageElement>) => {
+  const sendMouse = (event: React.MouseEvent<HTMLImageElement>, type: "mouseDown" | "mouseUp") => {
     const image = imageRef.current;
     if (!image || !sessionId) return;
     const { x, y } = browserPoint(image, event.clientX, event.clientY);
+    event.preventDefault();
     queueInput({
-      type: "click",
+      type,
       x,
       y,
     });
@@ -87,8 +88,8 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
             src={imageUrl}
             alt="PrivateHD Botasaurus browser login"
             tabIndex={0}
-            draggable={false}
-            onClick={sendClick}
+            onMouseDown={(event) => sendMouse(event, "mouseDown")}
+            onMouseUp={(event) => sendMouse(event, "mouseUp")}
             onWheel={sendWheel}
             onKeyDown={(event) => {
               if (!sessionId) return;
