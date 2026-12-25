@@ -4,10 +4,10 @@ This Chrome MV3 extension lets a user import a rendered HnR page from an already
 
 ## What it does
 
-1. The user opens the indexer's HnR page in Chrome and opens the extension popup.
-2. The user enters the Seedarr URL once. The extension automatically requests a short-lived capability for the active indexer host without a pairing code.
-3. The extension automatically reads only `document.documentElement.outerHTML` and the page URL from the active tab.
-4. Seedarr validates the short-lived capability, plugin binding, client binding, HTTPS scheme, and indexer host before parsing the page with the existing HnR plugin.
+1. Configure the Seedarr URL once in the extension popup and grant access to that Seedarr origin.
+2. Open the already-authenticated PrivateHD HnR/history page in Chrome and complete any site challenge normally.
+3. The content script waits for the rendered page to settle, reads only `document.documentElement.outerHTML` and the page URL, and sends them to the service worker.
+4. The service worker claims a short-lived capability and imports the rendered HTML into Seedarr automatically.
 
 The extension does not read cookies, local storage, passwords, browser history, downloads, or page network traffic. It does not navigate the tab, execute arbitrary page JavaScript, or automate challenges. The user completes any site login or security challenge in normal Chrome first.
 
@@ -18,7 +18,7 @@ The extension does not read cookies, local storage, passwords, browser history, 
 3. Select **Load unpacked** and choose this directory.
 4. Configure the Seedarr URL in the extension popup.
 
-The extension requests access only to the configured Seedarr origin and uses `activeTab` for the current indexer tab after the user presses a button.
+The extension requests access only to the configured Seedarr origin. PrivateHD pages are detected by the content script, and no popup interaction is needed after setup.
 
 ## API flow
 

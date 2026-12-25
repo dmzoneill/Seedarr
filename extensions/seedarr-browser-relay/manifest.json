@@ -1,12 +1,22 @@
 {
   "manifest_version": 3,
   "name": "Seedarr Browser Relay",
-  "version": "0.1.0",
-  "description": "User-activated relay for importing rendered, authenticated indexer pages into Seedarr without exporting cookies.",
+  "version": "0.2.0",
+  "description": "Automatically relay rendered PrivateHD HnR pages to Seedarr after setup without exporting cookies.",
   "action": {
     "default_title": "Seedarr Browser Relay",
     "default_popup": "popup.html"
   },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://privatehd.to/*", "https://*.privatehd.to/*", "http://privatehd.to/*", "http://*.privatehd.to/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "permissions": [
     "activeTab",
     "scripting",
