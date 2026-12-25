@@ -13,6 +13,7 @@ import {
 import TrackerFavicon from "../../components/TrackerFavicon";
 import { useTranslation } from "../../i18n";
 import type { TagGroupItem } from "./useTorrentIndexState";
+import { ownValue } from "../../utils/ownValue";
 
 export type TagGroupInput = TagGroupItem | [string, number];
 
@@ -150,13 +151,13 @@ export function TorrentFilterPanel({
                 onClick={() => { onSelectState(state); }}
               >
                 <span className="filter-panel-label">
-                  {STATE_FILTER_ICONS[state]}{" "}
+                  {ownValue(STATE_FILTER_ICONS, state)}{" "}
                   {state === "All"
                     ? t("common.all", undefined, "All")
                     : t(`torrents.${state.toLowerCase()}`, undefined, state)}
                 </span>
                 <span className="filter-panel-count">
-                  {stateCounts[state] ?? 0}
+                  {ownValue(stateCounts, state) ?? 0}
                 </span>
               </button>
             </li>
