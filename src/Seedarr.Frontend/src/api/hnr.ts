@@ -94,7 +94,7 @@ export interface HnrBrowserSession {
 }
 
 export interface HnrBrowserInput {
-  type: "click" | "mouseDown" | "mouseUp" | "key" | "text" | "wheel";
+  type: "click" | "key" | "text" | "wheel";
   x?: number;
   y?: number;
   key?: string;

@@ -164,16 +164,7 @@ class Bridge:
         x = float(value.get("x", 0))
         y = float(value.get("y", 0))
         if kind in ("click", "mouse"):
-            # click_at_point does not reliably deliver the complete browser
-            # event sequence for challenge widgets. Dispatch both transitions
-            # through CDP so the page receives mousedown, mouseup, and click.
-            self._dispatch_mouse("mousePressed", x, y, buttons=1, click_count=1)
-            time.sleep(0.04)
-            self._dispatch_mouse("mouseReleased", x, y, buttons=0, click_count=1)
-        elif kind in ("mousedown", "mouse_down", "press"):
-            self._dispatch_mouse("mousePressed", x, y, buttons=1, click_count=1)
-        elif kind in ("mouseup", "mouse_up", "release"):
-            self._dispatch_mouse("mouseReleased", x, y, buttons=0, click_count=1)
+            self.driver.click_at_point(x, y)
         elif kind == "wheel":
             self.driver.run_cdp_command(cdp.input_.dispatch_mouse_event(
                 "mouseWheel", x=x, y=y,
@@ -189,17 +180,6 @@ class Bridge:
             self.driver.run_cdp_command(cdp.input_.dispatch_key_event("keyUp", key=key))
         else:
             raise ValueError("Unsupported browser input type.")
-
-    def _dispatch_mouse(self, event_type, x, y, buttons, click_count=0):
-        self.driver.run_cdp_command(cdp.input_.dispatch_mouse_event(
-            event_type,
-            x=x,
-            y=y,
-            button=cdp.input_.MouseButton.LEFT,
-            buttons=buttons,
-            click_count=click_count,
-            pointer_type="mouse",
-        ))
 
     def screenshot(self):
         if self.driver is None:

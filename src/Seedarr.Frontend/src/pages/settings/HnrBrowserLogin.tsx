@@ -16,7 +16,6 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const authenticatedRef = useRef(false);
   const startedRef = useRef(false);
-  const inputQueueRef = useRef(Promise.resolve());
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -42,22 +41,15 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
     }
   }, [session?.status, onAuthenticated]);
 
-  const sendMouse = (event: React.MouseEvent<HTMLImageElement>, type: "mouseDown" | "mouseUp") => {
+  const sendClick = (event: React.MouseEvent<HTMLImageElement>) => {
     const image = imageRef.current;
     if (!image || !sessionId) return;
     const { x, y } = browserPoint(image, event.clientX, event.clientY);
-    event.preventDefault();
-    queueInput({
-      type,
+    sendInput.mutate({
+      type: "click",
       x,
       y,
     });
-  };
-
-  const queueInput = (input: Parameters<typeof sendInput.mutate>[0]) => {
-    inputQueueRef.current = inputQueueRef.current
-      .then(() => sendInput.mutateAsync(input))
-      .catch(() => undefined);
   };
 
   const sendWheel = (event: React.WheelEvent<HTMLImageElement>) => {
@@ -65,7 +57,7 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
     if (!image || !sessionId) return;
     event.preventDefault();
     const { x, y, scale } = browserPoint(image, event.clientX, event.clientY);
-    queueInput({
+    sendInput.mutate({
       type: "wheel",
       x,
       y,
@@ -88,13 +80,12 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
             src={imageUrl}
             alt="PrivateHD Botasaurus browser login"
             tabIndex={0}
-            onMouseDown={(event) => sendMouse(event, "mouseDown")}
-            onMouseUp={(event) => sendMouse(event, "mouseUp")}
+            onClick={sendClick}
             onWheel={sendWheel}
             onKeyDown={(event) => {
               if (!sessionId) return;
               event.preventDefault();
-              queueInput({ type: "key", key: event.key, text: event.key.length === 1 ? event.key : undefined });
+              sendInput.mutate({ type: "key", key: event.key, text: event.key.length === 1 ? event.key : undefined });
             }}
             style={{ width: "100%", maxHeight: 560, objectFit: "contain", background: "#111", cursor: "default" }}
           />
