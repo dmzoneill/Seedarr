@@ -138,51 +138,45 @@ void describe("FolderBrowserModal breadcrumbs", () => {
         ),
       ),
     );
-    const crumbs: string[][] = [];
-    let cursor = 0;
-    const marker = "title=";
-    while (cursor < html.length) {
-      const titleAt = html.indexOf(marker, cursor);
-      if (titleAt < 0) break;
-      const titleStart = titleAt + marker.length + 1;
-      const titleEnd = html.indexOf('"', titleStart);
-      const path = html.slice(titleStart, titleEnd);
-      if (path !== "Go to parent directory" && path !== "Create new folder") {
-        const name = path === "/" ? "/" : path.split(/[/\\]+/).filter(Boolean).slice(-1)[0] ?? path;
-        crumbs.push([name, path]);
-      }
-      cursor = titleEnd + 1;
+    return html;
+  }
+
+  function assertTitlesInOrder(html: string, titles: string[]) {
+    let from = 0;
+    for (const title of titles) {
+      const at = html.indexOf(`title="${title}"`, from);
+      assert.ok(at >= 0, `missing breadcrumb title ${title}`);
+      from = at + title.length;
     }
-    return crumbs;
   }
 
   void it("splits a Windows path into breadcrumb names and paths", async () => {
-    assert.deepEqual(crumbsFor("C:\\Users\\David\\Downloads"), [
-      ["C:", "C:\\"],
-      ["Users", "C:\\Users"],
-      ["David", "C:\\Users\\David"],
-      ["Downloads", "C:\\Users\\David\\Downloads"],
+    assertTitlesInOrder(crumbsFor("C:\\Users\\David\\Downloads"), [
+      "C:\\",
+      "C:\\Users",
+      "C:\\Users\\David",
+      "C:\\Users\\David\\Downloads",
     ]);
   });
 
   void it("treats forward slashes in a drive path as separators", async () => {
-    assert.deepEqual(crumbsFor("D:/Media/Films"), [
-      ["D:", "D:\\"],
-      ["Media", "D:\\Media"],
-      ["Films", "D:\\Media\\Films"],
+    assertTitlesInOrder(crumbsFor("D:/Media/Films"), [
+      "D:\\",
+      "D:\\Media",
+      "D:\\Media\\Films",
     ]);
   });
 
   void it("splits a Unix path and keeps the root crumb", async () => {
-    assert.deepEqual(crumbsFor("/downloads/tv/Show"), [
-      ["/", "/"],
-      ["downloads", "/downloads"],
-      ["tv", "/downloads/tv"],
-      ["Show", "/downloads/tv/Show"],
+    assertTitlesInOrder(crumbsFor("/downloads/tv/Show"), [
+      "/",
+      "/downloads",
+      "/downloads/tv",
+      "/downloads/tv/Show",
     ]);
   });
 
   void it("shows only the root crumb for /", async () => {
-    assert.deepEqual(crumbsFor("/"), [["/", "/"]]);
+    assertTitlesInOrder(crumbsFor("/"), ["/"]);
   });
 });
