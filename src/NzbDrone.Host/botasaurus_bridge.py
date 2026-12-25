@@ -10,8 +10,6 @@ through the screenshot/input endpoints owned by Seedarr.
 import base64
 import json
 import os
-import psutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -44,30 +42,6 @@ def _wait_for_chrome(url):
 
 
 _botasaurus_browser.ensure_chrome_is_alive = _wait_for_chrome
-
-
-def _profile_is_in_use(profile: Path) -> bool:
-    profile_text = str(profile)
-    for process in psutil.process_iter(["name", "cmdline", "status"]):
-        try:
-            name = (process.info.get("name") or "").lower()
-            status = (process.info.get("status") or "").lower()
-            command_line = " ".join(process.info.get("cmdline") or [])
-            if "chrome" in name and status != psutil.STATUS_ZOMBIE and profile_text in command_line:
-                return True
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            continue
-    return False
-
-
-def _remove_stale_profile_locks(profile: Path) -> None:
-    if _profile_is_in_use(profile):
-        raise RuntimeError("The PrivateHD browser profile is already in use.")
-    for lock_name in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
-        try:
-            (profile / lock_name).unlink(missing_ok=True)
-        except OSError:
-            pass
 
 
 def _allowed_url(value: str) -> bool:
@@ -116,25 +90,14 @@ class Bridge:
         self.profile = Path(configured_profile)
         self.profile.mkdir(parents=True, exist_ok=True)
         os.chmod(self.profile, 0o700)
-        self.display = None
-        self.display_name = os.environ.get("SEEDARR__BOTASAURUS_DISPLAY", ":99")
-        self.display = subprocess.Popen([
-            "Xvfb",
-            self.display_name,
-            "-screen", "0", "1920x1080x24",
-            "-nolisten", "tcp",
-        ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        os.environ["DISPLAY"] = self.display_name
-        time.sleep(0.5)
 
     def start(self, plugin_id: str, url: str):
         if not _allowed_url(url):
             raise ValueError("Browser navigation is restricted to PrivateHD.")
         if self.driver is None:
-            _remove_stale_profile_locks(self.profile)
             self.driver = Driver(
                 headless=False,
-                enable_xvfb_virtual_display=False,
+                enable_xvfb_virtual_display=True,
                 profile=str(self.profile),
                 window_size=(1280, 900),
                 chrome_executable_path="/usr/bin/google-chrome-stable",
@@ -232,13 +195,6 @@ class Bridge:
                 self.driver = None
                 self.session_id = None
                 self.plugin_id = None
-        if self.display is not None:
-            self.display.terminate()
-            try:
-                self.display.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                self.display.kill()
-            self.display = None
 
     def handle(self, request):
         operation = request.get("op")
