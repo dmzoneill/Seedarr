@@ -85,7 +85,12 @@ public sealed class ChromiumProcessService : BackgroundService
         startInfo.ArgumentList.Add("--no-default-browser-check");
         startInfo.ArgumentList.Add("--no-sandbox");
         startInfo.ArgumentList.Add("--disable-dev-shm-usage");
-        startInfo.ArgumentList.Add("--disable-gpu");
+        var disableGpu = headless ||
+            string.Equals(Environment.GetEnvironmentVariable("SEEDARR__CHROMIUM_DISABLE_GPU"), "true", StringComparison.OrdinalIgnoreCase);
+        if (disableGpu)
+        {
+            startInfo.ArgumentList.Add("--disable-gpu");
+        }
         startInfo.ArgumentList.Add("--window-size=1280,900");
         startInfo.ArgumentList.Add("--remote-debugging-address=127.0.0.1");
         startInfo.ArgumentList.Add($"--remote-debugging-port={port}");
