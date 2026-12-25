@@ -1,5 +1,5 @@
-if (!window.__seedarrBrowserRelayLoaded) {
-  window.__seedarrBrowserRelayLoaded = true
+if (document.documentElement && !document.documentElement.dataset.seedarrBrowserRelayLoaded) {
+  document.documentElement.dataset.seedarrBrowserRelayLoaded = 'true'
   ;(async () => {
     const relayMessage = 'seedarr-capture-rendered-page'
     const discoveryMessage = 'seedarr-discover-hnr-page'

@@ -90,6 +90,7 @@ async function rememberDiscoveredHnrPage(pageUrl) {
 async function claim(baseUrl, clientId, host) {
   const response = await fetch(`${baseUrl}/api/v1/hnr/relay/claim`, {
     method: 'POST',
+    credentials: 'omit',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ clientId, hosts: [host] })
   })
@@ -100,6 +101,7 @@ async function claim(baseUrl, clientId, host) {
 function importPage(baseUrl, capability, clientId, page) {
   return fetch(`${baseUrl}/api/v1/hnr/relay/import`, {
     method: 'POST',
+    credentials: 'omit',
     headers: {
       'Content-Type': 'application/json',
       'X-Seedarr-Relay-Token': capability.token,

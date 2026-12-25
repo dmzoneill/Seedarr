@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Seedarr Browser Relay",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Automatically relay rendered PrivateHD HnR pages to Seedarr after setup without exporting cookies.",
   "action": {
     "default_title": "Seedarr Browser Relay",
