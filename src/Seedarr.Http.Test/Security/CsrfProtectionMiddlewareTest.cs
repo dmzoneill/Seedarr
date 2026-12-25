@@ -166,6 +166,28 @@ public class CsrfProtectionMiddlewareTest
     }
 
     [Test]
+    public async Task BrowserRelay_RejectsCookiesEvenWhenOriginIsMissing()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = "POST";
+        context.Request.Path = "/api/v1/hnr/relay/import";
+        context.Request.Host = new HostString("seedarr.local:9898");
+        context.Request.Headers["Cookie"] = "Seedarr_Auth=ambient-session";
+
+        var nextCalled = false;
+        var middleware = new CsrfProtectionMiddleware(_ =>
+        {
+            nextCalled = true;
+            return Task.CompletedTask;
+        });
+
+        await middleware.InvokeAsync(context, _config, _configFileProvider);
+
+        Assert.That(nextCalled, Is.False);
+        Assert.That(context.Response.StatusCode, Is.EqualTo(StatusCodes.Status403Forbidden));
+    }
+
+    [Test]
     public async Task LegitimateOrigin_OnRpcEndpoint_WithSidCookie_IsAllowed()
     {
         var context = new DefaultHttpContext();

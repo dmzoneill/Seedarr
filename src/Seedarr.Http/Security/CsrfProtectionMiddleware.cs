@@ -275,6 +275,16 @@ public class CsrfProtectionMiddleware
                 var isRelayPath = IsRelayPath(path, urlBaseForPath);
                 var hasVerifiedCredential = HasVerifiedNonAmbientCredential(context, configFileProvider);
 
+                // Relay requests are capability-authenticated and must never accept ambient cookies.
+                if (isRelayPath && context.Request.Headers.ContainsKey("Cookie"))
+                {
+                    _logger.Warn("CSRF blocked: cookies are not accepted on browser relay endpoint {0}", context.Request.Path);
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    context.Response.ContentType = "text/plain";
+                    await context.Response.WriteAsync("Browser relay does not accept cookies.");
+                    return;
+                }
+
                 // CSRF bypass rules:
                 // 1. Non-ambient credential verified (e.g. valid API key or bearer token)
                 // 2. Authentication paths (e.g. login endpoints)
