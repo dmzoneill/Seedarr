@@ -138,11 +138,23 @@ void describe("FolderBrowserModal breadcrumbs", () => {
         ),
       ),
     );
-    return [
-      ...html.matchAll(/<button[^>]*title="([^"]*)"[^>]*>([^<]*)<\/button>/g),
-    ]
-      .map((m) => [m[2], m[1]])
-      .filter((pair) => pair[0] !== "⬆ Up" && pair[0] !== "+ New Folder");
+    const crumbs: string[][] = [];
+    let cursor = 0;
+    while (cursor < html.length) {
+      const titleAt = html.indexOf('title="', cursor);
+      if (titleAt < 0) break;
+      const titleStart = titleAt + 'title="'.length;
+      const titleEnd = html.indexOf('"', titleStart);
+      const textStart = html.indexOf(">", titleEnd) + 1;
+      const textEnd = html.indexOf("<", textStart);
+      const name = html.slice(textStart, textEnd);
+      const path = html.slice(titleStart, titleEnd);
+      if (name !== "⬆ Up" && name !== "+ New Folder") {
+        crumbs.push([name, path]);
+      }
+      cursor = textEnd;
+    }
+    return crumbs;
   }
 
   void it("splits a Windows path into breadcrumb names and paths", async () => {
