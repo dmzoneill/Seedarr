@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.56](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.56) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in TorrentFilterPanel and FolderBrowserModal (#1525)
+- Treat JSON null hash and name from download clients as missing (#1524)
+
 ## [v3.0.55](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.55) - 2026-12-25
 
 ### 🐛 Bug Fixes
