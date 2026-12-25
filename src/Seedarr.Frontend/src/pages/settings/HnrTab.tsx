@@ -3,7 +3,6 @@ import {
   useHnrPlugin,
   useHnrPlugins,
   useRefreshHnrPlugin,
-  useCreateHnrBrowserRelayPair,
   useSaveHnrPlugin,
   useTestHnrPlugin,
   useHnrQueue,
@@ -67,10 +66,8 @@ function HnrPluginPage({
   const save = useSaveHnrPlugin(pluginId);
   const test = useTestHnrPlugin(pluginId);
   const refresh = useRefreshHnrPlugin(pluginId);
-  const relay = useCreateHnrBrowserRelayPair(pluginId);
   const [settings, setSettings] = useState<HnrPluginSettings | null>(null);
   const [poll, setPoll] = useState<HnrPollResponse | null>(null);
-  const [relayPair, setRelayPair] = useState<{ pairingCode: string; expiresAt: string } | null>(null);
 
   useEffect(() => {
     if (data?.settings) {
@@ -359,30 +356,12 @@ function HnrPluginPage({
         <p>
           Use the normal Chrome session on your desktop to render an authenticated HnR page,
           without exporting cookies or passwords. Install the Seedarr Browser Relay extension,
-          create a pairing code, then capture the current indexer tab from the extension popup.
+          open the current indexer HnR tab, then click Pair this browser and Capture current page.
         </p>
         <p style={{ color: "var(--text-muted, #888)" }}>
-          Pairing is preview-only. It parses the imported page and does not add, delete, or
-          change torrents.
+          Development mode does not require a pairing code. The relay remains preview-only and
+          does not add, delete, or change torrents.
         </p>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => {
-            relay.mutate(false, { onSuccess: (result) => setRelayPair(result) });
-          }}
-          disabled={relay.isPending}
-        >
-          {relay.isPending ? "Creating pairing code..." : "Create pairing code"}
-        </button>
-        {relayPair ? (
-          <div style={{ marginTop: "0.75rem" }}>
-            <strong>{relayPair.pairingCode}</strong>
-            <div style={{ color: "var(--text-muted, #888)" }}>
-              Expires {new Date(relayPair.expiresAt).toLocaleTimeString()}. The code can be claimed once.
-            </div>
-          </div>
-        ) : null}
       </section>
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>

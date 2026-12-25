@@ -255,14 +255,14 @@ public class HnrPluginController : ControllerBase
             return StatusCode(503, "Browser relay is unavailable.");
         }
 
-        if (request == null || string.IsNullOrWhiteSpace(request.PairingCode) || string.IsNullOrWhiteSpace(request.ClientId))
+        if (request == null || string.IsNullOrWhiteSpace(request.ClientId))
         {
-            return BadRequest("PairingCode and ClientId are required.");
+            return BadRequest("ClientId is required.");
         }
 
-        if (!_browserRelay.TryClaim(request.PairingCode, request.ClientId, request.Hosts, out var capability))
+        if (!_browserRelay.TryClaimOpen(request.ClientId, request.Hosts, out var capability))
         {
-            return Unauthorized("Pairing code is invalid, expired, or does not match the requested hosts.");
+            return Unauthorized("No relay plugin is available for the requested hosts.");
         }
 
         return Ok(new HnrBrowserRelayCapabilityResource

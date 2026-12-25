@@ -1,5 +1,4 @@
 const seedarrUrl = document.querySelector('#seedarrUrl')
-const pairingCode = document.querySelector('#pairingCode')
 const pairButton = document.querySelector('#pair')
 const captureButton = document.querySelector('#capture')
 const status = document.querySelector('#status')
@@ -46,7 +45,6 @@ async function pair() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        pairingCode: pairingCode.value.trim(),
         clientId,
         hosts: [pageUrl.hostname]
       })

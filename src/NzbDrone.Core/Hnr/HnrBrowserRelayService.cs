@@ -36,6 +36,8 @@ public interface IHnrBrowserRelayService
 
     bool TryClaim(string pairingCode, string clientId, IReadOnlyList<string> hosts, out HnrBrowserRelayCapability capability);
 
+    bool TryClaimOpen(string clientId, IReadOnlyList<string> hosts, out HnrBrowserRelayCapability capability);
+
     bool TryValidate(string token, string clientId, string pluginId, Uri pageUri, bool apply, out string error);
 
     void Revoke(string token);
@@ -95,17 +97,31 @@ public sealed class HnrBrowserRelayService : IHnrBrowserRelayService
             return false;
         }
 
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var expiresAt = DateTime.UtcNow.Add(CapabilityLifetime);
-        _capabilities[token] = new Capability(pair.PluginId, clientId.Trim(), expiresAt, pair.AllowApply, pair.Hosts);
-        capability = new HnrBrowserRelayCapability
+        capability = IssueCapability(pair.PluginId, clientId, pair.Hosts, pair.AllowApply);
+        CleanupExpired();
+        return true;
+    }
+
+    public bool TryClaimOpen(string clientId, IReadOnlyList<string> hosts, out HnrBrowserRelayCapability capability)
+    {
+        capability = null;
+        if (string.IsNullOrWhiteSpace(clientId) || hosts == null || hosts.Count == 0)
         {
-            Token = token,
-            ExpiresAt = expiresAt,
-            PluginId = pair.PluginId,
-            AllowApply = pair.AllowApply,
-            Hosts = pair.Hosts
-        };
+            return false;
+        }
+
+        var requestedHosts = hosts
+            .Where(host => !string.IsNullOrWhiteSpace(host))
+            .Select(host => host.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var plugin = requestedHosts.Length == 0 ? null : _registry.FindByHost(requestedHosts[0]);
+        if (plugin == null || requestedHosts.Any(host => !plugin.Hosts.Contains(host, StringComparer.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        capability = IssueCapability(plugin.Id, clientId, plugin.Hosts, allowApply: false);
         CleanupExpired();
         return true;
     }
@@ -178,6 +194,25 @@ public sealed class HnrBrowserRelayService : IHnrBrowserRelayService
         Span<byte> bytes = stackalloc byte[16];
         RandomNumberGenerator.Fill(bytes);
         return Convert.ToHexString(bytes);
+    }
+
+    private HnrBrowserRelayCapability IssueCapability(
+        string pluginId,
+        string clientId,
+        IReadOnlyList<string> hosts,
+        bool allowApply)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var expiresAt = DateTime.UtcNow.Add(CapabilityLifetime);
+        _capabilities[token] = new Capability(pluginId, clientId.Trim(), expiresAt, allowApply, hosts);
+        return new HnrBrowserRelayCapability
+        {
+            Token = token,
+            ExpiresAt = expiresAt,
+            PluginId = pluginId,
+            AllowApply = allowApply,
+            Hosts = hosts
+        };
     }
 
     private sealed record PendingPair(string PluginId, DateTime ExpiresAt, bool AllowApply, IReadOnlyList<string> Hosts);

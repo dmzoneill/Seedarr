@@ -143,5 +143,4 @@ public class PrivateHdHnrPluginTest
             Password = "password"
         }).Should().BeFalse();
     }
-
 }

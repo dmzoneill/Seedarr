@@ -4,8 +4,8 @@ This Chrome MV3 extension lets a user import a rendered HnR page from an already
 
 ## What it does
 
-1. An administrator creates a short-lived pairing code from the Seedarr HnR relay API.
-2. The user opens the indexer's HnR page in Chrome, opens the extension, and claims the code.
+1. The user opens the indexer's HnR page in Chrome and clicks **Pair this browser**.
+2. The extension requests a short-lived capability for the active indexer host without a pairing code.
 3. The user clicks **Capture current page**. The extension reads only `document.documentElement.outerHTML` and the page URL from the active tab.
 4. Seedarr validates the short-lived capability, plugin binding, client binding, HTTPS scheme, and indexer host before parsing the page with the existing HnR plugin.
 
@@ -22,16 +22,17 @@ The extension requests access only to the configured Seedarr origin and uses `ac
 
 ## API flow
 
-The Seedarr admin UI or API client creates a pair:
+The extension claims a short-lived capability directly from the active indexer host:
 
 ```http
-POST /api/v1/hnr/relay/pair
-Authorization: <normal Seedarr admin authentication>
+POST /api/v1/hnr/relay/claim
 Content-Type: application/json
 
-{"pluginId":"privatehd","allowApply":false}
+{"clientId":"<generated-client-id>","hosts":["privatehd.to"]}
 ```
 
-The extension claims it once through `/api/v1/hnr/relay/claim`, then imports rendered HTML through `/api/v1/hnr/relay/import`. The default capability is preview-only. Applying HnR changes requires an explicitly created capability with `allowApply: true`.
+The extension then imports rendered HTML through `/api/v1/hnr/relay/import`. The capability is preview-only.
+
+This no-code development mode is intentionally insecure. Any client that can reach Seedarr and presents an allowlisted indexer host can request a capability.
 
 Capabilities are memory-only, expire automatically, and are bound to the extension installation's client ID and one plugin. No browser cookie or Seedarr master API key is transferred.

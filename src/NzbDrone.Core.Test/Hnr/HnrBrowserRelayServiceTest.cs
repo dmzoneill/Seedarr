@@ -52,4 +52,18 @@ public class HnrBrowserRelayServiceTest
         service.TryClaim(pair.PairingCode, "client-a", Array.Empty<string>(), out _).Should().BeTrue();
         service.TryClaim(pair.PairingCode, "client-b", Array.Empty<string>(), out _).Should().BeFalse();
     }
+
+    [Test]
+    public void can_claim_without_pairing_code_for_an_allowlisted_host()
+    {
+        var service = new HnrBrowserRelayService(new HnrPluginRegistry(new[] { new PrivateHdHnrPlugin() }));
+
+        service.TryClaimOpen("client-a", new[] { "privatehd.to" }, out var capability).Should().BeTrue();
+        capability.Should().NotBeNull();
+        capability.PluginId.Should().Be("privatehd");
+        capability.AllowApply.Should().BeFalse();
+        capability.Hosts.Should().Contain("privatehd.to");
+
+        service.TryClaimOpen("client-b", new[] { "example.com" }, out _).Should().BeFalse();
+    }
 }

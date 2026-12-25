@@ -23,8 +23,6 @@ public class HnrBrowserRelayPairResource
 
 public class HnrBrowserRelayClaimRequest
 {
-    public string PairingCode { get; set; }
-
     public string ClientId { get; set; }
 
     public List<string> Hosts { get; set; } = new();
