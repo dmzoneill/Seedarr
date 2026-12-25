@@ -12,6 +12,7 @@ import {
 import { HnrPluginCatalog } from "../hnr/HnrPluginCatalog";
 import { HnrFavicon } from "../hnr/HnrFavicon";
 import { stateBadgeClass } from "../hnr/hnrViewUtils";
+import { HnrBrowserLogin } from "./HnrBrowserLogin";
 
 export function HnrTab() {
   const { data: plugins, isLoading, isError, error, refetch } = useHnrPlugins();
@@ -68,6 +69,7 @@ function HnrPluginPage({
   const refresh = useRefreshHnrPlugin(pluginId);
   const [settings, setSettings] = useState<HnrPluginSettings | null>(null);
   const [poll, setPoll] = useState<HnrPollResponse | null>(null);
+  const [showBrowserLogin, setShowBrowserLogin] = useState(false);
 
   useEffect(() => {
     if (data?.settings) {
@@ -83,7 +85,11 @@ function HnrPluginPage({
 
   const columns = data?.listColumns || [];
   const extraSchema = data?.extraSettingsSchema || [];
+  const browserField = extraSchema.find((field) => field.key === "browserMode");
   const extra = settings?.extra ?? {};
+  const browserEnabled =
+    (extra.browserMode ?? browserField?.defaultValue ?? "false") ===
+    "true";
   const rows = poll?.rows || [];
   const persistedCleanupCandidates = (cleanupQueue || [])
     .filter((item) => item.pluginId === data?.id && item.state === "CleanupPending")
@@ -206,8 +212,51 @@ function HnrPluginPage({
           />{" "}
           Enabled
         </label>
+        {browserField ? (
+          <div
+            style={{
+              border: "1px solid var(--border-color, #4a4338)",
+              borderRadius: "0.4rem",
+              padding: "0.85rem",
+              marginBottom: "1rem",
+            }}
+          >
+            <h4 style={{ margin: "0 0 0.4rem" }}>PrivateHD browser authentication</h4>
+            <p style={{ margin: "0 0 0.75rem", color: "var(--text-muted, #888)" }}>
+              Use the persistent Botasaurus browser session when PrivateHD requires browser checks or CAPTCHA. You complete the login manually. Seedarr does not bypass CAPTCHA or copy browser cookies into the HTTP client.
+            </p>
+            <label style={{ display: "block", marginBottom: "0.75rem" }}>
+              <input
+                type="checkbox"
+                checked={browserEnabled}
+                onChange={(e) =>
+                  update({
+                    extra: {
+                      ...extra,
+                      browserMode: e.target.checked ? "true" : "false",
+                    },
+                  })
+                }
+              />{" "}
+              Use Botasaurus browser session for PrivateHD
+            </label>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setShowBrowserLogin(true)}
+            >
+              Login in Botasaurus browser
+            </button>
+            <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)", marginTop: "0.5rem" }}>
+              {browserEnabled
+                ? "Browser mode is active. The normal HnR polling path will reuse this session."
+                : "Browser login can be used first, then Seedarr will enable browser mode after authentication."}
+            </div>
+          </div>
+        ) : null}
+        {browserField ? <h4>Fallback HTTP authentication</h4> : null}
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Cookie paste
+          {browserField ? "Fallback cookie (HTTP mode)" : "Cookie paste"}
           <textarea
             value={settings.cookie || ""}
             onChange={(e) => { update({ cookie: e.target.value }); }}
@@ -221,7 +270,7 @@ function HnrPluginPage({
           />
         </label>
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Username
+          {browserField ? "Fallback username" : "Username"}
           <input
             value={settings.username || ""}
             onChange={(e) => { update({ username: e.target.value }); }}
@@ -229,7 +278,7 @@ function HnrPluginPage({
           />
         </label>
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Password
+          {browserField ? "Fallback password" : "Password"}
           <input
             type="password"
             value={settings.password || ""}
@@ -301,7 +350,7 @@ function HnrPluginPage({
           />{" "}
           Include HTML in debug
         </label>
-        {extraSchema.map((field) => (
+        {extraSchema.filter((field) => field.key !== "browserMode").map((field) => (
           <label
             key={field.key}
             style={{ display: "block", marginBottom: "0.75rem" }}
@@ -351,6 +400,22 @@ function HnrPluginPage({
           </label>
         ))}
       </section>
+      {showBrowserLogin && (
+        <HnrBrowserLogin
+          pluginId={data.id}
+          onClose={() => setShowBrowserLogin(false)}
+          onAuthenticated={() => {
+            const next = {
+              ...settings,
+              enabled: true,
+              extra: { ...extra, browserMode: "true" },
+            };
+            update(next);
+            save.mutate(next);
+          }}
+        />
+      )}
+
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>
         {rows.length === 0 ? (

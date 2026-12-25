@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 
@@ -31,7 +32,13 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         RegexOptions.Compiled,
         TimeSpan.FromSeconds(1));
 
+    private readonly IHnrBrowserSessionProvider _browser;
     private string _apiToken;
+
+    public PrivateHdHnrPlugin(IHnrBrowserSessionProvider browser = null)
+    {
+        _browser = browser;
+    }
 
     public override string Id => "privatehd";
 
@@ -66,6 +73,11 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
             "Optional API PID used only with the fallback Username and Password fields for the documented /api/v1/jackett/auth bearer-token flow. This is not the linked indexer ID.",
             null,
             true),
+        HnrSettingsField.Boolean(
+            "browserMode",
+            "Use embedded browser session",
+            "Use the persistent in-container Botasaurus browser session for PrivateHD pages and torrent downloads. Complete login and any security challenge manually with the browser button first.",
+            false),
         HnrSettingsField.Number(
             "requiredHours",
             "Fallback required seed hours",
@@ -110,6 +122,143 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase
         return string.IsNullOrWhiteSpace(profileUsername)
             ? url
             : url.Replace("{username}", Uri.EscapeDataString(profileUsername), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public override HnrSessionResult EnsureSession(HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        if (!BrowserMode(settings))
+        {
+            return base.EnsureSession(settings, trace);
+        }
+
+        trace ??= new HnrDebugTrace();
+        trace.Session.Mode = "browser";
+        if (!TryGetHnrUri(settings, out var hnrUri, out var urlError))
+        {
+            trace.Session.Error = urlError;
+            trace.Line(urlError);
+            return new HnrSessionResult { Success = false, Mode = "browser", Error = urlError };
+        }
+
+        try
+        {
+            var session = _browser.EnsureAsync(Id, hnrUri.ToString(), CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
+            if (session?.Authenticated == true)
+            {
+                trace.Line("PrivateHD browser session is authenticated");
+                return new HnrSessionResult { Success = true, Mode = "browser" };
+            }
+
+            var error = "PrivateHD browser login is required";
+            trace.Session.Error = error;
+            trace.Line(error);
+            return new HnrSessionResult { Success = false, Mode = "browser", Error = error };
+        }
+        catch (Exception ex) when (ex is InvalidOperationException || ex is HttpRequestException || ex is OperationCanceledException)
+        {
+            var error = "PrivateHD browser session is unavailable";
+            trace.Session.Error = error;
+            trace.Line(error);
+            return new HnrSessionResult { Success = false, Mode = "browser", Error = error };
+        }
+    }
+
+    public override HnrListResult FetchList(HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        if (!BrowserMode(settings))
+        {
+            return base.FetchList(settings, trace);
+        }
+
+        trace ??= new HnrDebugTrace();
+        var session = EnsureSession(settings, trace);
+        if (!session.Success)
+        {
+            return new HnrListResult { Success = false, Error = session.Error, DefaultClearanceRule = DefaultClearanceRule };
+        }
+
+        if (!TryGetHnrUri(settings, out var hnrUri, out var urlError))
+        {
+            return new HnrListResult { Success = false, Error = urlError, DefaultClearanceRule = DefaultClearanceRule };
+        }
+
+        var htmlParts = new List<string>();
+        var currentUrl = hnrUri.ToString();
+        var pagesFetched = 0;
+        while (!string.IsNullOrWhiteSpace(currentUrl) && pagesFetched < 10)
+        {
+            try
+            {
+                var html = _browser.FetchHtmlAsync(Id, currentUrl, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+                pagesFetched++;
+                if (string.IsNullOrWhiteSpace(html))
+                {
+                    var error = "PrivateHD browser returned an empty H&R page";
+                    trace.Line(error);
+                    return new HnrListResult { Success = false, Error = error, PagesFetched = pagesFetched, DefaultClearanceRule = DefaultClearanceRule };
+                }
+
+                htmlParts.Add(html);
+                currentUrl = GetNextPageUrl(html, currentUrl);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is HttpRequestException || ex is OperationCanceledException)
+            {
+                var error = "PrivateHD browser could not fetch the H&R page";
+                trace.Line(error);
+                return new HnrListResult { Success = false, Error = error, PagesFetched = pagesFetched, DefaultClearanceRule = DefaultClearanceRule };
+            }
+        }
+
+        return BuildListResult(settings, trace, htmlParts, pagesFetched);
+    }
+
+    public override byte[] DownloadTorrent(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace)
+    {
+        if (!BrowserMode(settings))
+        {
+            return base.DownloadTorrent(settings, row, trace);
+        }
+
+        trace ??= new HnrDebugTrace();
+        if (row == null || string.IsNullOrWhiteSpace(row.DownloadUrl))
+        {
+            trace.Line("No download URL on PrivateHD H&R row");
+            return null;
+        }
+
+        if (!TryResolveUrl(row.DownloadUrl, settings, out var uri, out var error))
+        {
+            trace.Line(error);
+            return null;
+        }
+
+        var session = EnsureSession(settings, trace);
+        if (!session.Success)
+        {
+            return null;
+        }
+
+        try
+        {
+            return _browser.DownloadAsync(Id, uri.ToString(), CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException || ex is HttpRequestException || ex is OperationCanceledException)
+        {
+            trace.Line("PrivateHD browser could not download the torrent payload");
+            return null;
+        }
+    }
+
+    private bool BrowserMode(HnrPluginInstance settings)
+    {
+        return _browser != null &&
+               string.Equals(HnrExtraSettings.Get(settings, "browserMode"), "true", StringComparison.OrdinalIgnoreCase);
     }
 
     protected override string BuildDownloadUrl(string externalId)

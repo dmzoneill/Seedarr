@@ -52,7 +52,15 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 
 # hadolint ignore=DL3008
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates curl gosu && \
+    apt-get install -y --no-install-recommends \
+      ca-certificates curl gosu python3 python3-pip python3-venv xvfb \
+      fonts-liberation libasound2 libatk-bridge2.0-0 libgbm1 libgtk-3-0 \
+      libnss3 libxshmfence1 libxss1 && \
+    curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/google-chrome.deb && \
+    apt-get install -y --no-install-recommends /tmp/google-chrome.deb && \
+    python3 -m venv /opt/botasaurus && \
+    /opt/botasaurus/bin/pip install --no-cache-dir botasaurus==4.0.97 && \
+    rm -f /tmp/google-chrome.deb && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/* /usr/share/man/*
 
 RUN mkdir -p /config /data /app/fixtures
@@ -74,6 +82,7 @@ COPY --chmod=755 container-entrypoint.sh /container-entrypoint.sh
 
 ENV SEEDARR__APP_DATA=/config
 ENV DOTNET_gcServer=0
+ENV SEEDARR__BOTASAURUS_PYTHON=/opt/botasaurus/bin/python
 
 EXPOSE 9898
 
