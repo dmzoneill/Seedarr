@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.54](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.54) - 2026-12-25
+
+### 🐛 Bug Fixes
+- Fix System Terminal crash on direct load before general config arrives (#1522)
+
 ## [v3.0.53](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.53) - 2026-12-24
 
 ### 🐛 Bug Fixes
