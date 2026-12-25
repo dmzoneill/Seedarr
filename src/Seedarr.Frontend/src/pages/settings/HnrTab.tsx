@@ -220,6 +220,13 @@ function HnrPluginPage({
 
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Settings</h3>
+        {isPrivateHd ? (
+          <p style={{ color: "var(--text-muted, #888)" }}>
+            PrivateHD uses the desktop Chrome relay for its normal path. Cookie, username, password,
+            and other direct HTTP fields below are only used by the explicit direct HTTP actions and
+            are not required by the relay.
+          </p>
+        ) : null}
         <label style={{ display: "block", marginBottom: "0.75rem" }}>
           <input
             type="checkbox"
@@ -473,7 +480,7 @@ function HnrPluginPage({
                   <tr key={`${candidate.externalId}-${candidate.name}`}>
                     <td className="hnr-table-title">
                       <div className="hnr-title-primary">{candidate.name || "Unknown torrent"}</div>
-                      {candidate.externalId ? <small>IPT #{candidate.externalId}</small> : null}
+                      {candidate.externalId ? <small>{isPrivateHd ? "PrivateHD #" : "Tracker #"}{candidate.externalId}</small> : null}
                     </td>
                     <td>
                       <div>{candidate.status || "-"}</div>
