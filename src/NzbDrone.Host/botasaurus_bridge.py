@@ -160,10 +160,6 @@ class Bridge:
     def input(self, value):
         if self.driver is None:
             raise RuntimeError("Browser session is not started.")
-        # System.Text.Json may serialize the BrowserInput record with PascalCase
-        # property names. Normalize keys at the protocol boundary so both
-        # direct bridge calls and provider calls use the same contract.
-        value = {str(key).lower(): item for key, item in (value or {}).items()}
         kind = str(value.get("type", "")).lower()
         x = float(value.get("x", 0))
         y = float(value.get("y", 0))
