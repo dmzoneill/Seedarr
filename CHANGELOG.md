@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.57](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.57) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in EpisodicParser (SonarCSharp S6444) (#1526)
+
 ## [v3.0.56](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.56) - 2026-12-25
 
 ### 🔧 Maintenance & Improvements
