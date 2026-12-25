@@ -61,7 +61,7 @@ function HnrPluginPage({
   pluginId: string;
   onBack: () => void;
 }) {
-  const { data, isLoading } = useHnrPlugin(pluginId);
+  const { data, isLoading, refetch } = useHnrPlugin(pluginId);
   const { data: cleanupQueue } = useHnrQueue();
   const save = useSaveHnrPlugin(pluginId);
   const test = useTestHnrPlugin(pluginId);
@@ -111,12 +111,21 @@ function HnrPluginPage({
   ];
   const cleanupEnabled = extra.deleteClearedTorrents === "true";
 
+  const isPrivateHd = data?.id === "privatehd";
+  const relayMode = poll?.trace?.session?.mode === "browser-relay";
+  const directMode = poll?.trace?.session?.mode || "HTTP";
   const health = useMemo(() => {
     if (poll?.trace) {
-      return poll.success ? "session OK" : poll.error || "failed";
+      if (relayMode) {
+        return poll.success ? "browser relay snapshot OK" : poll.error || "browser relay failed";
+      }
+
+      return poll.success
+        ? `direct ${directMode} OK`
+        : `direct ${directMode} failed: ${poll.error || "unknown error"}`;
     }
-    return data?.lastHealth || "never scraped";
-  }, [data, poll]);
+    return isPrivateHd ? "awaiting browser relay snapshot" : data?.lastHealth || "never scraped";
+  }, [data, directMode, isPrivateHd, poll, relayMode]);
 
   if (isLoading || !data || !settings) {
     return <p>Loading plugin...</p>;
@@ -166,17 +175,30 @@ function HnrPluginPage({
             className="btn btn-secondary"
             onClick={() => { test.mutate(undefined, { onSuccess: setPoll }); }}
             disabled={test.isPending}
+            title={isPrivateHd ? "Runs the direct HTTP/PID path, not the desktop browser relay." : undefined}
           >
-            Test
+            {isPrivateHd ? "Test direct HTTP" : "Test"}
           </button>
           <button
             type="button"
             className="btn btn-secondary"
             onClick={() => { refresh.mutate(undefined, { onSuccess: setPoll }); }}
             disabled={refresh.isPending}
+            title={isPrivateHd ? "Runs the direct HTTP/PID path, not the desktop browser relay." : undefined}
           >
-            Refresh now
+            {isPrivateHd ? "Refresh direct HTTP" : "Refresh now"}
           </button>
+          {isPrivateHd ? (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => { void refetch(); }}
+              disabled={isLoading}
+              title="Reload the latest snapshot received from the desktop browser relay."
+            >
+              Refresh relay status
+            </button>
+          ) : null}
           <button
             type="button"
             className="btn btn-primary"
@@ -354,19 +376,25 @@ function HnrPluginPage({
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Desktop Chrome browser relay</h3>
         <p>
-          Use the normal Chrome session on your desktop to render an authenticated HnR page,
-          without exporting cookies or passwords. Install the Seedarr Browser Relay extension,
-          open the current indexer HnR tab, and enter the Seedarr URL in the extension popup.
+          The desktop Chrome extension is the PrivateHD acquisition path. After its one-time
+          setup, it watches authenticated PrivateHD HnR/history pages and periodically opens the
+          last HnR URL in an inactive tab every 45 minutes. It sends rendered HTML only, never
+          cookies or passwords.
         </p>
         <p style={{ color: "var(--text-muted, #888)" }}>
-          Pairing and capture start automatically. The relay remains preview-only and does not
-          add, delete, or change torrents.
+          Relay imports are preview-only. They update the latest parsed snapshot and do not add,
+          delete, or change torrents. Use <strong>Refresh relay status</strong> after the extension
+          reports a capture, or reload this page to see the latest state.
         </p>
       </section>
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>
         {rows.length === 0 ? (
-          <p>Run Test to parse the tracker page without adding torrents.</p>
+          <p>
+            {isPrivateHd
+              ? "No desktop browser-relay snapshot has been received yet. Open or refresh the authenticated PrivateHD HnR page once, then use Refresh relay status."
+              : "Run Test to parse the tracker page without adding torrents."}
+          </p>
         ) : (
           <div className="hnr-table-wrap">
             <table className="hnr-table">
@@ -416,7 +444,7 @@ function HnrPluginPage({
       </section>
 
       <section className="card" style={{ marginBottom: "1.5rem" }}>
-        <h3>IPTorrents active torrents cleanup</h3>
+        <h3>Tracker active torrents cleanup</h3>
         <p>
           {cleanupEnabled
             ? "Deletion is enabled. Eligible torrents marked Requirement met are removed from Seedarr during Refresh."
@@ -467,11 +495,18 @@ function HnrPluginPage({
       <section className="card">
         <h3>Debug</h3>
         {!poll?.trace ? (
-          <p>Test or Refresh to capture a debug trace.</p>
+          <p>
+            {isPrivateHd
+              ? "No capture or direct HTTP trace is available yet. The browser relay and direct HTTP actions are reported separately here."
+              : "Test or Refresh to capture a debug trace."}
+          </p>
         ) : (
           <>
             <p>
-              HTTP {poll.trace.http?.[poll.trace.http.length - 1]?.status ?? "-"} ·{" "}
+              Source: {relayMode ? "Desktop browser relay · preview only" : `Direct ${directMode}`} ·{" "}
+              {relayMode
+                ? "rendered page import"
+                : `HTTP ${poll.trace.http?.[poll.trace.http.length - 1]?.status ?? "-"}`} ·{" "}
               {poll.trace.parse?.rowsEmitted ?? 0} rows ·{" "}
               {poll.trace.match?.matched ?? 0} matched ·{" "}
               {poll.trace.match?.missing ?? 0} missing

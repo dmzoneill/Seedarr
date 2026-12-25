@@ -256,7 +256,15 @@ public class HnrCoordinator : IHnrCoordinator
 
     public HnrPollResult Import(string pluginId, string html, bool apply = false)
     {
-        return Poll(pluginId, apply, (plugin, instance, trace) => plugin.ParseHtml(html, instance, trace));
+        return Poll(pluginId, apply, (plugin, instance, trace) =>
+        {
+            trace.Session.Mode = "browser-relay";
+            trace.Session.CookiePresent = false;
+            trace.Line(apply
+                ? "Imported rendered HnR page from the desktop browser relay."
+                : "Imported rendered HnR page from the desktop browser relay (preview only).");
+            return plugin.ParseHtml(html, instance, trace);
+        });
     }
 
     private HnrPollResult Poll(string pluginId, bool apply)
