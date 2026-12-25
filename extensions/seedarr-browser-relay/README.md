@@ -4,9 +4,9 @@ This Chrome MV3 extension lets a user import a rendered HnR page from an already
 
 ## What it does
 
-1. The user opens the indexer's HnR page in Chrome and clicks **Pair this browser**.
-2. The extension requests a short-lived capability for the active indexer host without a pairing code.
-3. The user clicks **Capture current page**. The extension reads only `document.documentElement.outerHTML` and the page URL from the active tab.
+1. The user opens the indexer's HnR page in Chrome and opens the extension popup.
+2. The user enters the Seedarr URL once. The extension automatically requests a short-lived capability for the active indexer host without a pairing code.
+3. The extension automatically reads only `document.documentElement.outerHTML` and the page URL from the active tab.
 4. Seedarr validates the short-lived capability, plugin binding, client binding, HTTPS scheme, and indexer host before parsing the page with the existing HnR plugin.
 
 The extension does not read cookies, local storage, passwords, browser history, downloads, or page network traffic. It does not navigate the tab, execute arbitrary page JavaScript, or automate challenges. The user completes any site login or security challenge in normal Chrome first.

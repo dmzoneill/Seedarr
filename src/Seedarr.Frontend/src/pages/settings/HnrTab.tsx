@@ -356,11 +356,11 @@ function HnrPluginPage({
         <p>
           Use the normal Chrome session on your desktop to render an authenticated HnR page,
           without exporting cookies or passwords. Install the Seedarr Browser Relay extension,
-          open the current indexer HnR tab, then click Pair this browser and Capture current page.
+          open the current indexer HnR tab, and enter the Seedarr URL in the extension popup.
         </p>
         <p style={{ color: "var(--text-muted, #888)" }}>
-          Development mode does not require a pairing code. The relay remains preview-only and
-          does not add, delete, or change torrents.
+          Pairing and capture start automatically. The relay remains preview-only and does not
+          add, delete, or change torrents.
         </p>
       </section>
       <section className="card" style={{ marginBottom: "1.5rem" }}>
