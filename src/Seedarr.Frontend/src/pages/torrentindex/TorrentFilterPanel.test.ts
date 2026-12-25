@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TorrentFilterPanel } from "./TorrentFilterPanel";
-import { renderToStaticMarkup as renderMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "../../context/ToastContext";
 import { ModalProvider } from "../../components/ModalProvider";
@@ -97,7 +96,7 @@ void describe("TorrentFilterPanel state counts and icons", () => {
       ...markup.matchAll(/filter-panel-label">([\s\S]*?)<\/span>/g),
     ];
     assert.equal(labels.length >= 6, true);
-    const withSvg = labels.filter((m) => m[1].includes("<svg")).length;
+    const withSvg = labels.filter((m) => m[1].includes("viewBox")).length;
     assert.equal(withSvg >= 6, true);
   });
 
@@ -119,7 +118,7 @@ void describe("FolderBrowserModal breadcrumbs", () => {
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const html = renderMarkup(
+    const html = renderToStaticMarkup(
       React.createElement(
         QueryClientProvider,
         { client: qc },
