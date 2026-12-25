@@ -106,11 +106,11 @@ export function FolderBrowserModal({
       const parts = currentPath.split(/[/\\]+/).filter(Boolean);
       const crumbs: { name: string; path: string }[] = [];
       let accumulated = "";
-      for (let i = 0; i < parts.length; i++) {
-        accumulated += (i === 0 ? "" : "\\") + parts[i];
+      for (const [i, part] of parts.entries()) {
+        accumulated += (i === 0 ? "" : "\\") + part;
         crumbs.push({
-          name: parts[i],
-          path: i === 0 ? `${parts[0]}\\` : accumulated,
+          name: part,
+          path: i === 0 ? `${part}\\` : accumulated,
         });
       }
       return crumbs;
