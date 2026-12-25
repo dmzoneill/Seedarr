@@ -251,11 +251,11 @@ public class RingBufferTarget : TargetWithLayout
     private static bool IsStandardLogLevelName(string level)
     {
         return level.Equals("Trace", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Debug", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Info", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Warn", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Error", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Fatal", StringComparison.OrdinalIgnoreCase);
+                || level.Equals("Debug", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Info", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Warn", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Error", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Fatal", StringComparison.OrdinalIgnoreCase);
     }
 
     public static RingBufferTarget Instance { get; set; }
