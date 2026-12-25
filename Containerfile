@@ -54,7 +54,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       ca-certificates curl gosu python3 python3-pip python3-venv xvfb \
-      fonts-liberation libasound2t64 libatk-bridge2.0-0 libgbm1 libgtk-3-0 \
+      fonts-liberation libasound2 libatk-bridge2.0-0 libgbm1 libgtk-3-0 \
       libnss3 libxshmfence1 libxss1 && \
     curl -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o /tmp/google-chrome.deb && \
     apt-get install -y --no-install-recommends /tmp/google-chrome.deb && \
