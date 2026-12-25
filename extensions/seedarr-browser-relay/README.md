@@ -5,7 +5,7 @@ This Chrome MV3 extension lets a user import a rendered HnR page from an already
 ## What it does
 
 1. Configure the Seedarr URL once in the extension popup and grant access to that Seedarr origin.
-2. Open the already-authenticated PrivateHD HnR/history page in Chrome and complete any site challenge normally.
+2. Keep an authenticated PrivateHD tab open once. The content script discovers the account HnR/history URL from the authenticated page, then the service worker opens that HnR URL in an inactive temporary tab.
 3. The content script waits for the rendered page to settle, reads only `document.documentElement.outerHTML` and the page URL, and sends them to the service worker.
 4. The service worker claims a short-lived capability and imports the rendered HTML into Seedarr automatically.
 
@@ -13,16 +13,17 @@ The extension does not read cookies, local storage, passwords, browser history, 
 
 ## Automatic intermittent capture
 
-After the first successful rendered-page relay, the service worker remembers that HnR URL and schedules a Chrome alarm every 45 minutes. Each alarm opens that URL in an inactive temporary tab (`active: false`), allowing the existing content script to wait for rendered HTML and relay it. The temporary tab is closed after relay or after a two-minute timeout. If PrivateHD presents a login or security challenge, complete it manually in Chrome. The extension never exports cookies, bypasses challenges, or automates login.
+After the first discovered or successful rendered-page relay, the service worker remembers that HnR URL and schedules a Chrome alarm every 45 minutes. Each alarm opens that URL in an inactive temporary tab (`active: false`), allowing the existing content script to wait for rendered HTML and relay it. The temporary tab is closed after relay or after a two-minute timeout. If PrivateHD presents a login or security challenge, complete it manually in Chrome. The extension never exports cookies, bypasses challenges, or automates login.
 
-The scheduled flow starts only after Seedarr has been configured and a valid PrivateHD HnR URL has been observed. It does not create a browsing tab before that point.
+The scheduled flow starts after Seedarr has been configured and an authenticated PrivateHD page exposes the account profile or HnR URL. No popup interaction is needed after setup.
 
 ## Load locally
 
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.
 3. Select **Load unpacked** and choose this directory.
-4. Configure the Seedarr URL in the extension popup.
+4. If the extension was already loaded, click **Reload** on its card so Chrome loads version 0.3.1.
+5. Configure the Seedarr URL in the extension popup once.
 
 The extension requests access only to the configured Seedarr origin. PrivateHD pages are detected by the content script, and no popup interaction is needed after setup.
 
