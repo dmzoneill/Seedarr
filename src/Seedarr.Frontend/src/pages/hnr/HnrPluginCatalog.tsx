@@ -31,6 +31,22 @@ function Stat({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+function catalogHealth(plugin: HnrPluginCatalogItem, health?: string | null) {
+  if (plugin.id === "privatehd" && health !== "ok") {
+    return "awaiting browser relay";
+  }
+
+  return health || "never scraped";
+}
+
+function catalogScrape(plugin: HnrPluginCatalogItem, scrapedAt?: string | null) {
+  if (plugin.id === "privatehd" && !scrapedAt) {
+    return "not yet";
+  }
+
+  return formatAgo(scrapedAt);
+}
+
 function PluginStatsRow({ plugin }: { plugin: HnrPluginCatalogItem }) {
   const stats = pluginStats(plugin);
   return (
@@ -66,7 +82,7 @@ function PluginActions({
       <button type="button" className="btn btn-secondary" onClick={onOpen}>
         Settings
       </button>
-      {plugin.enabled ? (
+      {plugin.enabled && plugin.id !== "privatehd" ? (
         <button
           type="button"
           className="btn btn-secondary"
@@ -190,10 +206,10 @@ export function HnrPluginCatalog({
                       </div>
                     </td>
                     <td>{plugin.enabled ? "Enabled" : "Disabled"}</td>
-                    <td style={{ color: healthTone(stats.lastHealth) }}>
-                      {stats.lastHealth || "never scraped"}
+                    <td style={{ color: healthTone(catalogHealth(plugin, stats.lastHealth)) }}>
+                      {catalogHealth(plugin, stats.lastHealth)}
                     </td>
-                    <td>{formatAgo(stats.lastScrapedAt)}</td>
+                    <td>{catalogScrape(plugin, stats.lastScrapedAt)}</td>
                     <td>{stats.queueCount}</td>
                     <td>{stats.obligatedCount}</td>
                     <td>{stats.missingCount}</td>
@@ -279,13 +295,13 @@ export function HnrPluginCatalog({
                 <div
                   style={{
                     marginTop: "0.5rem",
-                    color: healthTone(stats.lastHealth),
+                    color: healthTone(catalogHealth(plugin, stats.lastHealth)),
                     fontSize: "0.85rem",
                   }}
                 >
-                  {stats.lastHealth || "never scraped"} · scraped{" "}
-                  {formatAgo(stats.lastScrapedAt)}
-                  {stats.lastError ? ` · ${stats.lastError}` : ""}
+                  {catalogHealth(plugin, stats.lastHealth)} · scraped{" "}
+                  {catalogScrape(plugin, stats.lastScrapedAt)}
+                  {plugin.id !== "privatehd" && stats.lastError ? ` · ${stats.lastError}` : ""}
                 </div>
                 <PluginStatsRow plugin={plugin} />
                 <div style={{ marginTop: "0.9rem" }}>

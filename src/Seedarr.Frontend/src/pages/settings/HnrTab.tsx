@@ -77,8 +77,9 @@ function HnrPluginPage({
         extra: { ...(data.settings.extra || {}) },
       });
     }
-    if (data?.lastPoll) {
-      setPoll(data.lastPoll);
+    if (data) {
+      const isRelayPoll = data.lastPoll?.trace?.session?.mode === "browser-relay";
+      setPoll(data.id === "privatehd" && !isRelayPoll ? null : data.lastPoll || null);
     }
   }, [data]);
 
@@ -177,7 +178,9 @@ function HnrPluginPage({
     try {
       const result = await refetch();
       const latestPoll = result.data?.lastPoll || null;
-      if (!latestPoll) {
+      const isRelayPoll = latestPoll?.trace?.session?.mode === "browser-relay";
+      if (!latestPoll || (isPrivateHd && !isRelayPoll)) {
+        setPoll(null);
         setActionStatus("No browser relay snapshot has been received yet.");
         return;
       }
@@ -260,8 +263,11 @@ function HnrPluginPage({
               setActionStatus("Saving settings...");
               save.mutate(settings, {
                 onSuccess: (detail) => {
-                  if (detail?.lastPoll) {
+                  const isRelayPoll = detail?.lastPoll?.trace?.session?.mode === "browser-relay";
+                  if (detail?.lastPoll && (!isPrivateHd || isRelayPoll)) {
                     setPoll(detail.lastPoll);
+                  } else if (isPrivateHd) {
+                    setPoll(null);
                   }
                   setActionStatus("Settings saved.");
                 },
