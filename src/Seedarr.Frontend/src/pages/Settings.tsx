@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { useParams } from "react-router";
 import { usePermissions } from "../hooks/usePermissions";
+import { ownValue } from "../utils/ownValue";
 import {
   useSettingsDirty,
   SettingsDirtyContext,
@@ -144,13 +145,13 @@ function SettingsContent() {
   const { isDirty } = useSettingsDirty();
   const { section } = useParams<{ section?: string }>();
   const activeSection = section || "general";
-  const title = sectionTitles[activeSection] || "Settings";
+  const title = ownValue(sectionTitles, activeSection) || "Settings";
   const description =
-    sectionDescriptions[activeSection] ||
+    ownValue(sectionDescriptions, activeSection) ||
     "Manage Seedarr application and operational parameters";
 
   const tabKey = activeSection === "watch-folder" ? "general" : activeSection;
-  const ActiveComponent = TAB_COMPONENTS[tabKey];
+  const ActiveComponent = ownValue(TAB_COMPONENTS, tabKey);
 
   return (
     <div className="content-area" style={{ padding: "1.5rem" }}>

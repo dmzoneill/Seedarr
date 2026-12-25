@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.54](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.54) - 2026-12-25
+
+### 🐛 Bug Fixes
+- Fix System Terminal crash on direct load before general config arrives (#1522)
+
+## [v3.0.53](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.53) - 2026-12-24
+
+### 🐛 Bug Fixes
+- Fix crash when a category prefix has nothing after it in parseSearchQuery (#1521)
+
+## [v3.0.52](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.52) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: use own-property lookup for peer flag descriptions (#1520)
+- Codacy: use own-property lookups for settings section records (#1519)
+
 ## [v3.0.51](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.51) - 2026-12-24
 
 ### 🔧 Maintenance & Improvements
