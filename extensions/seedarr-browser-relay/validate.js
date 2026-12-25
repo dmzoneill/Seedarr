@@ -19,6 +19,8 @@ assert(background.includes('chrome.tabs.remove(tabId)'), 'temporary tabs must be
 assert(background.includes('temporaryTabTimeoutMinutes'), 'temporary tabs must have timeout cleanup')
 assert(background.includes('seedarr-discover-hnr-page'), 'background must accept discovered HnR pages')
 assert(content.includes('seedarr-discover-hnr-page'), 'content script must discover HnR pages')
+assert(background.includes('seedarr-relay-debug'), 'background must persist relay diagnostics')
+assert(content.includes('data-seedarr-relay-toast'), 'content script must show relay diagnostics')
 assert(content.includes('document.documentElement.outerHTML'), 'content script must capture rendered HTML')
 assert(!background.includes('cookies'), 'background must not reference cookie export')
 assert(!content.includes('cookies'), 'content script must not reference cookie export')

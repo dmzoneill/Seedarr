@@ -22,7 +22,7 @@ The scheduled flow starts after Seedarr has been configured and an authenticated
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.
 3. Select **Load unpacked** and choose this directory.
-4. If the extension was already loaded, click **Reload** on its card so Chrome loads version 0.3.2.
+4. If the extension was already loaded, click **Reload** on its card so Chrome loads version 0.3.3.
 5. Configure the Seedarr URL in the extension popup once.
 
 The extension requests access only to the configured Seedarr origin. PrivateHD pages are detected by the content script, and no popup interaction is needed after setup.

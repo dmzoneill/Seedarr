@@ -25,15 +25,18 @@ async function ensureSeedarrPermission(baseUrl) {
 }
 
 function formatRelayStatus(stored) {
+  const debug = stored?.lastDebug
+    ? `\nLast event: ${stored.lastDebug.stage} - ${stored.lastDebug.message}`
+    : ''
   if (stored?.lastRelayError) {
-    return `Last capture failed: ${stored.lastRelayError.message}`
+    return `Last capture failed: ${stored.lastRelayError.message}${debug}`
   }
   if (stored?.lastRelay) {
     const rows = stored.lastRelay.rows ?? 0
     const when = new Date(stored.lastRelay.at).toLocaleString()
-    return `Last capture: ${rows} rows at ${when}`
+    return `Last capture: ${rows} rows at ${when}${debug}`
   }
-  return 'No PrivateHD H&R snapshot has been relayed yet.'
+  return `No PrivateHD H&R snapshot has been relayed yet.${debug}`
 }
 
 async function startFromInput() {

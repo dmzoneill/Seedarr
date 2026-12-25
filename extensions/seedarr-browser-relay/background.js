@@ -202,6 +202,29 @@ chrome.storage.onChanged.addListener((changes, area) => {
 })
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type === 'seedarr-relay-debug') {
+    if (sender.tab?.url && isPrivateHdPage(sender.tab.url) && message.event?.stage && message.event?.message) {
+      chrome.storage.local.get(storageKey).then(result => {
+        const stored = result[storageKey] || {}
+        return chrome.storage.local.set({
+          [storageKey]: {
+            ...stored,
+            lastDebug: {
+              stage: String(message.event.stage).slice(0, 40),
+              message: String(message.event.message).slice(0, 500),
+              pageUrl: sender.tab.url,
+              at: message.event.at || new Date().toISOString()
+            }
+          }
+        })
+      }).then(() => {
+        console.info('[Seedarr Browser Relay]', message.event.stage, message.event.message)
+      }).catch(() => {})
+    }
+    sendResponse({ ok: true })
+    return false
+  }
+
   if (message?.type === discoveryMessage) {
     const pageUrl = message.pageUrl
     if (!sender.tab?.id || !isPrivateHdPage(sender.tab.url) || !isPrivateHdHnrPage(pageUrl)) {
