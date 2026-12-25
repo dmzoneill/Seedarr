@@ -17,6 +17,7 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
     {
         public string Id { get; init; }
         public string PluginId { get; init; }
+        public string TargetId { get; init; }
         public DateTime Created { get; init; }
         public DateTime Expires { get; init; }
         public ClientWebSocket Socket { get; init; }
@@ -37,8 +38,10 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
     private readonly HttpClient _http;
     private readonly ConcurrentDictionary<string, Session> _sessions = new();
     private readonly ConcurrentDictionary<string, string> _pluginSessions = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _startGate = new(1, 1);
     private readonly string _endpoint;
     private readonly TimeSpan _lifetime = TimeSpan.FromMinutes(30);
+    private bool _targetsInitialized;
 
     public ChromiumCdpBrowserSessionProvider(IHttpClientFactory factory)
     {
@@ -49,33 +52,81 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
 
     public async Task<BrowserSessionInfo> StartAsync(string pluginId, string url, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Put, _endpoint + "/json/new?" + Uri.EscapeDataString(url ?? "about:blank"));
-        using var response = await _http.SendAsync(request, cancellationToken);
-        response.EnsureSuccessStatusCode();
-        using var targets = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-        var ws = targets.RootElement.GetProperty("webSocketDebuggerUrl").GetString();
-        var socket = new ClientWebSocket();
-        await socket.ConnectAsync(new Uri(ws), cancellationToken);
-        var now = DateTime.UtcNow;
-        var session = new Session { Id = Guid.NewGuid().ToString("N"), PluginId = pluginId, Created = now, Expires = now + _lifetime, Socket = socket };
-        _sessions[session.Id] = session;
-        _pluginSessions[pluginId] = session.Id;
-        await Command(session, "Page.enable", null, cancellationToken);
-        await Command(session, "Page.navigate", new { url }, cancellationToken);
-        return await GetAsync(session.Id, cancellationToken);
+        await _startGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_pluginSessions.TryGetValue(pluginId, out var existingId) && _sessions.TryGetValue(existingId, out var existing))
+            {
+                if (existing.Expires > DateTime.UtcNow)
+                {
+                    try
+                    {
+                        return await GetAsync(existing.Id, cancellationToken);
+                    }
+                    catch (InvalidOperationException)
+                    {
+                        await RemoveSessionAsync(existing);
+                    }
+                }
+                else
+                {
+                    await RemoveSessionAsync(existing);
+                }
+            }
+
+            if (!_targetsInitialized)
+            {
+                await CloseOrphanedTargetsAsync(cancellationToken);
+                _targetsInitialized = true;
+            }
+
+            using var request = new HttpRequestMessage(HttpMethod.Put, _endpoint + "/json/new?" + Uri.EscapeDataString(url ?? "about:blank"));
+            using var response = await _http.SendAsync(request, cancellationToken);
+            response.EnsureSuccessStatusCode();
+            using var targets = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var root = targets.RootElement;
+            var ws = root.GetProperty("webSocketDebuggerUrl").GetString();
+            var targetId = root.GetProperty("id").GetString();
+            var socket = new ClientWebSocket();
+            await socket.ConnectAsync(new Uri(ws), cancellationToken);
+            var now = DateTime.UtcNow;
+            var session = new Session { Id = Guid.NewGuid().ToString("N"), PluginId = pluginId, TargetId = targetId, Created = now, Expires = now + _lifetime, Socket = socket };
+            _sessions[session.Id] = session;
+            _pluginSessions[pluginId] = session.Id;
+            await Command(session, "Page.enable", null, cancellationToken);
+            await Command(session, "Runtime.enable", null, cancellationToken);
+            return await GetAsync(session.Id, cancellationToken);
+        }
+        finally
+        {
+            _startGate.Release();
+        }
     }
 
     public async Task<BrowserSessionInfo> EnsureAsync(string pluginId, string url, CancellationToken cancellationToken)
     {
         if (_pluginSessions.TryGetValue(pluginId, out var sessionId))
         {
-            var current = await GetAsync(sessionId, cancellationToken);
-            if (current != null)
+            if (_sessions.TryGetValue(sessionId, out var session))
             {
-                return current;
-            }
+                try
+                {
+                    var current = await GetAsync(sessionId, cancellationToken);
+                    if (current != null)
+                    {
+                        return current;
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                }
 
-            _pluginSessions.TryRemove(pluginId, out _);
+                await RemoveSessionAsync(session);
+            }
+            else
+            {
+                _pluginSessions.TryRemove(pluginId, out _);
+            }
         }
 
         var created = await StartAsync(pluginId, url, cancellationToken);
@@ -88,13 +139,14 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
         if (!_sessions.TryGetValue(sessionId, out var s) || s.Expires <= DateTime.UtcNow) return null;
         var result = await Command(s, "Runtime.evaluate", new
         {
-            expression = """(()=>{const p=location.pathname.toLowerCase(),t=((document.title||'')+' '+(document.body?.innerText||'')).toLowerCase(),login=!!document.querySelector('input[type=password],form[action*="login" i]')||/captcha|cloudflare|just a moment/.test(t),member=!!document.querySelector('a[href*="/logout" i],a[href*="/profile/" i],form[action*="logout" i]')||p.startsWith('/profile/');return JSON.stringify({url:location.href,auth:!login&&!/\/(?:auth\/login|login)(?:[/?#]|$)/i.test(p)&&member})})()""",
+            expression = """(()=>{const p=location.pathname.toLowerCase(),t=((document.title||'')+' '+(document.body?.innerText||'')).toLowerCase(),challenge=/cloudflare|turnstile|just a moment|security verification/.test(t),login=!!document.querySelector('input[type=password],form[action*="login" i]')||challenge,member=!!document.querySelector('a[href*="/logout" i],a[href*="/profile/" i],form[action*="logout" i]')||p.startsWith('/profile/'),auth=!login&&!/(?:^|\/)auth\/login(?:[/?#]|$)|(?:^|\/)login(?:[/?#]|$)/i.test(p)&&member;return JSON.stringify({url:location.href,auth,status:challenge?'challenge_required':auth?'authenticated':'login_required'})})()""",
             returnByValue = true
         }, cancellationToken);
         var value = result.GetProperty("result").GetProperty("result").GetProperty("value").GetString();
         using var doc = JsonDocument.Parse(value);
         var auth = doc.RootElement.GetProperty("auth").GetBoolean();
-        return new BrowserSessionInfo(s.Id, s.PluginId, auth ? "authenticated" : "login_required", doc.RootElement.GetProperty("url").GetString(), s.Created, s.Expires, auth);
+        var status = doc.RootElement.GetProperty("status").GetString() ?? (auth ? "authenticated" : "login_required");
+        return new BrowserSessionInfo(s.Id, s.PluginId, status, doc.RootElement.GetProperty("url").GetString(), s.Created, s.Expires, auth);
     }
 
     public async Task SendInputAsync(string sessionId, BrowserInput input, CancellationToken cancellationToken)
@@ -113,6 +165,7 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
                 return;
             case "key":
                 await Command(s, "Input.dispatchKeyEvent", new { type = "keyDown", key = input.Key, text = input.Text }, cancellationToken);
+                await Command(s, "Input.dispatchKeyEvent", new { type = "keyUp", key = input.Key }, cancellationToken);
                 return;
             case "text":
                 await Command(s, "Input.insertText", new { text = input.Text }, cancellationToken);
@@ -213,11 +266,57 @@ public sealed class ChromiumCdpBrowserSessionProvider : IHnrBrowserSessionProvid
     {
         foreach (var pair in _sessions)
         {
+            await CloseTargetAsync(pair.Value.TargetId);
             await pair.Value.DisposeAsync();
         }
 
         _sessions.Clear();
         _pluginSessions.Clear();
+        _startGate.Dispose();
         _http.Dispose();
+    }
+
+    private async Task RemoveSessionAsync(Session session)
+    {
+        _sessions.TryRemove(session.Id, out _);
+        _pluginSessions.TryRemove(session.PluginId, out _);
+        await CloseTargetAsync(session.TargetId);
+        await session.DisposeAsync();
+    }
+
+    private async Task CloseTargetAsync(string targetId)
+    {
+        if (string.IsNullOrWhiteSpace(targetId))
+        {
+            return;
+        }
+
+        try
+        {
+            using var response = await _http.DeleteAsync(_endpoint + "/json/close/" + Uri.EscapeDataString(targetId));
+        }
+        catch (HttpRequestException)
+        {
+            // Chromium may already have closed the target during shutdown.
+        }
+    }
+
+    private async Task CloseOrphanedTargetsAsync(CancellationToken cancellationToken)
+    {
+        using var response = await _http.GetAsync(_endpoint + "/json/list", cancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var targets = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        foreach (var target in targets.RootElement.EnumerateArray())
+        {
+            if (!target.TryGetProperty("type", out var type) || !string.Equals(type.GetString(), "page", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (target.TryGetProperty("id", out var id))
+            {
+                await CloseTargetAsync(id.GetString());
+            }
+        }
     }
 }

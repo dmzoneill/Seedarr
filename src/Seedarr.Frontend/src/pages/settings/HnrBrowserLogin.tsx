@@ -10,13 +10,16 @@ export function HnrBrowserLogin({ pluginId, onClose, onAuthenticated }: { plugin
   const start = useStartHnrBrowserSession(pluginId);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const { data: session } = useHnrBrowserSession(pluginId, sessionId);
-  const { data: screenshot } = useHnrBrowserScreenshot(pluginId, sessionId);
+  const { data: screenshot } = useHnrBrowserScreenshot(pluginId, sessionId, session?.status !== "authenticated");
   const sendInput = useSendHnrBrowserInput(pluginId, sessionId || "");
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const authenticatedRef = useRef(false);
+  const startedRef = useRef(false);
 
   useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
     start.mutate(undefined, { onSuccess: (value) => setSessionId(value.sessionId) });
   }, []);
 

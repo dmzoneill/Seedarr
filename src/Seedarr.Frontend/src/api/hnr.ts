@@ -319,11 +319,11 @@ export function useHnrBrowserSession(id: string, sessionId: string | null) {
   });
 }
 
-export function useHnrBrowserScreenshot(id: string, sessionId: string | null) {
+export function useHnrBrowserScreenshot(id: string, sessionId: string | null, enabled = true) {
   return useQuery({
     queryKey: ["hnr", "browser-screenshot", id, sessionId],
     queryFn: () => apiClient.get<Blob>(`/hnr/plugins/${id}/browser-session/${sessionId}/screenshot`, { responseType: "blob" }),
-    enabled: Boolean(sessionId),
+    enabled: Boolean(sessionId) && enabled,
     refetchInterval: 1000,
     staleTime: 0,
     retry: false,
