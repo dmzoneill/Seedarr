@@ -2,6 +2,47 @@ const storageKey = 'seedarrBrowserRelay'
 const relayMessage = 'seedarr-capture-rendered-page'
 const triggerMessage = 'seedarr-trigger-capture'
 const privateHdHosts = new Set(['privatehd.to', 'www.privatehd.to'])
+const captureAlarm = 'seedarr-periodic-capture'
+const capturePeriodMinutes = 45
+const temporaryTabKey = 'scheduledTabId'
+const temporaryTabTimeoutMinutes = 2
+
+function scheduleCaptureAlarm() {
+  chrome.alarms.create(captureAlarm, { periodInMinutes: capturePeriodMinutes })
+}
+
+async function closeTemporaryTab(tabId) {
+  await chrome.alarms.clear(`${captureAlarm}-timeout-${tabId}`)
+  const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+  if (stored[temporaryTabKey] === tabId) {
+    const { [temporaryTabKey]: _, ...remaining } = stored
+    await chrome.storage.local.set({ [storageKey]: remaining })
+  }
+  try {
+    await chrome.tabs.remove(tabId)
+  } catch (_) {
+    // The tab may already have been closed by Chrome or the user.
+  }
+}
+
+async function openScheduledCapture() {
+  const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+  if (!stored.baseUrl || !isPrivateHdHnrPage(stored.lastPageUrl)) return
+  if (stored[temporaryTabKey]) {
+    try {
+      await chrome.tabs.get(stored[temporaryTabKey])
+      return
+    } catch (_) {
+      await closeTemporaryTab(stored[temporaryTabKey])
+    }
+  }
+
+  const tab = await chrome.tabs.create({ url: stored.lastPageUrl, active: false })
+  if (!tab.id) return
+  await chrome.storage.local.set({ [storageKey]: { ...stored, [temporaryTabKey]: tab.id } })
+  await chrome.alarms.create(`${captureAlarm}-timeout-${tab.id}`, { delayInMinutes: temporaryTabTimeoutMinutes })
+}
+
 
 function normalizeBaseUrl(value) {
   const url = new URL(value)
@@ -71,6 +112,7 @@ async function relayPage(page) {
       baseUrl,
       clientId,
       capability,
+      lastPageUrl: page.pageUrl,
       lastRelay: {
         pageUrl: page.pageUrl,
         rows: result.rows?.length ?? 0,
@@ -96,8 +138,29 @@ async function triggerExistingPrivateHdTabs() {
   }))
 }
 
-chrome.runtime.onInstalled.addListener(() => triggerExistingPrivateHdTabs())
-chrome.runtime.onStartup.addListener(() => triggerExistingPrivateHdTabs())
+chrome.runtime.onInstalled.addListener(() => {
+  scheduleCaptureAlarm()
+  triggerExistingPrivateHdTabs()
+})
+chrome.runtime.onStartup.addListener(() => {
+  scheduleCaptureAlarm()
+  triggerExistingPrivateHdTabs()
+})
+chrome.alarms.get(captureAlarm).then(alarm => {
+  if (!alarm) scheduleCaptureAlarm()
+}).catch(() => {})
+chrome.alarms.onAlarm.addListener(alarm => {
+  if (alarm.name === captureAlarm) {
+    openScheduledCapture().catch(() => {})
+    return
+  }
+
+  const prefix = `${captureAlarm}-timeout-`
+  if (alarm.name.startsWith(prefix)) {
+    const tabId = Number(alarm.name.slice(prefix.length))
+    if (Number.isInteger(tabId)) closeTemporaryTab(tabId).catch(() => {})
+  }
+})
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[storageKey]?.newValue?.baseUrl) {
     triggerExistingPrivateHdTabs()
@@ -113,7 +176,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   relayPage(message.page)
-    .then(result => sendResponse({ ok: true, result }))
-    .catch(error => sendResponse({ ok: false, error: error.message || String(error) }))
+    .then(async result => {
+      const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+      if (stored[temporaryTabKey] === sender.tab.id) await closeTemporaryTab(sender.tab.id)
+      sendResponse({ ok: true, result })
+    })
+    .catch(async error => {
+      const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+      if (stored[temporaryTabKey] === sender.tab.id) await closeTemporaryTab(sender.tab.id)
+      sendResponse({ ok: false, error: error.message || String(error) })
+    })
   return true
 })

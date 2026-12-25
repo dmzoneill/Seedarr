@@ -11,6 +11,12 @@ This Chrome MV3 extension lets a user import a rendered HnR page from an already
 
 The extension does not read cookies, local storage, passwords, browser history, downloads, or page network traffic. It does not navigate the tab, execute arbitrary page JavaScript, or automate challenges. The user completes any site login or security challenge in normal Chrome first.
 
+## Automatic intermittent capture
+
+After the first successful rendered-page relay, the service worker remembers that HnR URL and schedules a Chrome alarm every 45 minutes. Each alarm opens that URL in an inactive temporary tab (`active: false`), allowing the existing content script to wait for rendered HTML and relay it. The temporary tab is closed after relay or after a two-minute timeout. If PrivateHD presents a login or security challenge, complete it manually in Chrome. The extension never exports cookies, bypasses challenges, or automates login.
+
+The scheduled flow starts only after Seedarr has been configured and a valid PrivateHD HnR URL has been observed. It does not create a browsing tab before that point.
+
 ## Load locally
 
 1. Open `chrome://extensions`.
