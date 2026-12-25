@@ -285,7 +285,8 @@ public class HnrPluginController : ControllerBase
         }
 
         if (request == null || string.IsNullOrWhiteSpace(request.PluginId) ||
-            (request.Snapshot == null && (string.IsNullOrWhiteSpace(request.PageUrl) || string.IsNullOrWhiteSpace(request.Html))))
+            string.IsNullOrWhiteSpace(request.PageUrl) ||
+            (request.Snapshot == null && string.IsNullOrWhiteSpace(request.Html)))
         {
             return BadRequest("PluginId, PageUrl, and Html are required.");
         }
@@ -293,11 +294,6 @@ public class HnrPluginController : ControllerBase
         if (request.Snapshot == null && request.Html.Length > 4 * 1024 * 1024)
         {
             return BadRequest("Rendered page exceeds the 4 MiB relay limit.");
-        }
-
-        if (request.Snapshot != null)
-        {
-            return Ok(ToPoll(_coordinator.Import(request.PluginId, request.Snapshot, request.Apply)));
         }
 
         if (!Uri.TryCreate(request.PageUrl, UriKind.Absolute, out var pageUri))
@@ -312,7 +308,14 @@ public class HnrPluginController : ControllerBase
             return Unauthorized(validationError);
         }
 
-        return Ok(ToPoll(_coordinator.Import(request.PluginId, request.Html, request.Apply)));
+        if (request.Snapshot != null)
+        {
+            return Ok(ToPoll(_coordinator.Import(request.PluginId, request.Snapshot, request.Apply)));
+        }
+
+        return Ok(ToPoll(string.IsNullOrWhiteSpace(request.PageType)
+            ? _coordinator.Import(request.PluginId, request.Html, request.Apply)
+            : _coordinator.Import(request.PluginId, request.PageType, request.Html, request.Apply)));
     }
 
     [HttpGet("queue")]

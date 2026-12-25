@@ -55,6 +55,7 @@ public interface IHnrCoordinator
     HnrPollResult Test(string pluginId);
     HnrPollResult Refresh(string pluginId);
     HnrPollResult Import(string pluginId, string html, bool apply = false);
+    HnrPollResult Import(string pluginId, string pageType, string html, bool apply = false);
     HnrPollResult Import(string pluginId, HnrBrowserRelaySnapshot snapshot, bool apply = false);
     void PollAll();
     HnrDebugTrace GetLastTrace(string pluginId);
@@ -79,6 +80,7 @@ public class HnrCoordinator : IHnrCoordinator
     private readonly ITrackerAnnounceService _trackerAnnounceService;
     private readonly ConcurrentDictionary<string, HnrDebugTrace> _traces = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, HnrPollResult> _polls = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, HnrBrowserRelaySnapshot> _relaySnapshots = new(StringComparer.OrdinalIgnoreCase);
     private readonly Logger _logger;
 
     public HnrCoordinator(
@@ -270,6 +272,11 @@ public class HnrCoordinator : IHnrCoordinator
 
     public HnrPollResult Import(string pluginId, HnrBrowserRelaySnapshot snapshot, bool apply = false)
     {
+        if (snapshot != null)
+        {
+            _relaySnapshots[pluginId] = snapshot;
+        }
+
         return Poll(pluginId, apply, (plugin, instance, trace) =>
         {
             trace.Session.Mode = "browser-relay";
@@ -283,6 +290,57 @@ public class HnrCoordinator : IHnrCoordinator
         }, snapshot);
     }
 
+    public HnrPollResult Import(string pluginId, string pageType, string html, bool apply = false)
+    {
+        HnrBrowserRelaySnapshot snapshot = null;
+        return Poll(pluginId, apply, (plugin, instance, trace) =>
+        {
+            if (plugin is not IHnrRelaySnapshotPlugin relayPlugin)
+            {
+                return new HnrListResult
+                {
+                    Success = false,
+                    Error = "This plugin does not support typed browser relay pages.",
+                    DefaultClearanceRule = plugin.DefaultClearanceRule
+                };
+            }
+
+            snapshot = MergeRelaySnapshot(
+                pluginId,
+                pageType,
+                relayPlugin.ParseRelayPage(pageType, html, instance, trace));
+            return relayPlugin.ImportRelaySnapshot(snapshot, instance, trace);
+        }, relaySnapshotProvider: () => snapshot);
+    }
+
+    private HnrBrowserRelaySnapshot MergeRelaySnapshot(
+        string pluginId,
+        string pageType,
+        HnrBrowserRelaySnapshot incoming)
+    {
+        if (incoming == null)
+        {
+            return null;
+        }
+
+        var previous = _relaySnapshots.TryGetValue(pluginId, out var existing) ? existing : null;
+        var merged = new HnrBrowserRelaySnapshot
+        {
+            CapturedAt = incoming.CapturedAt ?? previous?.CapturedAt ?? DateTime.UtcNow,
+            Rows = string.Equals(pageType, "hnr", StringComparison.OrdinalIgnoreCase)
+                ? incoming.Rows ?? new List<HnrRow>()
+                : previous?.Rows ?? new List<HnrRow>(),
+            ActiveRows = string.Equals(pageType, "active", StringComparison.OrdinalIgnoreCase)
+                ? incoming.ActiveRows ?? new List<HnrCleanupRow>()
+                : previous?.ActiveRows ?? new List<HnrCleanupRow>(),
+            CleanupRows = incoming.CleanupRows?.Count > 0
+                ? incoming.CleanupRows
+                : previous?.CleanupRows ?? new List<HnrCleanupRow>()
+        };
+        _relaySnapshots[pluginId] = merged;
+        return merged;
+    }
+
     private HnrPollResult Poll(string pluginId, bool apply)
     {
         return Poll(pluginId, apply, (plugin, instance, trace) => plugin.FetchList(instance, trace));
@@ -292,7 +350,8 @@ public class HnrCoordinator : IHnrCoordinator
         string pluginId,
         bool apply,
         Func<IHnrPlugin, HnrPluginInstance, HnrDebugTrace, HnrListResult> fetch,
-        HnrBrowserRelaySnapshot relaySnapshot = null)
+        HnrBrowserRelaySnapshot relaySnapshot = null,
+        Func<HnrBrowserRelaySnapshot> relaySnapshotProvider = null)
     {
         var plugin = _registry.Get(pluginId);
         if (plugin == null)
@@ -437,8 +496,9 @@ public class HnrCoordinator : IHnrCoordinator
             _policyGate?.InvalidateCache();
         }
 
-        var cleanup = relaySnapshot != null && plugin is IHnrRelaySnapshotPlugin relayPlugin
-            ? relayPlugin.ImportRelayCleanup(relaySnapshot, instance, trace)
+        var importedSnapshot = relaySnapshot ?? relaySnapshotProvider?.Invoke();
+        var cleanup = importedSnapshot != null && plugin is IHnrRelaySnapshotPlugin relayPlugin
+            ? relayPlugin.ImportRelayCleanup(importedSnapshot, instance, trace)
             : FetchCleanupList(plugin, instance, trace);
         if (cleanup?.Success == true)
         {

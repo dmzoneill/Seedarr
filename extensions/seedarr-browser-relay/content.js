@@ -120,15 +120,15 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
       return link?.href || null
     }
 
-    async function discoverHnrPage() {
-      const pageUrl = findHnrUrl()
-      if (!pageUrl) {
+    async function discoverCapturePages() {
+      const pageUrls = [findHnrUrl(), findCaptureUrl('active')].filter(Boolean)
+      if (pageUrls.length === 0) {
         debug('discovery', 'No PrivateHD profile or HnR link found on this page.')
         return
       }
-      debug('discovery', `Found HnR URL ${pageUrl}`)
+      debug('discovery', `Found ${pageUrls.length} PrivateHD capture page(s).`)
       try {
-        const response = await chrome.runtime.sendMessage({ type: discoveryMessage, pageUrl })
+        const response = await chrome.runtime.sendMessage({ type: discoveryMessage, pageUrls })
         if (!response?.ok) {
           debug('error', response?.error || 'Seedarr rejected the discovered HnR URL.')
           return
@@ -140,9 +140,9 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
     }
 
     function scheduleDiscoveryRetries() {
-      discoverHnrPage()
-      window.setTimeout(discoverHnrPage, 2000)
-      window.setTimeout(discoverHnrPage, 5000)
+      discoverCapturePages()
+      window.setTimeout(discoverCapturePages, 2000)
+      window.setTimeout(discoverCapturePages, 5000)
     }
 
     function looksLikeSecurityChallenge() {
@@ -206,7 +206,10 @@ if (document.documentElement && !document.documentElement.dataset.seedarrBrowser
           debug('relay-error', response?.error || 'Seedarr rejected the rendered HnR page.')
           return
         }
-        debug('relay', `Snapshot relayed successfully (${response.result?.rows?.length ?? 0} rows).`)
+        const rowCount = kind === 'active'
+          ? response.result?.cleanup?.rowCount ?? response.result?.rows?.length ?? 0
+          : response.result?.rows?.length ?? 0
+        debug('relay', `Snapshot relayed successfully (${rowCount} ${kind === 'active' ? 'active' : 'HnR'} rows).`)
       } catch (error) {
         debug('relay-error', `Relay message failed: ${error.message || String(error)}`)
       }

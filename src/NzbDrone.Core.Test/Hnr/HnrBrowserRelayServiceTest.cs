@@ -80,6 +80,30 @@ public class HnrBrowserRelayServiceTest
     }
 
     [Test]
+    public void parses_privatehd_active_relay_page_into_cleanup_rows()
+    {
+        var plugin = new PrivateHdHnrPlugin();
+        var html = """
+            <table>
+              <thead><tr><th>Torrent</th><th>Seeding time</th><th>Required</th><th>Ratio</th><th>Status</th></tr></thead>
+              <tbody><tr>
+                <td><a href="/torrent/42-example" title="Example">Example</a></td>
+                <td>2 hours</td><td>1 hour</td><td>1.0</td><td>Requirement met</td>
+              </tr></tbody>
+            </table>
+            """;
+
+        var snapshot = ((IHnrRelaySnapshotPlugin)plugin).ParseRelayPage(
+            "active",
+            html,
+            new HnrPluginInstance(),
+            new HnrDebugTrace());
+
+        snapshot.ActiveRows.Should().ContainSingle(row =>
+            row.ExternalId == "42" && row.Name == "Example" && row.RequirementMet);
+    }
+
+    [Test]
     public void can_claim_without_pairing_code_for_an_allowlisted_host()
     {
         var service = new HnrBrowserRelayService(new HnrPluginRegistry(new[] { new PrivateHdHnrPlugin() }));

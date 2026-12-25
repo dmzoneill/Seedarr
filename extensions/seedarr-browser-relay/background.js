@@ -27,7 +27,9 @@ async function closeTemporaryTab(tabId) {
 }
 
 async function openCapturePage(pageUrl, stored) {
-  if (!stored.baseUrl || !isPrivateHdCapturePage(pageUrl)) return
+  if (!stored.baseUrl) return
+  const queue = [...(stored.captureQueue || [])]
+  if (pageUrl && isPrivateHdCapturePage(pageUrl) && !queue.includes(pageUrl)) queue.push(pageUrl)
   if (stored[temporaryTabKey]) {
     try {
       await chrome.tabs.get(stored[temporaryTabKey])
@@ -37,10 +39,13 @@ async function openCapturePage(pageUrl, stored) {
     }
   }
 
-  const tab = await chrome.tabs.create({ url: pageUrl, active: false })
+  const nextPageUrl = queue.shift()
+  if (!nextPageUrl || !isPrivateHdCapturePage(nextPageUrl)) return
+
+  const tab = await chrome.tabs.create({ url: nextPageUrl, active: false })
   if (!tab.id) return
   await chrome.storage.local.set({
-    [storageKey]: { ...stored, lastPageUrl: pageUrl, [temporaryTabKey]: tab.id }
+    [storageKey]: { ...stored, lastPageUrl: nextPageUrl, captureQueue: queue, [temporaryTabKey]: tab.id }
   })
   await chrome.alarms.create(`${captureAlarm}-timeout-${tab.id}`, { delayInMinutes: temporaryTabTimeoutMinutes })
 }
@@ -87,6 +92,20 @@ async function rememberDiscoveredHnrPage(pageUrl) {
   const updated = { ...stored, lastPageUrl: pageUrl }
   await chrome.storage.local.set({ [storageKey]: updated })
   await openCapturePage(pageUrl, updated)
+}
+
+async function rememberDiscoveredCapturePages(pageUrls) {
+  const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+  if (!stored.baseUrl) return
+  const urls = (pageUrls || []).filter(isPrivateHdCapturePage)
+  if (urls.length === 0) return
+  const updated = {
+    ...stored,
+    lastPageUrl: urls[0],
+    captureQueue: [...new Set([...(stored.captureQueue || []), ...urls])]
+  }
+  await chrome.storage.local.set({ [storageKey]: updated })
+  await openCapturePage(null, updated)
 }
 
 async function claim(baseUrl, clientId, host) {
@@ -145,7 +164,9 @@ async function relayPage(page) {
       lastRelay: {
         kind: page.kind || captureKind(page.pageUrl),
         pageUrl: page.pageUrl,
-        rows: result.rows?.length ?? 0,
+        rows: page.kind === 'active'
+          ? result.cleanup?.rowCount ?? result.rows?.length ?? 0
+          : result.rows?.length ?? 0,
         at: new Date().toISOString()
       },
       lastRelayError: null
@@ -194,7 +215,14 @@ chrome.alarms.onAlarm.addListener(alarm => {
   const prefix = `${captureAlarm}-timeout-`
   if (alarm.name.startsWith(prefix)) {
     const tabId = Number(alarm.name.slice(prefix.length))
-    if (Number.isInteger(tabId)) closeTemporaryTab(tabId).catch(() => {})
+    if (Number.isInteger(tabId)) {
+      closeTemporaryTab(tabId)
+        .then(async () => {
+          const latest = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+          await openCapturePage(null, latest)
+        })
+        .catch(() => {})
+    }
   }
 })
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
@@ -236,13 +264,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === discoveryMessage) {
-    const pageUrl = message.pageUrl
-    if (!sender.tab?.id || !isPrivateHdPage(sender.tab.url) || !isPrivateHdCapturePage(pageUrl)) {
+    const pageUrls = Array.isArray(message.pageUrls) ? message.pageUrls : [message.pageUrl]
+    if (!sender.tab?.id || !isPrivateHdPage(sender.tab.url) || pageUrls.some(pageUrl => !isPrivateHdCapturePage(pageUrl))) {
       sendResponse({ ok: false, error: 'The discovered page is not an eligible PrivateHD capture page.' })
       return false
     }
 
-    rememberDiscoveredHnrPage(pageUrl)
+    rememberDiscoveredCapturePages(pageUrls)
       .then(() => sendResponse({ ok: true }))
       .catch(error => sendResponse({ ok: false, error: error.message || String(error) }))
     return true
@@ -257,7 +285,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   relayPage(message.page)
     .then(async result => {
       const stored = (await chrome.storage.local.get(storageKey))[storageKey] || {}
-      if (stored[temporaryTabKey] === sender.tab.id) await closeTemporaryTab(sender.tab.id)
+      if (stored[temporaryTabKey] === sender.tab.id) {
+        await closeTemporaryTab(sender.tab.id)
+        const latest = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+        await openCapturePage(null, latest)
+      }
       sendResponse({ ok: true, result })
     })
     .catch(async error => {
@@ -272,7 +304,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
         }
       })
-      if (stored[temporaryTabKey] === sender.tab.id) await closeTemporaryTab(sender.tab.id)
+      if (stored[temporaryTabKey] === sender.tab.id) {
+        await closeTemporaryTab(sender.tab.id)
+        const latest = (await chrome.storage.local.get(storageKey))[storageKey] || {}
+        await openCapturePage(null, latest)
+      }
       sendResponse({ ok: false, error: error.message || String(error) })
     })
   return true

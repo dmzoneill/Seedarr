@@ -32,8 +32,6 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase, IHnrRelaySnapshotPlugin
         TimeSpan.FromSeconds(1));
 
     private string _apiToken;
-    private HnrBrowserRelaySnapshot _relaySnapshot;
-
     public override string Id => "privatehd";
 
     public override string DisplayName => "PrivateHD";
@@ -184,7 +182,6 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase, IHnrRelaySnapshotPlugin
 
     public HnrListResult ImportRelaySnapshot(HnrBrowserRelaySnapshot snapshot, HnrPluginInstance settings, HnrDebugTrace trace)
     {
-        _relaySnapshot = snapshot;
         var rows = snapshot?.Rows ?? new List<HnrRow>();
         return new HnrListResult
         {
@@ -211,7 +208,33 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase, IHnrRelaySnapshotPlugin
         return new HnrCleanupResult { Success = true, Rows = rows };
     }
 
+    public HnrBrowserRelaySnapshot ParseRelayPage(string pageType, string html, HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        if (string.Equals(pageType, "hnr", StringComparison.OrdinalIgnoreCase) ||
+            string.IsNullOrWhiteSpace(pageType))
+        {
+            return new HnrBrowserRelaySnapshot
+            {
+                CapturedAt = DateTime.UtcNow,
+                Rows = ParseRows(html, settings, trace)
+            };
+        }
+
+        if (string.Equals(pageType, "active", StringComparison.OrdinalIgnoreCase))
+        {
+            return new HnrBrowserRelaySnapshot
+            {
+                CapturedAt = DateTime.UtcNow,
+                ActiveRows = ParseActiveRows(html, settings, trace)
+            };
+        }
+
+        throw new InvalidOperationException($"Unsupported PrivateHD relay page type: {pageType}");
+    }
+
     protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        if (string.IsNullOrWhiteSpace(html))
         {
             return new List<HnrRow>();
         }
@@ -288,6 +311,85 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase, IHnrRelaySnapshotPlugin
         return rows;
     }
 
+    private static List<HnrCleanupRow> ParseActiveRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return new List<HnrCleanupRow>();
+        }
+
+        var document = HtmlParser.ParseDocument(html);
+        var result = new List<HnrCleanupRow>();
+        var requiredRatio = ReadRequiredRatio(settings);
+
+        foreach (var table in document.QuerySelectorAll("table").OfType<IElement>())
+        {
+            var headers = ReadHeaders(table);
+            var nameIndex = FindHeader(headers, "torrent", "file", "name");
+            var statusIndex = FindHeader(headers, "status", "state");
+            var seedIndex = FindHeader(headers, "seed", "seeding", "time");
+            var requiredIndex = FindHeader(headers, "required", "target", "remain");
+            var ratioIndex = FindHeader(headers, "ratio");
+            if (nameIndex < 0 && statusIndex < 0 && seedIndex < 0 && ratioIndex < 0)
+            {
+                continue;
+            }
+
+            foreach (var tr in table.QuerySelectorAll("tbody tr, tr").OfType<IElement>())
+            {
+                var cells = tr.QuerySelectorAll("td").OfType<IElement>().ToList();
+                if (cells.Count == 0)
+                {
+                    continue;
+                }
+
+                var torrentLink = tr.QuerySelector("a[href*='/torrent/']") ?? tr.QuerySelector("a[href*='/t/']");
+                var nameCell = CellAt(cells, nameIndex) ?? torrentLink?.ParentElement ?? cells[0];
+                var name = torrentLink?.GetAttribute("title");
+                name = string.IsNullOrWhiteSpace(name) ? VisibleText(nameCell) : name.Trim();
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    continue;
+                }
+
+                var detailsUrl = torrentLink?.GetAttribute("href");
+                var externalId = ExtractTorrentId(detailsUrl);
+                var status = VisibleText(CellAt(cells, statusIndex));
+                var current = ParseDuration(CellAt(cells, seedIndex), trace);
+                var required = ParseDuration(CellAt(cells, requiredIndex), trace);
+                var ratio = ParseRatio(CellAt(cells, ratioIndex));
+                var remainingText = VisibleText(CellAt(cells, requiredIndex));
+                var requirementMet = status.Contains("met", StringComparison.OrdinalIgnoreCase) ||
+                    status.Contains("complete", StringComparison.OrdinalIgnoreCase) ||
+                    status.Contains("cleared", StringComparison.OrdinalIgnoreCase) ||
+                    (required > 0 && current >= required) ||
+                    (ratio.HasValue && requiredRatio > 0 && ratio.Value >= requiredRatio);
+
+                var infoHash = tr.GetAttribute("data-infohash") ??
+                    tr.GetAttribute("data-info-hash") ??
+                    tr.GetAttribute("data-hash");
+                result.Add(new HnrCleanupRow
+                {
+                    ExternalId = externalId,
+                    Name = name,
+                    InfoHash = infoHash,
+                    DetailsUrl = detailsUrl,
+                    Status = string.IsNullOrWhiteSpace(status) ? remainingText : status,
+                    RequirementLabel = remainingText,
+                    RequirementMet = requirementMet,
+                    CurrentSeedSeconds = current > 0 ? current : null,
+                    RequiredSeedSeconds = required > 0 ? required : null,
+                    RemainingSeedSeconds = required > current && required > 0 ? required - current : 0,
+                    RatioCurrent = ratio,
+                    RatioTarget = requiredRatio > 0 ? requiredRatio : null
+                });
+            }
+        }
+
+        trace?.Line($"Parsed {result.Count} PrivateHD active relay row(s)");
+        return result;
+    }
+
     private static IElement FindHistoryTable(IDocument document)
     {
         return document.QuerySelectorAll("table")
@@ -311,12 +413,12 @@ public class PrivateHdHnrPlugin : TableHnrPluginBase, IHnrRelaySnapshotPlugin
             .ToList() ?? new List<string>();
     }
 
-    private static int FindHeader(IReadOnlyList<string> headers, string value)
+    private static int FindHeader(IReadOnlyList<string> headers, params string[] values)
     {
         for (var index = 0; index < headers.Count; index++)
         {
-            if (headers[index].Equals(value, StringComparison.OrdinalIgnoreCase) ||
-                headers[index].Contains(value, StringComparison.OrdinalIgnoreCase))
+            if (values.Any(value => headers[index].Equals(value, StringComparison.OrdinalIgnoreCase) ||
+                headers[index].Contains(value, StringComparison.OrdinalIgnoreCase)))
             {
                 return index;
             }

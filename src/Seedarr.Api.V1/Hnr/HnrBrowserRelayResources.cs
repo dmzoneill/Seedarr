@@ -48,6 +48,8 @@ public class HnrBrowserRelayImportResource
 
     public string PageUrl { get; set; }
 
+    public string PageType { get; set; }
+
     public string Html { get; set; }
 
     public bool Apply { get; set; }

@@ -17,6 +17,7 @@ public sealed class HnrBrowserRelaySnapshot : HnrRelaySnapshot<HnrRow, HnrCleanu
 
 public interface IHnrRelaySnapshotPlugin
 {
+    HnrBrowserRelaySnapshot ParseRelayPage(string pageType, string html, HnrPluginInstance settings, HnrDebugTrace trace);
     HnrListResult ImportRelaySnapshot(HnrBrowserRelaySnapshot snapshot, HnrPluginInstance settings, HnrDebugTrace trace);
     HnrCleanupResult ImportRelayCleanup(HnrBrowserRelaySnapshot snapshot, HnrPluginInstance settings, HnrDebugTrace trace);
 }
