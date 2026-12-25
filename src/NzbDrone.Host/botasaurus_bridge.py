@@ -12,6 +12,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import traceback
 import urllib.parse
 import uuid
@@ -22,8 +23,25 @@ _PROTOCOL_OUT = sys.stdout
 sys.stdout = sys.stderr
 
 from botasaurus_driver import Driver, cdp  # noqa: E402
+from botasaurus_driver.core import browser as _botasaurus_browser  # noqa: E402
 
 _ALLOWED_HOSTS = {"privatehd.to", "www.privatehd.to", "tracker.privatehd.to"}
+_ORIGINAL_ENSURE_CHROME_IS_ALIVE = _botasaurus_browser.ensure_chrome_is_alive
+
+
+def _wait_for_chrome(url):
+    deadline = time.monotonic() + 30
+    last_error = None
+    while time.monotonic() < deadline:
+        try:
+            return _ORIGINAL_ENSURE_CHROME_IS_ALIVE(url)
+        except Exception as exc:
+            last_error = exc
+            time.sleep(0.25)
+    raise last_error or RuntimeError("Chrome did not become ready.")
+
+
+_botasaurus_browser.ensure_chrome_is_alive = _wait_for_chrome
 
 
 def _allowed_url(value: str) -> bool:
