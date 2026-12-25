@@ -138,20 +138,25 @@ void describe("FolderBrowserModal breadcrumbs", () => {
         ),
       ),
     );
-    return html;
-  }
-
-  function assertTitlesInOrder(html: string, titles: string[]) {
-    let from = 0;
-    for (const title of titles) {
-      const at = html.indexOf(`title="${title}"`, from);
-      assert.ok(at >= 0, `missing breadcrumb title ${title}`);
-      from = at + title.length;
+    const titles: string[] = [];
+    let cursor = 0;
+    const marker = "title=";
+    while (cursor < html.length) {
+      const titleAt = html.indexOf(marker, cursor);
+      if (titleAt < 0) break;
+      const titleStart = titleAt + marker.length + 1;
+      const titleEnd = html.indexOf('"', titleStart);
+      const path = html.slice(titleStart, titleEnd);
+      if (path !== "Go to parent directory" && path !== "Create new folder") {
+        titles.push(path);
+      }
+      cursor = titleEnd + 1;
     }
+    return titles;
   }
 
   void it("splits a Windows path into breadcrumb names and paths", async () => {
-    assertTitlesInOrder(crumbsFor("C:\\Users\\David\\Downloads"), [
+    assert.deepEqual(crumbsFor("C:\\Users\\David\\Downloads"), [
       "C:\\",
       "C:\\Users",
       "C:\\Users\\David",
@@ -160,7 +165,7 @@ void describe("FolderBrowserModal breadcrumbs", () => {
   });
 
   void it("treats forward slashes in a drive path as separators", async () => {
-    assertTitlesInOrder(crumbsFor("D:/Media/Films"), [
+    assert.deepEqual(crumbsFor("D:/Media/Films"), [
       "D:\\",
       "D:\\Media",
       "D:\\Media\\Films",
@@ -168,7 +173,7 @@ void describe("FolderBrowserModal breadcrumbs", () => {
   });
 
   void it("splits a Unix path and keeps the root crumb", async () => {
-    assertTitlesInOrder(crumbsFor("/downloads/tv/Show"), [
+    assert.deepEqual(crumbsFor("/downloads/tv/Show"), [
       "/",
       "/downloads",
       "/downloads/tv",
@@ -177,6 +182,6 @@ void describe("FolderBrowserModal breadcrumbs", () => {
   });
 
   void it("shows only the root crumb for /", async () => {
-    assertTitlesInOrder(crumbsFor("/"), ["/"]);
+    assert.deepEqual(crumbsFor("/"), ["/"]);
   });
 });
