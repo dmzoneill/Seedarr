@@ -20,6 +20,7 @@ assert(background.includes('temporaryTabTimeoutMinutes'), 'temporary tabs must h
 assert(background.includes('seedarr-discover-hnr-page'), 'background must accept discovered HnR pages')
 assert(content.includes('seedarr-discover-hnr-page'), 'content script must discover HnR pages')
 assert(background.includes('seedarr-relay-debug'), 'background must persist relay diagnostics')
+assert(background.includes('await chrome.tabs.sendMessage(tabId, { type: triggerMessage })'), 'background must ping content scripts before reinjection')
 assert(content.includes('data-seedarr-relay-toast'), 'content script must show relay diagnostics')
 assert(content.includes('document.documentElement.outerHTML'), 'content script must capture rendered HTML')
 assert(!background.includes('cookies'), 'background must not reference cookie export')

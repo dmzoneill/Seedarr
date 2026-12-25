@@ -151,11 +151,13 @@ async function relayPage(page) {
 
 async function triggerPrivateHdTab(tabId) {
   try {
-    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] })
-  } catch (_) {
+    await chrome.tabs.sendMessage(tabId, { type: triggerMessage })
     return
+  } catch (_) {
+    // The current content script may not be installed yet or may be stale.
   }
   try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['content.js'] })
     await chrome.tabs.sendMessage(tabId, { type: triggerMessage })
   } catch (_) {
     // The tab may have navigated away or become restricted.

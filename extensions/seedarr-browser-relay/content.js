@@ -6,6 +6,7 @@ if (!window.__seedarrBrowserRelayLoaded) {
     const debugMessage = 'seedarr-relay-debug'
     let toastTimer
     let lastDebugKey
+    let capturePromise
 
     function showToast(message, isError = false) {
       let toast = document.querySelector('[data-seedarr-relay-toast]')
@@ -185,11 +186,22 @@ if (!window.__seedarrBrowserRelayLoaded) {
       }
     }
 
-    chrome.runtime.onMessage.addListener(message => {
-      if (message?.type === 'seedarr-trigger-capture-v031') captureAndRelay()
+    function requestCapture() {
+      if (capturePromise) return capturePromise
+      capturePromise = captureAndRelay().finally(() => {
+        capturePromise = null
+      })
+      return capturePromise
+    }
+
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+      if (message?.type === 'seedarr-trigger-capture-v031') {
+        requestCapture().catch(error => debug('error', `Capture request failed: ${error.message || String(error)}`))
+        sendResponse({ ok: true })
+      }
     })
 
     debug('loaded', 'Content script loaded.')
-    captureAndRelay()
+    requestCapture()
   })()
 }
