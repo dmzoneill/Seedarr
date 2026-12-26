@@ -54,7 +54,7 @@ public readonly struct SemVersion : IComparable<SemVersion>, IComparable, IEquat
         }
         else
         {
-            var match = Regex.Match(clean, @"^([0-9]+(?:\.[0-9]+)*)[-_.]?([a-zA-Z]+[0-9A-Za-z.-]*)$");
+            var match = Regex.Match(clean, @"^([0-9]+(?:\.[0-9]+)*)[-_.]?([a-zA-Z]+[0-9A-Za-z.-]*)$", RegexOptions.None, TimeSpan.FromSeconds(1));
             if (match.Success)
             {
                 clean = match.Groups[1].Value;
@@ -255,8 +255,8 @@ public readonly struct SemVersion : IComparable<SemVersion>, IComparable, IEquat
             return 1;
         }
 
-        var matchA = Regex.Match(a, @"^([A-Za-z]+)(\d+)$");
-        var matchB = Regex.Match(b, @"^([A-Za-z]+)(\d+)$");
+        var matchA = Regex.Match(a, @"^([A-Za-z]+)(\d+)$", RegexOptions.None, TimeSpan.FromSeconds(1));
+        var matchB = Regex.Match(b, @"^([A-Za-z]+)(\d+)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (matchA.Success && matchB.Success)
         {
             var prefixCmp = string.Compare(matchA.Groups[1].Value, matchB.Groups[1].Value, StringComparison.OrdinalIgnoreCase);
