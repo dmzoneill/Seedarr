@@ -14,6 +14,7 @@ import {
 import SpeedGraph from "../components/SpeedGraph";
 
 import SeedingSimulator from "../components/SeedingSimulator";
+import { ownValue } from "../utils/ownValue";
 
 const STATUS_COLORS: Record<string, string> = {
   Seeding: "var(--color-success, #27ae60)",
@@ -239,7 +240,7 @@ function Statistics() {
                       key={status}
                       style={{
                         width: `${pct}%`,
-                        backgroundColor: STATUS_COLORS[status] || "#666",
+                        backgroundColor: ownValue(STATUS_COLORS, status) || "#666",
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -265,7 +266,7 @@ function Statistics() {
                         width: 12,
                         height: 12,
                         borderRadius: 3,
-                        backgroundColor: STATUS_COLORS[status] || "#666",
+                        backgroundColor: ownValue(STATUS_COLORS, status) || "#666",
                       }}
                     />
                     <span
