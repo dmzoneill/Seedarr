@@ -11,8 +11,7 @@ public static class PathSanitizer
 {
     private static readonly Regex WindowsReservedNameRegex = new(
         @"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
-        TimeSpan.FromSeconds(1));
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly char[] IllegalFileNameChars = new[]
     {
