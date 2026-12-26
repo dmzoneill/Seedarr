@@ -117,6 +117,13 @@ class MockElement {
   }
 }
 
+/** The focus-trap helpers take DOM elements; the tests drive them with mocks. */
+type DomElement = HTMLElement;
+
+function asDomElement(mock: MockElement): DomElement {
+  return mock as unknown as DomElement;
+}
+
 class MockKeyboardEvent {
   public key: string;
   public shiftKey: boolean;
@@ -208,7 +215,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       container.appendChild(positiveTabDiv);
 
       const focusables = getFocusableElements(
-        container as unknown as HTMLElement,
+        asDomElement(container),
       );
       const ids = focusables.map((el) => (el as unknown as MockElement).id);
 
@@ -217,28 +224,28 @@ void describe("FocusTrap / useFocusTrap", () => {
 
     void it("evaluates isElementVisible and isElementConnected helpers", () => {
       const el = new MockElement("div");
-      assert.equal(isElementVisible(el as unknown as HTMLElement), true);
+      assert.equal(isElementVisible(asDomElement(el)), true);
 
       el.hidden = true;
-      assert.equal(isElementVisible(el as unknown as HTMLElement), false);
+      assert.equal(isElementVisible(asDomElement(el)), false);
 
       el.hidden = false;
       el.setAttribute("aria-hidden", "true");
-      assert.equal(isElementVisible(el as unknown as HTMLElement), false);
+      assert.equal(isElementVisible(asDomElement(el)), false);
 
       el.removeAttribute("aria-hidden");
       el.style = { display: "none" };
-      assert.equal(isElementVisible(el as unknown as HTMLElement), false);
+      assert.equal(isElementVisible(asDomElement(el)), false);
 
       el.style = { visibility: "hidden" };
-      assert.equal(isElementVisible(el as unknown as HTMLElement), false);
+      assert.equal(isElementVisible(asDomElement(el)), false);
 
       el.style = {};
-      assert.equal(isElementVisible(el as unknown as HTMLElement), true);
-      assert.equal(isElementConnected(el as unknown as HTMLElement), true);
+      assert.equal(isElementVisible(asDomElement(el)), true);
+      assert.equal(isElementConnected(asDomElement(el)), true);
 
       el.isConnected = false;
-      assert.equal(isElementConnected(el as unknown as HTMLElement), false);
+      assert.equal(isElementConnected(asDomElement(el)), false);
     });
   });
 
@@ -252,8 +259,8 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
-        initialFocusElement: input2 as unknown as HTMLElement,
+        container: asDomElement(container),
+        initialFocusElement: asDomElement(input2),
       });
 
       trap.activate();
@@ -273,7 +280,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
 
       trap.activate();
@@ -291,7 +298,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
 
       trap.activate();
@@ -316,7 +323,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
 
       trap.activate();
@@ -339,7 +346,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
         disableRestoreFocus: true,
       });
 
@@ -362,7 +369,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
 
       trap.activate();
@@ -385,7 +392,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
       trap.activate();
 
@@ -413,7 +420,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
       trap.activate();
 
@@ -442,7 +449,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
       trap.activate();
 
@@ -479,7 +486,7 @@ void describe("FocusTrap / useFocusTrap", () => {
       rootBody.appendChild(container);
 
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
       });
       trap.activate();
 
@@ -505,7 +512,7 @@ void describe("FocusTrap / useFocusTrap", () => {
 
       let escapeCalled = false;
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
         onEscape: () => {
           escapeCalled = true;
         },
@@ -531,7 +538,7 @@ void describe("FocusTrap / useFocusTrap", () => {
 
       let escapeCalled = false;
       const trap = new FocusTrap({
-        container: container as unknown as HTMLElement,
+        container: asDomElement(container),
         onEscape: () => {
           escapeCalled = true;
         },

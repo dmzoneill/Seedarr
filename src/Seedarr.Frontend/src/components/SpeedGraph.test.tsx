@@ -106,84 +106,73 @@ void describe("SpeedGraph: Canvas Telemetry & HiDPI Retina Migration (Issue #310
     });
   });
 
+  function renderSpeedGraphMarkup(): string {
+    return renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: createQueryClient() },
+        React.createElement(SpeedGraph, {}),
+      ),
+    );
+  }
+
   void describe("HTML5 Canvas rendering and DOM structure", () => {
     void it("renders HTML5 canvas element with aria attributes instead of inline SVG elements", () => {
-      const qc = createQueryClient();
-      const html = renderToStaticMarkup(
-        React.createElement(
-          QueryClientProvider,
-          { client: qc },
-          React.createElement(SpeedGraph, {}),
-        ),
-      );
+      const markup = renderSpeedGraphMarkup();
 
       // Must render HTML5 canvas
-      assert.ok(html.includes("<canvas"), "Must render <canvas> element");
+      assert.ok(/<canvas\b/.test(markup), "Must render canvas element");
       assert.ok(
-        html.includes('role="img"'),
+        markup.includes('role="img"'),
         'Canvas must have role="img" accessibility attribute',
       );
       assert.ok(
-        html.includes('aria-label="Transfer speed history graph"'),
+        markup.includes('aria-label="Transfer speed history graph"'),
         'Canvas must have accessible aria-label="Transfer speed history graph"',
       );
 
       // Must NOT render obsolete SVG polylines or SVG area paths
       assert.ok(
-        !html.includes("<polyline"),
-        "Must NOT render inline SVG <polyline> elements",
+        !/<polyline\b/.test(markup),
+        "Must NOT render inline SVG polyline elements",
       );
       assert.ok(
-        !html.includes("speedUploadGrad"),
+        !markup.includes("speedUploadGrad"),
         "Must NOT render inline SVG gradients",
       );
     });
 
     void it("renders transfer speed title, live indicator, and dual channel legend items", () => {
-      const qc = createQueryClient();
-      const html = renderToStaticMarkup(
-        React.createElement(
-          QueryClientProvider,
-          { client: qc },
-          React.createElement(SpeedGraph, {}),
-        ),
-      );
+      const markup = renderSpeedGraphMarkup();
 
-      assert.ok(html.includes("Transfer Speed"), "Must render title");
-      assert.ok(html.includes("Live (1s)"), "Must render live badge");
-      assert.ok(html.includes("Upload:"), "Must render Upload legend label");
+      assert.ok(markup.includes("Transfer Speed"), "Must render title");
+      assert.ok(markup.includes("Live (1s)"), "Must render live badge");
+      assert.ok(markup.includes("Upload:"), "Must render Upload legend label");
       assert.ok(
-        html.includes("Download:"),
+        markup.includes("Download:"),
         "Must render Download legend label",
       );
       assert.ok(
-        html.includes("#c8a84e"),
+        markup.includes("#c8a84e"),
         "Must use upload channel color #c8a84e in legend indicator",
       );
       assert.ok(
-        html.includes("#2ecc71"),
+        markup.includes("#2ecc71"),
         "Must use download channel color #2ecc71 in legend indicator",
       );
     });
 
     void it("renders time window range selector buttons", () => {
-      const qc = createQueryClient();
-      const html = renderToStaticMarkup(
-        React.createElement(
-          QueryClientProvider,
-          { client: qc },
-          React.createElement(SpeedGraph, {}),
-        ),
-      );
+      const markup = renderSpeedGraphMarkup();
 
       assert.ok(
-        html.includes('aria-label="Time window range"'),
+        markup.includes('aria-label="Time window range"'),
         "Must render range group with aria-label",
       );
-      assert.ok(html.includes(">60s</button>"), "Must render 60s button");
-      assert.ok(html.includes(">5m</button>"), "Must render 5m button");
-      assert.ok(html.includes(">15m</button>"), "Must render 15m button");
-      assert.ok(html.includes(">30m</button>"), "Must render 30m button");
+      assert.ok(/>60s<\/button>/.test(markup), "Must render 60s button");
+      assert.ok(/>5m<\/button>/.test(markup), "Must render 5m button");
+      assert.ok(/>15m<\/button>/.test(markup), "Must render 15m button");
+      assert.ok(/>30m<\/button>/.test(markup), "Must render 30m button");
     });
   });
 
@@ -317,5 +306,88 @@ void describe("SpeedGraph: Canvas Telemetry & HiDPI Retina Migration (Issue #310
       assert.equal(Number.isFinite(res.uploadSpeed), true);
       assert.equal(Number.isFinite(res.downloadSpeed), true);
     });
+  });
+
+  // Mock localStorage for the Node test runner environment
+  const mockStorage = new Map<string, string>();
+  const storageMock = {
+    getItem: (key: string) => mockStorage.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      mockStorage.set(key, String(value));
+    },
+    removeItem: (key: string) => {
+      mockStorage.delete(key);
+    },
+    clear: () => {
+      mockStorage.clear();
+    },
+    length: 0,
+    key: () => null,
+  } as unknown as Storage;
+
+  function activeRangeButtons(markup: string): string[] {
+    const labels: string[] = [];
+    const re =
+      /<button\b[^>]*class="speed-range-btn active"[^>]*>([^<]*)<\/button>/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(markup)) !== null) {
+      labels.push(m[1]);
+    }
+    return labels;
+  }
+
+  void describe("SpeedGraph: saved time range from localStorage", () => {
+    const originalStorage = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "localStorage",
+    );
+
+    void it("restores a saved valid range", () => {
+      Object.defineProperty(globalThis, "localStorage", {
+        value: storageMock,
+        configurable: true,
+        writable: true,
+      });
+      try {
+        mockStorage.clear();
+        mockStorage.set("seedarr_speedgraph_range", "5m");
+        const markup = renderSpeedGraphMarkup();
+        assert.ok(/<canvas\b/.test(markup), "Must render canvas element");
+        assert.deepEqual(activeRangeButtons(markup), ["5m"]);
+      } finally {
+        if (originalStorage) {
+          Object.defineProperty(globalThis, "localStorage", originalStorage);
+        } else {
+          Reflect.deleteProperty(globalThis, "localStorage");
+        }
+      }
+    });
+
+    for (const saved of ["constructor", "__proto__", "toString"]) {
+      void it(`falls back to the default 60s range when the saved range is "${saved}"`, () => {
+        Object.defineProperty(globalThis, "localStorage", {
+          value: storageMock,
+          configurable: true,
+          writable: true,
+        });
+        try {
+          mockStorage.clear();
+          mockStorage.set("seedarr_speedgraph_range", saved);
+          const markup = renderSpeedGraphMarkup();
+          assert.ok(/<canvas\b/.test(markup), "Must render canvas element");
+          assert.deepEqual(
+            activeRangeButtons(markup),
+            ["60s"],
+            "Inherited property names must not be accepted as a saved range",
+          );
+        } finally {
+          if (originalStorage) {
+            Object.defineProperty(globalThis, "localStorage", originalStorage);
+          } else {
+            Reflect.deleteProperty(globalThis, "localStorage");
+          }
+        }
+      });
+    }
   });
 });

@@ -9,6 +9,10 @@ import {
 } from "./languages";
 import { dictionaries } from "./locales";
 
+const dictionaryMap = new Map<string, TranslationDictionary>(
+  Object.entries(dictionaries),
+);
+
 function getNestedValue(
   obj: TranslationDictionary | undefined,
   path: string,
@@ -24,7 +28,10 @@ function getNestedValue(
     ) {
       return undefined;
     }
-    current = (current as Record<string, unknown>)[part];
+    const entry = Object.entries(current as Record<string, unknown>).find(
+      ([k]) => k === part,
+    );
+    current = entry ? entry[1] : undefined;
   }
   return typeof current === "string" ? current : undefined;
 }
@@ -114,8 +121,8 @@ export const useI18nStore = create<I18nState>((set, get) => ({
       defaultVal,
     );
     const currentLocale = get().locale;
-    const currentDict = dictionaries[currentLocale];
-    const defaultDict = dictionaries[DEFAULT_LOCALE];
+    const currentDict = dictionaryMap.get(currentLocale);
+    const defaultDict = dictionaryMap.get(DEFAULT_LOCALE);
 
     // 1. Current locale lookup
     let template = getNestedValue(currentDict, key);

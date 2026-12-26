@@ -17,6 +17,7 @@ import {
   SectionCard,
   ConnectionTestAlert,
 } from "./shared";
+import { ownValue } from "../../utils/ownValue";
 
 const normalizeExternalUrl = (url?: string) => {
   if (!url) return "";
@@ -327,7 +328,7 @@ export function ConnectionsTab() {
                     editing.name && editing.name !== editing.arrType
                       ? editing.name
                       : v,
-                  url: defaults[v] || editing.url || "",
+                  url: ownValue(defaults, v) || editing.url || "",
                   implementation: `${v}Connection`,
                 });
               }}

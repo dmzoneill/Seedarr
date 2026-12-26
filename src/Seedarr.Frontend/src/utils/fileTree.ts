@@ -37,15 +37,29 @@ export interface BuildFileTreeOptions {
  * Normalizes Windows backslashes, mixed slashes, leading/trailing slashes,
  * and consecutive duplicate slashes to prevent ghost directory nodes.
  */
+function toNumberMap<T>(record?: Record<number, T>): Map<number, T> {
+  const map = new Map<number, T>();
+  if (!record) return map;
+  for (const [key, value] of Object.entries(record)) {
+    map.set(Number(key), value);
+  }
+  return map;
+}
+
 export function buildFileTree(
   files: Array<Partial<TorrentFileInfo> & { path: string; size?: number }>,
   options?: BuildFileTreeOptions,
 ): FileTreeNode[] {
   const root: FileTreeNode[] = [];
   const defaultPriority: FilePriority = options?.defaultPriority ?? "Normal";
+  const priorityMap = toNumberMap(options?.priorities);
+  const wantedMap = toNumberMap(options?.wanted);
+  const progressMap =
+    options?.progress && typeof options.progress !== "number"
+      ? toNumberMap(options.progress)
+      : undefined;
 
-  for (let fileIndex = 0; fileIndex < files.length; fileIndex++) {
-    const file = files[fileIndex];
+  for (const [fileIndex, file] of files.entries()) {
     if (!file || typeof file.path !== "string") continue;
 
     let normalizedPath = file.path.replace(/\\/g, "/");
@@ -63,8 +77,7 @@ export function buildFileTree(
 
     let current = root;
 
-    for (let i = 0; i < parts.length; i++) {
-      const part = parts[i];
+    for (const [i, part] of parts.entries()) {
       const isLast = i === parts.length - 1;
       let existing = current.find(
         (n) => n.name === part && n.isDir === !isLast,
@@ -73,9 +86,11 @@ export function buildFileTree(
       if (!existing) {
         const nodePath = parts.slice(0, i + 1).join("/");
         const fileId = isLast ? file.id : undefined;
+        const mappedPriority =
+          fileId !== undefined ? priorityMap.get(fileId) : undefined;
         const priority = isLast
-          ? fileId !== undefined && options?.priorities?.[fileId] !== undefined
-            ? options.priorities[fileId]
+          ? mappedPriority !== undefined
+            ? mappedPriority
             : file.wanted === false || file.priority === 0
               ? "Do Not Download"
               : file.priority === 6 ||
@@ -85,9 +100,11 @@ export function buildFileTree(
                 : defaultPriority
           : defaultPriority;
 
+        const mappedWanted =
+          fileId !== undefined ? wantedMap.get(fileId) : undefined;
         const wanted = isLast
-          ? fileId !== undefined && options?.wanted?.[fileId] !== undefined
-            ? options.wanted[fileId]
+          ? mappedWanted !== undefined
+            ? mappedWanted
             : file.wanted !== undefined
               ? file.wanted
               : formatPriority(priority) !== "Do Not Download"
@@ -95,6 +112,8 @@ export function buildFileTree(
 
         let nodeProgress: number | undefined = undefined;
         if (isLast) {
+          const mappedProgress =
+            fileId !== undefined ? progressMap?.get(fileId) : undefined;
           if (
             file.bytesCompleted !== undefined &&
             file.size !== undefined &&
@@ -104,13 +123,8 @@ export function buildFileTree(
               100,
               Math.max(0, (file.bytesCompleted / file.size) * 100),
             );
-          } else if (
-            fileId !== undefined &&
-            options?.progress &&
-            typeof options.progress !== "number" &&
-            options.progress[fileId] !== undefined
-          ) {
-            nodeProgress = options.progress[fileId];
+          } else if (mappedProgress !== undefined) {
+            nodeProgress = mappedProgress;
           } else if (typeof options?.progress === "number") {
             nodeProgress = options.progress;
           } else {

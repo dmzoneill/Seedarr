@@ -53,6 +53,12 @@ import TrackerFavicon from "./TrackerFavicon";
 import MediaArtwork from "./MediaArtwork";
 import { TorrentBandwidthSparkline } from "./TorrentBandwidthSparkline";
 import type { Torrent, DownloadHistoryEntry, ArrConnection } from "../api/types";
+import { ownValue } from "../utils/ownValue";
+
+/** Ids of the row at `index`: one id when it exists, otherwise none. */
+function idAtIndex(rows: readonly { id: number }[], index: number): number[] {
+  return rows.slice(index, index + 1).map((row) => row.id);
+}
 import {
   ALL_COLUMNS,
   COLUMN_I18N_KEYS,
@@ -76,7 +82,7 @@ export const getColumnLabel = (
   key: ColumnKey,
   t: (k: string, ...args: unknown[]) => string,
 ): string => {
-  const i18nKey = COLUMN_I18N_KEYS[key] || `torrents.table.${key}`;
+  const i18nKey = ownValue(COLUMN_I18N_KEYS, key) || `torrents.table.${key}`;
   const def = ALL_COLUMNS.find((c) => c.key === key);
   return t(i18nKey, undefined, def?.label || key);
 };
@@ -156,7 +162,7 @@ function getSortValue(
     case "active":
       return t.active ? 1 : 0;
     default:
-      return (t as unknown as Record<string, unknown>)[key] as
+      return ownValue(t as unknown as Record<string, unknown>, key) as
         string | number | null | undefined;
   }
 }
@@ -171,7 +177,7 @@ export const TorrentSpeedCell: React.FC<{
   type: "download" | "upload";
 }> = React.memo(({ torrentId, fallbackSpeed = 0, type }) => {
   const speed = useTorrentStore((state) => {
-    const tel = state.telemetry[torrentId];
+    const tel = ownValue(state.telemetry, torrentId);
     if (!tel || isTelemetryStale(tel)) return fallbackSpeed;
     const effectiveStatus = (tel.status || "").toLowerCase();
     const isInactive =
@@ -219,16 +225,16 @@ export const TorrentProgressCell: React.FC<{
     perpetualDownload = false,
   }) => {
     const progress = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.progress ?? fallbackProgress,
+      (state) => ownValue(state.telemetry, torrentId)?.progress ?? fallbackProgress,
     );
     const status = useTorrentStore((state) =>
       resolveTelemetryStatus(
-        state.telemetry[torrentId],
+        ownValue(state.telemetry, torrentId),
         fallbackStatus,
       ),
     );
     const ratio = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.ratio ?? fallbackRatio,
+      (state) => ownValue(state.telemetry, torrentId)?.ratio ?? fallbackRatio,
     );
 
     const rawPct = Math.min(100, Math.max(0, progress * 100));
@@ -317,22 +323,22 @@ export const TorrentStatusCell: React.FC<{
     const { t } = useTranslation();
     const rawStatus = useTorrentStore((state) =>
       resolveTelemetryStatus(
-        state.telemetry[torrentId],
+        ownValue(state.telemetry, torrentId),
         fallbackStatus,
       ),
     );
     const progress = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.progress ?? fallbackProgress,
+      (state) => ownValue(state.telemetry, torrentId)?.progress ?? fallbackProgress,
     );
     const downloadSpeed = useTorrentStore(
       (state) =>
-        state.telemetry[torrentId]?.downloadSpeed ?? fallbackDownloadSpeed,
+        ownValue(state.telemetry, torrentId)?.downloadSpeed ?? fallbackDownloadSpeed,
     );
     const uploadSpeed = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.uploadSpeed ?? fallbackUploadSpeed,
+      (state) => ownValue(state.telemetry, torrentId)?.uploadSpeed ?? fallbackUploadSpeed,
     );
     const eta = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.eta ?? fallbackEta,
+      (state) => ownValue(state.telemetry, torrentId)?.eta ?? fallbackEta,
     );
 
     const pct = Math.min((progress ?? 0) * 100, 100);
@@ -418,13 +424,13 @@ export const TorrentEtaCell: React.FC<{
   }) => {
     const { t } = useTranslation();
     const eta = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.eta ?? fallbackEta,
+      (state) => ownValue(state.telemetry, torrentId)?.eta ?? fallbackEta,
     );
     const progress = useTorrentStore(
-      (state) => state.telemetry[torrentId]?.progress ?? fallbackProgress,
+      (state) => ownValue(state.telemetry, torrentId)?.progress ?? fallbackProgress,
     );
     const downloadSpeed = useTorrentStore((state) => {
-      const tel = state.telemetry[torrentId];
+      const tel = ownValue(state.telemetry, torrentId);
       if (!tel || isTelemetryStale(tel)) return fallbackSpeed;
       const st = (
         resolveTelemetryStatus(tel, fallbackStatus) || ""
@@ -438,7 +444,7 @@ export const TorrentEtaCell: React.FC<{
     });
     const status = useTorrentStore((state) =>
       resolveTelemetryStatus(
-        state.telemetry[torrentId],
+        ownValue(state.telemetry, torrentId),
         fallbackStatus,
       ),
     );
@@ -477,7 +483,7 @@ export const TorrentDownloadedCell: React.FC<{
 }> = React.memo(
   ({ torrentId, totalSize, fallbackDownloaded, fallbackProgress = 0 }) => {
     const downloaded = useTorrentStore((state) => {
-      const tel = state.telemetry[torrentId];
+      const tel = ownValue(state.telemetry, torrentId);
       if (tel?.downloaded !== undefined) return tel.downloaded;
       if (tel?.progress !== undefined) return totalSize * tel.progress;
       if (fallbackDownloaded !== undefined) return fallbackDownloaded;
@@ -494,7 +500,7 @@ export const TorrentUploadedCell: React.FC<{
   fallbackUploaded?: number;
 }> = React.memo(({ torrentId, fallbackUploaded = 0 }) => {
   const uploaded = useTorrentStore(
-    (state) => state.telemetry[torrentId]?.uploaded ?? fallbackUploaded,
+    (state) => ownValue(state.telemetry, torrentId)?.uploaded ?? fallbackUploaded,
   );
   return <span>{formatBytes(uploaded)}</span>;
 });
@@ -505,7 +511,7 @@ export const TorrentRatioCell: React.FC<{
   fallbackRatio?: number;
 }> = React.memo(({ torrentId, fallbackRatio = 0 }) => {
   const ratio = useTorrentStore(
-    (state) => state.telemetry[torrentId]?.ratio ?? fallbackRatio,
+    (state) => ownValue(state.telemetry, torrentId)?.ratio ?? fallbackRatio,
   );
   return (
     <span
@@ -527,7 +533,7 @@ export const TorrentSeedsPeersCell: React.FC<{
   fallbackStatus?: string;
 }> = React.memo(({ torrentId, type, fallbackCount = 0, fallbackStatus }) => {
   const count = useTorrentStore((state) => {
-    const tel = state.telemetry[torrentId];
+    const tel = ownValue(state.telemetry, torrentId);
     const status = (tel?.status ?? fallbackStatus ?? "").toLowerCase();
     const isInactive =
       status === "paused" ||
@@ -974,7 +980,7 @@ export const TorrentCell: React.FC<TorrentCellProps> = React.memo(
         );
 
       default:
-        return <span>{String((t as unknown as Record<string, unknown>)[columnKey] ?? "-")}</span>;
+        return <span>{String(ownValue(t as unknown as Record<string, unknown>, columnKey) ?? "-")}</span>;
     }
   },
 );
@@ -1055,7 +1061,7 @@ export const TorrentTableRow = React.memo<TorrentTableRowProps>(
             onSelectTorrent(isSelected ? null : t.id);
           } else if (onSelect) {
             onSelect(
-              applyTelemetry(t, useTorrentStore.getState().telemetry[t.id]),
+              applyTelemetry(t, ownValue(useTorrentStore.getState().telemetry, t.id)),
             );
           }
         }
@@ -1517,7 +1523,8 @@ export function TorrentTable({
         if (anchorIndex === null) {
           setAnchorIndex(idx);
         }
-        rowRefs.current[idx]?.scrollIntoView({ block: "nearest" });
+        const [row] = rowRefs.current.slice(idx, idx + 1);
+        row?.scrollIntoView({ block: "nearest" });
       }
     }
   }, [selectedTorrentId, sorted, anchorIndex]);
@@ -1534,7 +1541,8 @@ export function TorrentTable({
       const nextIndex = Math.max(0, Math.min(sorted.length - 1, targetIndex));
       setFocusedIndex(nextIndex);
 
-      const rowEl = rowRefs.current[nextIndex];
+      const [rowEl] = rowRefs.current.slice(nextIndex, nextIndex + 1);
+      const [nextTorrent] = sorted.slice(nextIndex, nextIndex + 1);
       if (rowEl) {
         rowEl.focus();
         rowEl.scrollIntoView({ block: "nearest" });
@@ -1554,16 +1562,16 @@ export function TorrentTable({
         } else if (onSelectRange) {
           onSelectRange(rangeIds);
         }
-        onSelectTorrent?.(sorted[nextIndex].id);
+        onSelectTorrent?.(nextTorrent.id);
       } else {
         setAnchorIndex(nextIndex);
         setLastClickedIndex(nextIndex);
         if (onSelectMultiple) {
-          onSelectMultiple(new Set([sorted[nextIndex].id]));
+          onSelectMultiple(new Set([nextTorrent.id]));
         } else if (onSelectRange) {
-          onSelectRange([sorted[nextIndex].id]);
+          onSelectRange([nextTorrent.id]);
         }
-        onSelectTorrent?.(sorted[nextIndex].id);
+        onSelectTorrent?.(nextTorrent.id);
       }
     },
     [
@@ -1593,9 +1601,7 @@ export function TorrentTable({
         ? Array.from(selectedIds)
         : selectedTorrentId != null
           ? [selectedTorrentId]
-          : sorted[focusedIndex]
-            ? [sorted[focusedIndex].id]
-            : [];
+          : idAtIndex(sorted, focusedIndex);
     if (ids.length === 0) return;
 
     const anyActive = ids.some((id) => {
@@ -1625,9 +1631,7 @@ export function TorrentTable({
         ? Array.from(selectedIds)
         : selectedTorrentId != null
           ? [selectedTorrentId]
-          : sorted[focusedIndex]
-            ? [sorted[focusedIndex].id]
-            : [];
+          : idAtIndex(sorted, focusedIndex);
     if (ids.length === 0) return;
 
     const torrentName =
@@ -1689,9 +1693,7 @@ export function TorrentTable({
               ? Array.from(selectedIds)
               : selectedTorrentId != null
                 ? [selectedTorrentId]
-                : sorted[focusedIndex]
-                  ? [sorted[focusedIndex].id]
-                  : [];
+                : idAtIndex(sorted, focusedIndex);
           if (ids.length > 0) {
             const orderedIds = sorted
               .filter((t) => ids.includes(t.id))
@@ -1719,9 +1721,7 @@ export function TorrentTable({
               ? Array.from(selectedIds)
               : selectedTorrentId != null
                 ? [selectedTorrentId]
-                : sorted[focusedIndex]
-                  ? [sorted[focusedIndex].id]
-                  : [];
+                : idAtIndex(sorted, focusedIndex);
           if (ids.length > 0) {
             const orderedIds = sorted
               .filter((t) => ids.includes(t.id))
@@ -1800,9 +1800,7 @@ export function TorrentTable({
             ? Array.from(selectedIds)
             : selectedTorrentId != null
               ? [selectedTorrentId]
-              : sorted[focusedIndex]
-                ? [sorted[focusedIndex].id]
-                : [];
+              : idAtIndex(sorted, focusedIndex);
         ids.forEach((id) => { recheckTorrent.mutate(id); });
         return;
       }
@@ -1822,9 +1820,7 @@ export function TorrentTable({
             ? Array.from(selectedIds)
             : selectedTorrentId != null
               ? [selectedTorrentId]
-              : sorted[focusedIndex]
-                ? [sorted[focusedIndex].id]
-                : [];
+              : idAtIndex(sorted, focusedIndex);
         ids.forEach((id) => { announceTorrent.mutate(id); });
         return;
       }
@@ -1839,8 +1835,7 @@ export function TorrentTable({
       if (e.key === "Enter") {
         e.preventDefault();
         e.stopPropagation();
-        const curr = sorted[focusedIndex];
-        if (curr) {
+        for (const curr of sorted.slice(focusedIndex, focusedIndex + 1)) {
           onSelectTorrent?.(curr.id);
         }
         return;
@@ -1850,8 +1845,7 @@ export function TorrentTable({
         e.preventDefault();
         e.stopPropagation();
         if (e.shiftKey || e.ctrlKey || e.metaKey) {
-          const curr = sorted[focusedIndex];
-          if (curr) {
+          for (const curr of sorted.slice(focusedIndex, focusedIndex + 1)) {
             handleToggleSelect(curr.id);
           }
         } else {
@@ -2129,7 +2123,7 @@ export function TorrentTable({
         propOnSelect?.(
           applyTelemetry(
             torrent,
-            useTorrentStore.getState().telemetry[torrent.id],
+            ownValue(useTorrentStore.getState().telemetry, torrent.id),
           ),
         );
       } else if (e.ctrlKey || e.metaKey) {
@@ -2139,7 +2133,7 @@ export function TorrentTable({
         propOnSelect?.(
           applyTelemetry(
             torrent,
-            useTorrentStore.getState().telemetry[torrent.id],
+            ownValue(useTorrentStore.getState().telemetry, torrent.id),
           ),
         );
         setLastClickedIndex(index);
@@ -2149,7 +2143,7 @@ export function TorrentTable({
         propOnSelect?.(
           applyTelemetry(
             torrent,
-            useTorrentStore.getState().telemetry[torrent.id],
+            ownValue(useTorrentStore.getState().telemetry, torrent.id),
           ),
         );
         setLastClickedIndex(index);

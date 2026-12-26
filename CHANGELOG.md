@@ -6,6 +6,218 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.73](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.73) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in PeerClientBadge client lookup (#1546)
+
+## [v3.0.72](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.72) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in SecurityTab provider template lookup (#1545)
+
+## [v3.0.71](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.71) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in SignalRProvider event lookup (#1544)
+
+## [v3.0.70](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.70) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in ConnectionsTab default URL lookup (#1543)
+
+## [v3.0.69](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.69) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in Statistics status colour lookups (#1542)
+
+## [v3.0.68](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.68) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeout in TrackerBoostService (SonarCSharp S6444) (#1541)
+- Codacy: add regex match timeout in InstallUpdateService (SonarCSharp S6444) (#1540)
+
+## [v3.0.67](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.67) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeout in SystemDeveloperController (SonarCSharp S6444) (#1539)
+
+## [v3.0.66](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.66) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeout in YamlScriptRunner (SonarCSharp S6444) (#1538)
+
+## [v3.0.65](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.65) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeout in TriggerEvaluator (SonarCSharp S6444) (#1537)
+
+## [v3.0.64](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.64) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in MediaEnrichmentService (SonarCSharp S6444) (#1536)
+- Codacy: add regex match timeouts in MediaFilterService (SonarCSharp S6444) (#1535)
+- Codacy: add regex match timeouts in ConfigFileProvider (SonarCSharp S6444) (#1534)
+- Codacy: add regex match timeouts in SystemDatabaseController (SonarCSharp S6444) (#1533)
+
+## [v3.0.63](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.63) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in SeriesPosterPropagator (SonarCSharp S6444) (#1532)
+
+## [v3.0.62](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.62) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in SemVersion (SonarCSharp S6444) (#1531)
+
+## [v3.0.61](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.61) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in SubtitleDiscoveryService (SonarCSharp S6444) (#1530)
+
+## [v3.0.60](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.60) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in WebhookDispatcher (SonarCSharp S6444) (#1529)
+
+## [v3.0.59](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.59) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in RingBufferTarget (SonarCSharp S6444) (#1528)
+
+## [v3.0.58](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.58) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in ReleaseTitleParser (SonarCSharp S6444) (#1527)
+
+## [v3.0.57](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.57) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in EpisodicParser (SonarCSharp S6444) (#1526)
+
+## [v3.0.56](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.56) - 2026-12-25
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in TorrentFilterPanel and FolderBrowserModal (#1525)
+- Treat JSON null hash and name from download clients as missing (#1524)
+
+## [v3.0.55](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.55) - 2026-12-25
+
+### 🐛 Bug Fixes
+- Fix Files tab keyboard error after the focused row disappears (#1523)
+
+## [v3.0.54](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.54) - 2026-12-25
+
+### 🐛 Bug Fixes
+- Fix System Terminal crash on direct load before general config arrives (#1522)
+
+## [v3.0.53](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.53) - 2026-12-24
+
+### 🐛 Bug Fixes
+- Fix crash when a category prefix has nothing after it in parseSearchQuery (#1521)
+
+## [v3.0.52](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.52) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: use own-property lookup for peer flag descriptions (#1520)
+- Codacy: use own-property lookups for settings section records (#1519)
+
+## [v3.0.51](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.51) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in SpeedSchedule day lookups (#1517)
+- Codacy: fix object injection, xss and unnecessary conditions in CommandPalette (#1516)
+
+## [v3.0.50](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.50) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in SpeedGraph (#1514)
+
+## [v3.0.49](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.49) - 2026-12-24
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sinks in TorrentDetailPanel tab navigation (#1515)
+
+## [v3.0.48](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.48) - 2026-12-24
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve object-injection findings in MediaPlayerModal (#1511)
+
+### 🔧 Maintenance & Improvements
+- chore(deps): bump the github-actions group with 2 updates (#1512)
+
+## [v3.0.47](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.47) - 2026-12-23
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve object-injection findings in TorrentTable (#1510)
+
+## [v3.0.46](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.46) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): drop unnecessary optional chains in DownloadClientTorrents (#1509)
+
+## [v3.0.45](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.45) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve void-expression and unnecessary-condition findings in HnrQueuePanel (#1508)
+
+## [v3.0.44](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.44) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve xss/no-mixed-html findings in TorrentFilterPanel, MediaArtwork and TorrentToolbar tests (#1507)
+- fix(codacy): drop impossible nullish guards in pieceMapUtils and magnetParser (#1506)
+
+## [v3.0.43](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.43) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve xss/no-mixed-html findings in useFocusTrap and SpeedGraph tests and run them in CI (#1505)
+
+## [v3.0.42](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.42) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve xss/no-mixed-html findings in Toast test and run it in CI (#1504)
+- fix(codacy): mark node:test calls as intentionally unawaited in hnrQueueUtils test (#1503)
+
+## [v3.0.41](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.41) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve object-injection findings in Dashboard (#1502)
+
+## [v3.0.40](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.40) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(deps): bump YamlDotNet from 18.1.1 to 18.1.2 (#1501)
+
+## [v3.0.39](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.39) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve object-injection findings in PieceMap.tsx (#1500)
+
+## [v3.0.38](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.38) - 2026-12-22
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve 20 security/dynamic-delete findings in frontend stores (#1499)
+
+## [v3.0.37](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.37) - 2026-12-21
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve 45 object-injection findings in frontend utils and tests (#1498)
+
+## [v3.0.36](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.36) - 2026-12-21
+
+### 🐛 Bug Fixes
+- fix(codacy): resolve 37 object-injection findings in frontend utils (#1497)
+
+## [v3.0.35](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.35) - 2026-12-21
+
+### 🐛 Bug Fixes
+- Fix SonarCloud S2871: use explicit chronological sort for HnR timestamps (#1496)
+
+## [v3.0.34](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.34) - 2026-12-21
+
+### 🐛 Bug Fixes
+- fix(ui): use native modal for HnR removal
+
 ## [v3.0.33](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.33) - 2026-12-20
 
 ### 🐛 Bug Fixes

@@ -1,3 +1,4 @@
+using System;
 using System.Text.RegularExpressions;
 using NzbDrone.Core.Notifications;
 
@@ -36,71 +37,88 @@ public static class ReleaseTitleParser
 {
     private static readonly Regex ExtensionRegex = new(
         @"(?i)\.(torrent|mkv|mp4|avi|ts|m2ts|wmv|mov|iso|nfo|flv|webm|mpg|mpeg)$",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex LeadingBracketRegex = new(
         @"^\[(?<group>[^\]]+)\]\s*",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex Crc32Regex = new(
         @"\[(?i:[0-9A-Fa-f]{8})\]",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TrailingBracketMetadataRegex = new(
         @"\[(?i:(?:1080p|720p|2160p|4k|x264|x265|hevc|h264|h265|bluray|bdrip|web-dl|webrip|aac|flac|10bit|dual[- ]audio|multi(?:ple)?[- ]sub(?:title)?s?)[^\]]*)\]",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex ParenthesizedMetadataRegex = new(
         @"\((?i:(?:1080p|720p|2160p|4k|x264|x265|hevc|h264|h265|bluray|bdrip|web-dl|webrip|aac|flac|10bit|dual[- ]audio)[^)]*)\)",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex ParenthesizedYearRegex = new(
         @"\((?<year>19\d{2}|20\d{2})\)",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex DelimitedYearRegex = new(
         @"(?<=^|[\s\._\(\[])(?<year>19\d{2}|20\d{2})(?=$|[\s\._\)\],-])",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex StandardTvRegex = new(
         @"(?i)(?:[\s\._])S(?<season>\d{1,2})E(?<ep>\d{1,3})(?:-?E(?<ep2>\d{1,3}))?(?:$|[\s\._\-])",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonOnlyRegex = new(
         @"(?i)(?:[\s\._])(?:S(?<season>\d{1,2})|Season[\s\._]+(?<season>\d{1,2}))(?:$|[\s\._\-])",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex OrdinalSeasonRegex = new(
         @"(?i)(?:[\s\._])(?<season>\d{1,2})(?:st|nd|rd|th)[\s\._]+Season(?:$|[\s\._\-])",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex AnimeEpisodeRegex = new(
         @"(?i)(?:\s+-\s+|\s+EP?|\s+E)(?<ep>\d{1,4})(?:v\d+)?(?:\s+|$|[\._\(])",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TrailingSceneGroupRegex = new(
         @"-(?<group>[A-Za-z0-9_]+)$",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex ResolutionRegex = new(
         @"(?i)\b(?<res>2160p|4k|uhd|1080p|1080i|720p|576p|480p)\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SourceRegex = new(
         @"(?i)\b(?<source>Blu-?Ray|BDRip|BRRip|BD-?Remux|Remux|WEB-?DL|WEBRip|WEB|HDTV|DVDRip|DVD)\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex CodecRegex = new(
         @"(?i)\b(?<codec>x264|x265|h\.?264|h\.?265|hevc|av1|xvid|divx)\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex AudioRegex = new(
         @"(?i)\b(?<audio>DTS-HD(?:\s+MA)?|TrueHD|Atmos|DTS|FLAC|AAC|AC3|EAC3|DD\+?5\.1|DD\+|MP3)\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SceneDelimiterRegex = new(
         @"(?i)\b(2160p|4k|uhd|1080p|1080i|720p|576p|480p|bluray|blu-ray|bdrip|brrip|remux|web-dl|webrip|webdl|hdtv|dvdrip|x264|x265|h264|h265|hevc|av1|xvid|repack|proper|extended|unrated|criterion|remastered|director'?s?[ ._-]?cut|special[ ._-]?edition|theatrical)\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     public static ParsedReleaseInfo Parse(string rawTitle)
     {
@@ -300,7 +318,7 @@ public static class ReleaseTitleParser
 
         // 12. Normalize title whitespace and separators
         clean = clean.Replace('.', ' ').Replace('_', ' ').Replace('+', ' ');
-        clean = Regex.Replace(clean, @"\s+", " ").Trim(' ', '-', '_', '.', ':', ',', ';');
+        clean = Regex.Replace(clean, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)).Trim(' ', '-', '_', '.', ':', ',', ';');
 
         info.CleanTitle = clean;
 

@@ -43,7 +43,8 @@ public class ArrWebhookService : IArrWebhookService
     private static readonly ResiliencePipeline SharedPolicy = ResiliencePolicies.GetArrApiPolicy();
     private static readonly Regex InfoHashRegex = new(
         @"^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{64}$",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private readonly HttpClient _client;
     private readonly ResiliencePipeline _policy;

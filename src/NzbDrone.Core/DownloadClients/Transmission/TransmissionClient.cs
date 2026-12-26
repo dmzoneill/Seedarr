@@ -255,8 +255,8 @@ public class TransmissionClient : IDownloadClient, IDisposable
             items.Add(new DownloadClientItem
             {
                 DownloadId = downloadId,
-                InfoHash = t.TryGetProperty("hashString", out var h) ? h.GetString() : "",
-                Title = t.TryGetProperty("name", out var n) ? n.GetString() : "",
+                InfoHash = t.TryGetProperty("hashString", out var h) ? h.GetString() ?? "" : "",
+                Title = t.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
                 TotalSize = t.TryGetProperty("totalSize", out var ts) ? ts.GetInt64() : 0,
                 RemainingSize = t.TryGetProperty("leftUntilDone", out var lu) ? lu.GetInt64() : 0,
                 Status = MapStatus(status),

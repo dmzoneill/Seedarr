@@ -644,7 +644,7 @@ public class SystemDeveloperController : Controller
             name = name.Substring(0, name.Length - 7);
         }
 
-        return global::System.Text.RegularExpressions.Regex.Replace(name, "([a-z])([A-Z])", "$1 $2");
+        return global::System.Text.RegularExpressions.Regex.Replace(name, "([a-z])([A-Z])", "$1 $2", global::System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
     }
 
     private static bool IsSensitiveKey(string key)

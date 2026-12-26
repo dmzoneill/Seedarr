@@ -5,6 +5,7 @@ import { usePeers } from "../../api/hooks";
 import { formatBytes, formatSpeed } from "../../utils/formatters";
 import { PanelLoading, PanelEmpty } from "./shared";
 import CountryFlag from "../CountryFlag";
+import { ownValue } from "../../utils/ownValue";
 import PeerClientBadge from "../PeerClientBadge";
 import type { Torrent } from "../../api/types";
 
@@ -70,12 +71,10 @@ const PEER_FLAG_MAP: Record<string, { label: string; desc: string }> = {
 
 function formatPeerFlagsTooltip(flags?: string): string {
   if (!flags || !flags.trim()) return "No active flags";
-  const lines = flags
-    .split("")
-    .filter((ch) => PEER_FLAG_MAP[ch])
-    .map(
-      (ch) => `${ch}: ${PEER_FLAG_MAP[ch].label} (${PEER_FLAG_MAP[ch].desc})`,
-    );
+  const lines = flags.split("").flatMap((ch) => {
+    const flag = ownValue(PEER_FLAG_MAP, ch);
+    return flag ? [`${ch}: ${flag.label} (${flag.desc})`] : [];
+  });
   return lines.length > 0 ? lines.join("\n") : `Flags: ${flags}`;
 }
 

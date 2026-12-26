@@ -395,7 +395,7 @@ public class DelugeClient : IDownloadClient, IDisposable
             {
                 DownloadId = prop.Name,
                 InfoHash = prop.Name,
-                Title = t.TryGetProperty("name", out var n) ? n.GetString() : "",
+                Title = t.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
                 TotalSize = t.TryGetProperty("total_size", out var ts) ? ts.GetInt64() : 0,
                 RemainingSize = t.TryGetProperty("total_remaining", out var tr) ? tr.GetInt64() : 0,
                 Status = MapState(state),

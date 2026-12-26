@@ -6,8 +6,13 @@ export interface VisualBlock {
   totalInBlock: number;
 }
 
+function viewOf(bytes: Uint8Array): DataView {
+  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+}
+
 // Precomputed 256-entry lookup table for popcount (number of set bits in a byte)
 export const POPCOUNT_8 = new Uint8Array(256);
+const POPCOUNT_8_VIEW = viewOf(POPCOUNT_8);
 for (let i = 0; i < 256; i++) {
   let c = 0;
   let v = i;
@@ -15,7 +20,7 @@ for (let i = 0; i < 256; i++) {
     c += v & 1;
     v >>= 1;
   }
-  POPCOUNT_8[i] = c;
+  POPCOUNT_8_VIEW.setUint8(i, c);
 }
 
 /**
@@ -29,8 +34,9 @@ export function decodeBase64Bitfield(
     const binary = atob(base64);
     const len = binary.length;
     const bytes = new Uint8Array(len);
+    const bytesView = viewOf(bytes);
     for (let i = 0; i < len; i++) {
-      bytes[i] = binary.charCodeAt(i);
+      bytesView.setUint8(i, binary.charCodeAt(i));
     }
     return bytes;
   } catch {
@@ -55,19 +61,23 @@ export function setPieceRangeInPlace(
   const startBit = start & 7;
   const endBit = boundedEndByte === endByte ? end & 7 : 7;
 
+  const targetView = viewOf(target);
   if (startByte === boundedEndByte) {
     const mask = (0xff >> startBit) & ((0xff << (7 - endBit)) & 0xff) & 0xff;
-    target[startByte] |= mask;
+    targetView.setUint8(startByte, targetView.getUint8(startByte) | mask);
   } else {
     const startMask = (0xff >> startBit) & 0xff;
-    target[startByte] |= startMask;
+    targetView.setUint8(startByte, targetView.getUint8(startByte) | startMask);
 
     if (boundedEndByte > startByte + 1) {
       target.fill(0xff, startByte + 1, boundedEndByte);
     }
 
     const endMask = (0xff << (7 - endBit)) & 0xff;
-    target[boundedEndByte] |= endMask;
+    targetView.setUint8(
+      boundedEndByte,
+      targetView.getUint8(boundedEndByte) | endMask,
+    );
   }
 }
 
@@ -78,9 +88,8 @@ export function setPieceRangesInPlace(
   target: Uint8Array,
   ranges: Array<[number, number]> | number[][],
 ): void {
-  if (!ranges || ranges.length === 0) return;
-  for (let i = 0; i < ranges.length; i++) {
-    const r = ranges[i];
+  if (ranges.length === 0) return;
+  for (const r of ranges) {
     if (Array.isArray(r) && r.length >= 2) {
       setPieceRangeInPlace(target, r[0], r[1]);
     }
@@ -98,7 +107,11 @@ export function setPieceBitInPlace(
   const byteIdx = pieceIndex >> 3;
   if (byteIdx < target.length) {
     const bitOffset = 7 - (pieceIndex & 7);
-    target[byteIdx] |= 1 << bitOffset;
+    const targetView = viewOf(target);
+    targetView.setUint8(
+      byteIdx,
+      targetView.getUint8(byteIdx) | (1 << bitOffset),
+    );
   }
 }
 
@@ -113,7 +126,11 @@ export function clearPieceBitInPlace(
   const byteIdx = pieceIndex >> 3;
   if (byteIdx < target.length) {
     const bitOffset = 7 - (pieceIndex & 7);
-    target[byteIdx] &= ~(1 << bitOffset);
+    const targetView = viewOf(target);
+    targetView.setUint8(
+      byteIdx,
+      targetView.getUint8(byteIdx) & ~(1 << bitOffset),
+    );
   }
 }
 
@@ -124,14 +141,17 @@ export function setPieceBitsInPlace(
   target: Uint8Array,
   pieceIndices: number[],
 ): void {
-  if (!pieceIndices || pieceIndices.length === 0) return;
-  for (let i = 0; i < pieceIndices.length; i++) {
-    const idx = pieceIndices[i];
+  if (pieceIndices.length === 0) return;
+  const targetView = viewOf(target);
+  for (const idx of pieceIndices) {
     if (typeof idx === "number" && idx >= 0) {
       const byteIdx = idx >> 3;
       if (byteIdx < target.length) {
         const bitOffset = 7 - (idx & 7);
-        target[byteIdx] |= 1 << bitOffset;
+        targetView.setUint8(
+          byteIdx,
+          targetView.getUint8(byteIdx) | (1 << bitOffset),
+        );
       }
     }
   }
@@ -144,13 +164,12 @@ export function setPieceRanges(
   current: Uint8Array | undefined,
   ranges: Array<[number, number]> | number[][],
 ): Uint8Array {
-  if (!ranges || ranges.length === 0) {
+  if (ranges.length === 0) {
     return current ? new Uint8Array(current) : new Uint8Array(0);
   }
 
   let maxIdx = -1;
-  for (let i = 0; i < ranges.length; i++) {
-    const r = ranges[i];
+  for (const r of ranges) {
     if (Array.isArray(r) && r.length >= 2 && r[1] > maxIdx) {
       maxIdx = r[1];
     }
@@ -194,7 +213,11 @@ export function setPieceBit(
     target = new Uint8Array(current);
   }
 
-  target[byteIdx] |= 1 << bitOffset;
+  const targetView = viewOf(target);
+  targetView.setUint8(
+    byteIdx,
+    targetView.getUint8(byteIdx) | (1 << bitOffset),
+  );
   return target;
 }
 
@@ -205,13 +228,12 @@ export function setPieceBits(
   current: Uint8Array | undefined,
   pieceIndices: number[],
 ): Uint8Array {
-  if (!pieceIndices || pieceIndices.length === 0) {
+  if (pieceIndices.length === 0) {
     return current ? new Uint8Array(current) : new Uint8Array(0);
   }
 
   let maxIdx = -1;
-  for (let i = 0; i < pieceIndices.length; i++) {
-    const idx = pieceIndices[i];
+  for (const idx of pieceIndices) {
     if (typeof idx === "number" && idx > maxIdx) {
       maxIdx = idx;
     }
@@ -240,8 +262,10 @@ export function mergeBitfields(
   if (base) {
     target.set(base);
   }
+  const targetView = viewOf(target);
+  const incomingView = viewOf(incoming);
   for (let i = 0; i < incoming.length; i++) {
-    target[i] |= incoming[i];
+    targetView.setUint8(i, targetView.getUint8(i) | incomingView.getUint8(i));
   }
   return target;
 }
@@ -261,7 +285,7 @@ export function isPieceVerifiedInBitfield(
     return false;
   }
   const bitOffset = 7 - (pieceIndex & 7);
-  return (bitfield[byteIdx] & (1 << bitOffset)) !== 0;
+  return (viewOf(bitfield).getUint8(byteIdx) & (1 << bitOffset)) !== 0;
 }
 
 /**
@@ -273,8 +297,8 @@ export function countVerifiedPieces(
 ): number {
   if (!bitfield || bitfield.length === 0) return 0;
   let count = 0;
-  for (let i = 0; i < bitfield.length; i++) {
-    count += POPCOUNT_8[bitfield[i]];
+  for (const byte of bitfield) {
+    count += POPCOUNT_8_VIEW.getUint8(byte);
   }
   return typeof totalPieces === "number" ? Math.min(count, totalPieces) : count;
 }
@@ -314,6 +338,7 @@ export function binBitfieldBlocks(
     if (isComplete) {
       completedCount = totalInBlock;
     } else if (bitfield && bitfield.length > 0) {
+      const bitfieldView = viewOf(bitfield);
       const startByte = startIdx >> 3;
       const endByte = endIdx >> 3;
       const startBit = startIdx & 7;
@@ -322,20 +347,26 @@ export function binBitfieldBlocks(
       if (startByte === endByte) {
         if (startByte < bitfield.length) {
           const mask = (0xff >> startBit) & ((0xff << (7 - endBit)) & 0xff);
-          completedCount = POPCOUNT_8[bitfield[startByte] & mask];
+          completedCount = POPCOUNT_8_VIEW.getUint8(
+            bitfieldView.getUint8(startByte) & mask,
+          );
         }
       } else {
         if (startByte < bitfield.length) {
           const mask = 0xff >> startBit;
-          completedCount += POPCOUNT_8[bitfield[startByte] & mask];
+          completedCount += POPCOUNT_8_VIEW.getUint8(
+            bitfieldView.getUint8(startByte) & mask,
+          );
         }
         const middleLimit = Math.min(endByte, bitfield.length);
         for (let b = startByte + 1; b < middleLimit; b++) {
-          completedCount += POPCOUNT_8[bitfield[b]];
+          completedCount += POPCOUNT_8_VIEW.getUint8(bitfieldView.getUint8(b));
         }
         if (endByte < bitfield.length) {
           const mask = (0xff << (7 - endBit)) & 0xff;
-          completedCount += POPCOUNT_8[bitfield[endByte] & mask];
+          completedCount += POPCOUNT_8_VIEW.getUint8(
+            bitfieldView.getUint8(endByte) & mask,
+          );
         }
       }
     }

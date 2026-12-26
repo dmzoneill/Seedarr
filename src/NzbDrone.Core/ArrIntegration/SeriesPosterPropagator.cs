@@ -92,9 +92,9 @@ public static class SeriesPosterPropagator
             .Replace("'", string.Empty, StringComparison.Ordinal)
             .Replace("\u2019", string.Empty, StringComparison.Ordinal)
             .Replace("`", string.Empty, StringComparison.Ordinal);
-        clean = Regex.Replace(clean, @"[^\p{L}\p{N}]+", " ");
-        clean = Regex.Replace(clean, @"\s+", " ").Trim();
-        var withoutYear = Regex.Replace(clean, @"\s+(?:19|20)\d{2}$", string.Empty).Trim();
+        clean = Regex.Replace(clean, @"[^\p{L}\p{N}]+", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
+        clean = Regex.Replace(clean, @"\s+", " ", RegexOptions.None, TimeSpan.FromSeconds(1)).Trim();
+        var withoutYear = Regex.Replace(clean, @"\s+(?:19|20)\d{2}$", string.Empty, RegexOptions.None, TimeSpan.FromSeconds(1)).Trim();
         if (withoutYear.Length >= 3)
         {
             clean = withoutYear;

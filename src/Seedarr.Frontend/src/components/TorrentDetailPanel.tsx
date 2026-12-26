@@ -159,20 +159,18 @@ function TorrentDetailPanel({ torrentId, onClose }: TorrentDetailPanelProps) {
               if (e.key === "ArrowRight") {
                 e.preventDefault();
                 const nextIdx = (idx + 1) % DETAIL_TABS.length;
-                setTab(DETAIL_TABS[nextIdx].key);
-                const nextBtn = e.currentTarget.parentElement?.children[
-                  nextIdx
-                ] as HTMLElement;
-                nextBtn.focus();
+                setTab((DETAIL_TABS.slice(nextIdx, nextIdx + 1)[0] ?? t).key);
+                (e.currentTarget.parentElement?.children.item(
+                    nextIdx,
+                  ) as HTMLElement).focus();
               } else if (e.key === "ArrowLeft") {
                 e.preventDefault();
                 const prevIdx =
                   (idx - 1 + DETAIL_TABS.length) % DETAIL_TABS.length;
-                setTab(DETAIL_TABS[prevIdx].key);
-                const prevBtn = e.currentTarget.parentElement?.children[
-                  prevIdx
-                ] as HTMLElement;
-                prevBtn.focus();
+                setTab((DETAIL_TABS.slice(prevIdx, prevIdx + 1)[0] ?? t).key);
+                (e.currentTarget.parentElement?.children.item(
+                    prevIdx,
+                  ) as HTMLElement).focus();
               }
             }}
           >

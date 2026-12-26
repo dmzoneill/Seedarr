@@ -10,59 +10,73 @@ public class EpisodicParser : IEpisodicParser
 {
     private static readonly Regex SeasonEpisodeRangeRegex = new(
         @"\bS(?<season>\d{1,2})E(?<ep1>\d{1,3})\s*[-–—_~]\s*(?:E|e)?(?<ep2>\d{1,3})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonEpisodeAltRangeRegex = new(
         @"\b(?<season>\d{1,2})x(?<ep1>\d{1,3})\s*[-–—_~]\s*(?:\k<season>x|x)?(?<ep2>\d{1,3})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonEpisodeMultiRegex = new(
         @"\bS(?<season>\d{1,2})(?<episodes>(?:\s*[._-]?\s*[eE]\d{1,3}){2,})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex EditionRegex = new(
         @"(?i)\b(?<edition>director'?s?[ ._-]?cut|extended(?:[ ._-]?(?:cut|edition))?|theatrical(?:[ ._-]?(?:cut|edition))?|remastered|remaster|unrated|uncut|imax(?:[ ._-]?(?:enhanced|edition))?|special[ ._-]?edition|criterion(?:[ ._-]?collection)?)\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex EpisodeSubRegex = new(
         @"[eE](?<ep>\d{1,3})",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonEpisodeRegex = new(
         @"\bS(?<season>\d{1,2})E(?<ep>\d{1,3})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonEpisodeAltRegex = new(
         @"\b(?<season>\d{1,2})x(?<ep>\d{1,3})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex DailyShowRegex = new(
         @"\b(?<year>19\d{2}|20\d{2})[._-](?<month>0[1-9]|1[0-2])[._-](?<day>0[1-9]|[12]\d|3[01])\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex AnimeAbsoluteRegex = new(
         @"(?:\s+-\s+)(?<ep>\d{1,4})(?:v\d+)?\b",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex ExplicitEpisodeRegex = new(
         @"\b(?:Episode|Ep\.?)[ ._-]?(?<ep>\d{1,4})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonPackNamedRegex = new(
         @"\b(?:Season|Series)[ ._]?(?<season>\d{1,2})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonPackRangeRegex = new(
         @"\b(?:Season|Series|S)[ ._]?(?<s1>\d{1,2})[-–_~](?:(?:Season|Series|S)[ ._]?)?(?<s2>\d{1,2})\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SeasonPackShortRegex = new(
         @"\bS(?<season>\d{1,2})\b(?![eE]\d)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex CompleteKeywordRegex = new(
         @"\b(?:Complete|Full[ ._]?Season|Season[ ._]?Pack)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     public (int? SeasonNumber, int? EpisodeNumber, string EpisodeTitle) ExtractEpisodicInfo(string name)
     {

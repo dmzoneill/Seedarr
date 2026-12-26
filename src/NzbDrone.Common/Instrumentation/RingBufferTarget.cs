@@ -12,59 +12,73 @@ public class RingBufferTarget : TargetWithLayout
 {
     private static readonly Regex TelegramBotPathRegex = new(
         @"(api\.telegram\.org/bot)[^/?#\s]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TelegramBotTokenRegex = new(
         @"\bbot\d+:[A-Za-z0-9_-]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex DiscordWebhookRegex = new(
         @"/api/webhooks/(?<id>\d+)/[^/?#\s]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SlackWebhookRegex = new(
         @"/services/T[A-Za-z0-9]+/B[A-Za-z0-9]+/[A-Za-z0-9]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SensitiveParamRegex = new(
         @"((?:^|[?&,\s""';]|\b(?:and|with)\s+)(?:passkey|api[_-]?key|bot[_-]?token|token|secret|password|access[_-]?token|client[_-]?secret|refresh[_-]?token|auth)=)[^&\s""';]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex StandalonePasskeyRegex = new(
         @"\bpasskey=[^\s&""';]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex StandaloneTokenRegex = new(
         @"\btoken=[^\s&""';]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SensitiveJsonRegex = new(
         "(\"?(?:passkey|api[_-]?key|password|token|secret|access[_-]?token|client[_-]?secret|refresh[_-]?token|bot[_-]?token|auth|(?<![a-z_-])key)\"?\\s*[:=]\\s*)(?:\"(?:[^\"\\\\]|\\\\.)*\"|[^\"',&}\\s]+)(\"?)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex BearerTokenRegex = new(
         @"\bBearer\s+[A-Za-z0-9_\-\.]+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex AuthorizationHeaderCredentialRegex = new(
         @"(Authorization:\s*)(Basic|ApiKey|Token)\s+\S+",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex BasicAuthRegex = new(
         @"(https?://[^:/@\s]+:)([^@/\s]+)(@)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TrackerPasskeyPathRegex = new(
         @"(?i)(/passkey/)[^/?#\s]+",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TrackerPathTokenBeforeAnnounceRegex = new(
         @"(/)(?!announce|scrape)[A-Za-z0-9_-]{16,64}(/announce)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex TrackerPathTokenAfterAnnounceRegex = new(
         @"(?i)(/announce/)[A-Za-z0-9_-]{16,64}",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private readonly object _lock = new();
     private readonly LogEntryRecord[] _buffer;
@@ -237,11 +251,11 @@ public class RingBufferTarget : TargetWithLayout
     private static bool IsStandardLogLevelName(string level)
     {
         return level.Equals("Trace", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Debug", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Info", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Warn", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Error", StringComparison.OrdinalIgnoreCase)
-               || level.Equals("Fatal", StringComparison.OrdinalIgnoreCase);
+                || level.Equals("Debug", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Info", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Warn", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Error", StringComparison.OrdinalIgnoreCase)
+                || level.Equals("Fatal", StringComparison.OrdinalIgnoreCase);
     }
 
     public static RingBufferTarget Instance { get; set; }

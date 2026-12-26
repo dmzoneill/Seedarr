@@ -9,6 +9,9 @@ import PieceMap, {
   calculatePieceStates,
   calculatePieceStats,
   NUM_BLOCKS,
+  valueAt,
+  binnedStatusColor,
+  binnedRarityAverage,
 } from "./PieceMap";
 
 function createQueryClient() {
@@ -37,11 +40,11 @@ void describe("PieceMap: Prevent False 100% Verified Grid on Seeding (Issue #207
       const completeBlocks = blocks.filter((b) => b.status === "complete");
 
       assert.equal(completeBlocks.length, NUM_BLOCKS * 0.5); // exactly 60 blocks
-      for (let i = 0; i < NUM_BLOCKS; i++) {
+      for (const [i, block] of blocks.entries()) {
         if (i < 60) {
-          assert.equal(blocks[i].status, "complete");
+          assert.equal(block.status, "complete");
         } else {
-          assert.notEqual(blocks[i].status, "complete");
+          assert.notEqual(block.status, "complete");
         }
       }
     });
@@ -106,11 +109,11 @@ void describe("PieceMap: Prevent False 100% Verified Grid on Seeding (Issue #207
       const verifiedCount = Array.from(states).filter((s) => s === 2).length;
 
       assert.equal(verifiedCount, 50);
-      for (let i = 0; i < 50; i++) {
-        assert.equal(states[i], 2);
+      for (const state of states.slice(0, 50)) {
+        assert.equal(state, 2);
       }
-      for (let i = 50; i < 100; i++) {
-        assert.notEqual(states[i], 2);
+      for (const state of states.slice(50, 100)) {
+        assert.notEqual(state, 2);
       }
     });
 
@@ -193,5 +196,61 @@ void describe("PieceMap: Prevent False 100% Verified Grid on Seeding (Issue #207
       assert.ok(html.includes('aria-valuenow="100"'));
       assert.ok(html.includes("100 / 100 Complete"));
     });
+  });
+});
+
+void describe("valueAt", () => {
+  void it("reads in-range values from Uint8Array and Uint16Array", () => {
+    assert.strictEqual(valueAt(new Uint8Array([4, 5, 6]), 1), 5);
+    assert.strictEqual(valueAt(new Uint16Array([300, 65535]), 0), 300);
+  });
+
+  void it("returns undefined for out-of-range indices like bracket access", () => {
+    const arr = new Uint8Array([1, 2]);
+    assert.strictEqual(valueAt(arr, 2), undefined);
+    assert.strictEqual(valueAt(arr, -1), undefined);
+    assert.strictEqual(valueAt(new Uint8Array(0), 0), undefined);
+  });
+});
+
+void describe("calculatePieceStats edge cases", () => {
+  void it("counts each state and treats indices beyond the array as missing", () => {
+    const stats = calculatePieceStats(new Uint8Array([2, 1, 3, 0]), 6, 0.25);
+    assert.strictEqual(stats.verified, 1);
+    assert.strictEqual(stats.inFlight, 1);
+    assert.strictEqual(stats.corrupted, 1);
+    assert.strictEqual(stats.missing, 3);
+    assert.strictEqual(stats.remainingCount, 5);
+  });
+});
+
+void describe("calculatePieceStates fallback", () => {
+  void it("marks completed, in-flight and missing pieces from progress", () => {
+    const states = calculatePieceStates(4, 0.3, false);
+    assert.deepStrictEqual(Array.from(states), [2, 1, 0, 0]);
+  });
+});
+
+void describe("binnedStatusColor", () => {
+  const states = new Uint8Array([2, 2, 1, 0, 3, 2, 2, 2, 0, 0, 2, 0]);
+  void it("prioritises corrupted, then fully verified, then in-flight", () => {
+    assert.strictEqual(binnedStatusColor(states, 3, 4), "#e74c3c");
+    assert.strictEqual(binnedStatusColor(states, 5, 7), "#27ae60");
+    assert.strictEqual(binnedStatusColor(states, 1, 3), "#c8a84e");
+  });
+
+  void it("shades partially verified spans and falls back to missing", () => {
+    assert.strictEqual(binnedStatusColor(states, 9, 10), "#1e824c");
+    assert.strictEqual(binnedStatusColor(states, 9, 11), "#1a5336");
+    assert.strictEqual(binnedStatusColor(states, 8, 9), "#282520");
+  });
+});
+
+void describe("binnedRarityAverage", () => {
+  void it("returns the rounded mean availability of the span", () => {
+    const rarity = new Uint16Array([1, 2, 4, 0, 9]);
+    assert.strictEqual(binnedRarityAverage(rarity, 0, 2), 2);
+    assert.strictEqual(binnedRarityAverage(rarity, 3, 4), 5);
+    assert.strictEqual(binnedRarityAverage(rarity, 4, 4), 9);
   });
 });

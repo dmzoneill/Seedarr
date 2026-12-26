@@ -109,7 +109,7 @@ public class MediaEnrichmentService : IMediaEnrichmentService, IHandle<TorrentDe
                 KnownSafeArtworkHosts.Any(domain => trimmed.EndsWith("." + domain, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static readonly Regex ImdbIdRegex = new(@"\b(tt\d{7,10})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex ImdbIdRegex = new(@"\b(tt\d{7,10})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     public MediaEnrichmentService(
         ITorrentMediaMetadataRepository repository,
@@ -1400,7 +1400,7 @@ public class MediaEnrichmentService : IMediaEnrichmentService, IHandle<TorrentDe
         }
 
         if (cat.Contains("tv") || cat.Contains("sonarr") || cat.Contains("show") || cat.Contains("season") || cat.Contains("series") || cat.Contains("episode") || cat.Contains("anime") ||
-            Regex.IsMatch(n, @"(?i)\b(s\d{1,2}(e\d{1,2})?|season\s*\d+|episode\s*\d+)\b"))
+            Regex.IsMatch(n, @"(?i)\b(s\d{1,2}(e\d{1,2})?|season\s*\d+|episode\s*\d+)\b", RegexOptions.None, TimeSpan.FromSeconds(1)))
         {
             return "Sonarr";
         }

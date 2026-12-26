@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
-type StorageMap = Record<string, string>;
+type StorageMap = Map<string, string>;
 
 type AnalyticsModule = typeof import("./analytics");
 
@@ -18,14 +18,12 @@ function installBrowserStubs(storage: StorageMap) {
   };
 
   win.localStorage = {
-    getItem: (key) => (key in storage ? storage[key] : null),
+    getItem: (key) => storage.get(key) ?? null,
     setItem: (key, value) => {
-      storage[key] = value;
+      storage.set(key, value);
     },
     clear: () => {
-      for (const key of Object.keys(storage)) {
-        delete storage[key];
-      }
+      storage.clear();
     },
   };
 
@@ -47,7 +45,7 @@ void describe("analytics", () => {
   let gtagCalls: unknown[][];
 
   beforeEach(() => {
-    storage = {};
+    storage = new Map();
     const stubs = installBrowserStubs(storage);
     gtagCalls = stubs.gtagCalls;
   });
@@ -60,7 +58,7 @@ void describe("analytics", () => {
     const analytics = await loadAnalytics();
     assert.equal(analytics.isTelemetryEnabled(), true);
     analytics.setTelemetryEnabled(false);
-    assert.equal(storage[analytics.STORAGE_KEY_TELEMETRY_ENABLED], "false");
+    assert.equal(storage.get(analytics.STORAGE_KEY_TELEMETRY_ENABLED), "false");
     assert.equal(analytics.isTelemetryEnabled(), false);
   });
 

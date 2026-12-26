@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TorrentFilterPanel } from "./TorrentFilterPanel";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ToastProvider } from "../../context/ToastContext";
+import { ModalProvider } from "../../components/ModalProvider";
+import { FolderBrowserModal } from "../../components/FolderBrowserModal";
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
@@ -25,41 +29,151 @@ function renderPanel(
 
 void describe("TorrentFilterPanel swarm type", () => {
   void it("hides swarm type until privacy handlers are provided", () => {
-    const html = renderPanel();
-    assert.equal(html.includes("Swarm Type"), false);
-    assert.equal(html.includes("Private Swarm"), false);
-    assert.equal(html.includes("Public Swarm"), false);
+    const markup = renderPanel();
+    assert.equal(markup.includes("Swarm Type"), false);
+    assert.equal(markup.includes("Private Swarm"), false);
+    assert.equal(markup.includes("Public Swarm"), false);
   });
 
   void it("shows public and private swarm filters with counts", () => {
-    const html = renderPanel({
+    const markup = renderPanel({
       selectedPrivacy: "All",
       onSelectPrivacy: () => {},
       privacyCounts: { All: 3, Private: 1, Public: 2 },
     });
-    assert.ok(html.includes("Swarm Type"), "swarm type section header");
-    assert.ok(html.includes("All Swarms"), "all swarms option");
-    assert.ok(html.includes("Private Swarm"), "private swarm option");
-    assert.ok(html.includes("Public Swarm"), "public swarm option");
+    assert.ok(markup.includes("Swarm Type"), "swarm type section header");
+    assert.ok(markup.includes("All Swarms"), "all swarms option");
+    assert.ok(markup.includes("Private Swarm"), "private swarm option");
+    assert.ok(markup.includes("Public Swarm"), "public swarm option");
     assert.ok(
-      html.includes('filter-panel-count">1</span>'),
+      /filter-panel-count">1<\/span>/.test(markup),
       "private count",
     );
     assert.ok(
-      html.includes('filter-panel-count">2</span>'),
+      /filter-panel-count">2<\/span>/.test(markup),
       "public count",
     );
   });
 
   void it("marks the selected swarm type as active", () => {
-    const html = renderPanel({
+    const markup = renderPanel({
       selectedPrivacy: "Private",
       onSelectPrivacy: () => {},
       privacyCounts: { All: 3, Private: 1, Public: 2 },
     });
     assert.ok(
-      html.includes('filter-panel-item active') && html.includes("Private Swarm"),
+      markup.includes('filter-panel-item active') && markup.includes("Private Swarm"),
       "private option is active",
     );
+  });
+});
+
+void describe("TorrentFilterPanel state counts and icons", () => {
+  function stateCountsIn(markup: string) {
+    return [...markup.matchAll(/filter-panel-count">([^<]*)<\/span>/g)].map(
+      (m) => m[1],
+    );
+  }
+
+  void it("shows each state count and falls back to 0 when a count is missing", () => {
+    const markup = renderPanel({
+      stateCounts: { All: 3, Seeding: 2, Stopped: 1, Queued: 0 },
+    });
+    // All, Downloading, Seeding, Stopped, Queued, Error
+    assert.deepEqual(stateCountsIn(markup).slice(0, 6), [
+      "3",
+      "0",
+      "2",
+      "1",
+      "0",
+      "0",
+    ]);
+  });
+
+  void it("renders an icon for every state filter", () => {
+    const markup = renderPanel();
+    const labels = [
+      ...markup.matchAll(/filter-panel-label">([\s\S]*?)<\/span>/g),
+    ];
+    assert.equal(labels.length >= 6, true);
+    const withSvg = labels.filter((m) => m[1].includes("viewBox")).length;
+    assert.equal(withSvg >= 6, true);
+  });
+
+  void it("shows 0 for every state when the counts object is empty", () => {
+    const markup = renderPanel({ stateCounts: {} });
+    assert.deepEqual(stateCountsIn(markup).slice(0, 6), [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+      "0",
+    ]);
+  });
+});
+
+void describe("FolderBrowserModal breadcrumbs", () => {
+  function titlesAppearInOrder(initialPath: string, titles: string[]) {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const markup = renderToStaticMarkup(
+      React.createElement(
+        QueryClientProvider,
+        { client: qc },
+        React.createElement(
+          ToastProvider,
+          null,
+          React.createElement(
+            ModalProvider,
+            null,
+            React.createElement(FolderBrowserModal, {
+              isOpen: true,
+              initialPath,
+              onSelect: () => {},
+              onClose: () => {},
+            }),
+          ),
+        ),
+      ),
+    );
+    let from = 0;
+    for (const title of titles) {
+      const at = markup.indexOf("title=" + '"' + title + '"', from);
+      if (at < 0) return false;
+      from = at + 1;
+    }
+    return true;
+  }
+
+  void it("splits a Windows path into breadcrumb names and paths", async () => {
+    assert.equal(titlesAppearInOrder("C:\\Users\\David\\Downloads", [
+      "C:\\",
+      "C:\\Users",
+      "C:\\Users\\David",
+      "C:\\Users\\David\\Downloads",
+    ]), true);
+  });
+
+  void it("treats forward slashes in a drive path as separators", async () => {
+    assert.equal(titlesAppearInOrder("D:/Media/Films", [
+      "D:\\",
+      "D:\\Media",
+      "D:\\Media\\Films",
+    ]), true);
+  });
+
+  void it("splits a Unix path and keeps the root crumb", async () => {
+    assert.equal(titlesAppearInOrder("/downloads/tv/Show", [
+      "/",
+      "/downloads",
+      "/downloads/tv",
+      "/downloads/tv/Show",
+    ]), true);
+  });
+
+  void it("shows only the root crumb for /", async () => {
+    assert.equal(titlesAppearInOrder("/", ["/"]), true);
   });
 });

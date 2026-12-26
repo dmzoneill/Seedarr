@@ -24,6 +24,7 @@ import {
   cleanupSelectionState,
   freshnessMessage,
   isCompletedSelectable,
+  latestTimestamp,
   snapshotAudit,
 } from "./hnrQueueUtils";
 
@@ -190,16 +191,18 @@ function SortHeader({
 }) {
   const active = sort?.key === sortKey;
   return (
-    <th aria-sort={active ? (sort?.direction === "asc" ? "ascending" : "descending") : "none"}>
+    <th aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
       <button
         type="button"
         className="hnr-sort-button"
-        onClick={() => onSort(sortKey)}
+        onClick={() => {
+          onSort(sortKey);
+        }}
         aria-label={`Sort by ${label}`}
         title={`Sort by ${label}`}
       >
         <span>{label}</span>
-        <span aria-hidden="true">{active ? (sort?.direction === "asc" ? "▲" : "▼") : "↕"}</span>
+        <span aria-hidden="true">{active ? (sort.direction === "asc" ? "▲" : "▼") : "↕"}</span>
       </button>
     </th>
   );
@@ -389,7 +392,15 @@ export function HnrQueuePanel() {
     });
   };
 
-  const clearSelection = () => setSelectedKeys(new Set());
+  const clearSelection = () => {
+    setSelectedKeys(new Set());
+  };
+  const showListView = () => {
+    setMode("list");
+  };
+  const showCardView = () => {
+    setMode("card");
+  };
 
   const hasFilters =
     search.trim().length > 0 ||
@@ -460,15 +471,11 @@ export function HnrQueuePanel() {
   };
 
   const snapshotSummary = useMemo(() => {
-    const timestamps = items
-      .map((item) => item.snapshotAt)
-      .filter((value): value is string => Boolean(value))
-      .sort();
     const warningCount = items.filter(
       (item) => item.snapshotComplete === false || (item.parserWarnings?.length ?? 0) > 0,
     ).length;
     return {
-      latest: timestamps[timestamps.length - 1] || null,
+      latest: latestTimestamp(items.map((item) => item.snapshotAt)),
       warningCount,
     };
   }, [items]);
@@ -542,7 +549,7 @@ export function HnrQueuePanel() {
           <button
             type="button"
             className={`view-toggle-btn${view === "list" ? " active" : ""}`}
-            onClick={() => setMode("list")}
+            onClick={showListView}
             title="List view"
             aria-pressed={view === "list"}
           >
@@ -551,7 +558,7 @@ export function HnrQueuePanel() {
           <button
             type="button"
             className={`view-toggle-btn${view === "card" ? " active" : ""}`}
-            onClick={() => setMode("card")}
+            onClick={showCardView}
             title="Card view"
             aria-pressed={view === "card"}
           >
@@ -582,7 +589,9 @@ export function HnrQueuePanel() {
             className="input hnr-filter-control"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+            }}
             placeholder="Title, filename, tracker, or ID"
           />
         </label>
@@ -591,9 +600,9 @@ export function HnrQueuePanel() {
           <select
             className="select hnr-filter-control"
             value={requirementFilter}
-            onChange={(event) =>
-              setRequirementFilter(event.target.value as HnrRequirementFilter)
-            }
+            onChange={(event) => {
+              setRequirementFilter(event.target.value as HnrRequirementFilter);
+            }}
           >
             <option value="all">All requirements</option>
             <option value="met">Requirement met</option>
@@ -605,7 +614,9 @@ export function HnrQueuePanel() {
           <select
             className="select hnr-filter-control"
             value={localFilter}
-            onChange={(event) => setLocalFilter(event.target.value as HnrLocalFilter)}
+            onChange={(event) => {
+              setLocalFilter(event.target.value as HnrLocalFilter);
+            }}
           >
             <option value="all">All local states</option>
             <option value="cleanup">Ready to remove</option>
@@ -620,7 +631,9 @@ export function HnrQueuePanel() {
           <select
             className="select hnr-filter-control"
             value={trackerFilter}
-            onChange={(event) => setTrackerFilter(event.target.value)}
+            onChange={(event) => {
+              setTrackerFilter(event.target.value);
+            }}
           >
             <option value="all">All trackers</option>
             {trackerOptions.map(([id, name]) => (
@@ -709,8 +722,12 @@ export function HnrQueuePanel() {
                       type="checkbox"
                       checked={selectedKeys.has(item.queueKey)}
                       disabled={!isCompletedSelectable(item)}
-                      onClick={(event) => event.stopPropagation()}
-                      onChange={() => toggleSelected(item.queueKey)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                      }}
+                      onChange={() => {
+                        toggleSelected(item.queueKey);
+                      }}
                       aria-label={`Select ${displayTitle(item)}`}
                     />
                   </td>
