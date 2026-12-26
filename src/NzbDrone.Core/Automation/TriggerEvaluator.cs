@@ -11,7 +11,7 @@ namespace NzbDrone.Core.Automation;
 
 public static class TriggerEvaluator
 {
-    private static readonly Regex VariableRegex = new(@"\$\{([^}]+)\}", RegexOptions.Compiled);
+    private static readonly Regex VariableRegex = new(@"\$\{([^}]+)\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly string[] EqualsOperator = ["=="];
     private static readonly string[] NotEqualsOperator = ["!="];
     private static readonly string[] GreaterThanOrEqualOperator = [">="];
