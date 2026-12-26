@@ -509,7 +509,9 @@ function TorrentIndex() {
               ? currentIndex + 1
               : 0;
         }
-        const nextTorrent = filteredTorrents[nextIndex];
+        const nextTorrent = filteredTorrents.find(
+          (_, index) => index === nextIndex,
+        );
         if (nextTorrent) {
           setSelectedTorrentId(nextTorrent.id);
           if (e.shiftKey) {
