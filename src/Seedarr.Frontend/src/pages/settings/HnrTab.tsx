@@ -114,6 +114,8 @@ function HnrPluginPage({
   const cleanupEnabled = extra.deleteClearedTorrents === "true";
 
   const isPrivateHd = data?.id === "privatehd";
+  const isIpTorrents = data?.id === "iptorrents";
+  const isTorrentLeech = data?.id === "torrentleech";
   const visibleExtraSchema = isPrivateHd
     ? extraSchema.filter((field) => !["profileUsername", "hnrUrl", "pid"].includes(field.key))
     : extraSchema;
@@ -305,22 +307,27 @@ function HnrPluginPage({
           />{" "}
           Enabled
         </label>
-        {!isPrivateHd ? (
+        {isIpTorrents ? (
+          <label style={{ display: "block", marginBottom: "0.75rem" }}>
+            Cookie paste
+            <textarea
+              value={settings.cookie || ""}
+              onChange={(e) => { update({ cookie: e.target.value }); }}
+              rows={3}
+              style={{ width: "100%" }}
+              placeholder={
+                data.cookiePresent
+                  ? "Cookie present. Paste to replace."
+                  : "uid=...; pass=..."
+              }
+            />
+            <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>
+              IPTorrents uses the saved tracker cookie for authentication.
+            </div>
+          </label>
+        ) : null}
+        {isTorrentLeech ? (
           <>
-            <label style={{ display: "block", marginBottom: "0.75rem" }}>
-              Cookie paste
-              <textarea
-                value={settings.cookie || ""}
-                onChange={(e) => { update({ cookie: e.target.value }); }}
-                rows={3}
-                style={{ width: "100%" }}
-                placeholder={
-                  data.cookiePresent
-                    ? "Cookie present. Paste to replace."
-                    : "uid=...; pass=..."
-                }
-              />
-            </label>
             <label style={{ display: "block", marginBottom: "0.75rem" }}>
               Username
               <input
@@ -338,21 +345,29 @@ function HnrPluginPage({
                 style={{ width: "100%" }}
               />
             </label>
+            <p style={{ color: "var(--text-muted, #888)" }}>
+              TorrentLeech logs in through its account page and keeps the authenticated session for H&amp;R and seeding requests.
+            </p>
           </>
         ) : null}
-        <label style={{ display: "block", marginBottom: "0.75rem" }}>
-          Linked indexer ID (not the PrivateHD PID)
-          <input
-            type="number"
-            value={settings.linkedIndexerId ?? ""}
-            onChange={(e) => {
-              update({
-                linkedIndexerId: e.target.value ? Number(e.target.value) : null,
-              });
-            }}
-            style={{ width: "100%" }}
-          />
-        </label>
+        {isIpTorrents ? (
+          <label style={{ display: "block", marginBottom: "0.75rem" }}>
+            Linked indexer ID
+            <input
+              type="number"
+              value={settings.linkedIndexerId ?? ""}
+              onChange={(e) => {
+                update({
+                  linkedIndexerId: e.target.value ? Number(e.target.value) : null,
+                });
+              }}
+              style={{ width: "100%" }}
+            />
+            <div style={{ fontSize: "0.8rem", color: "var(--text-muted, #888)" }}>
+              Optional indexer used for info-hash matching during IPTorrents cleanup.
+            </div>
+          </label>
+        ) : null}
         {!isPrivateHd ? (
           <label style={{ display: "block", marginBottom: "0.75rem" }}>
             Poll interval (minutes)
@@ -456,20 +471,22 @@ function HnrPluginPage({
           </label>
         ))}
       </section>
-      <section className="card" style={{ marginBottom: "1.5rem" }}>
-        <h3>Desktop Chrome browser relay</h3>
-        <p>
-          The desktop Chrome extension is the PrivateHD acquisition path. After its one-time
-          setup, it watches authenticated PrivateHD HnR/history pages and periodically opens the
-          last HnR URL in an inactive tab every 45 minutes. It sends rendered HTML only, never
-          cookies or passwords.
-        </p>
-        <p style={{ color: "var(--text-muted, #888)" }}>
-          Relay imports are preview-only. They update the latest parsed snapshot and do not add,
-          delete, or change torrents. Use <strong>Refresh relay status</strong> after the extension
-          reports a capture, or reload this page to see the latest state.
-        </p>
-      </section>
+      {isPrivateHd ? (
+        <section className="card" style={{ marginBottom: "1.5rem" }}>
+          <h3>Desktop Chrome browser relay</h3>
+          <p>
+            The desktop Chrome extension is the PrivateHD acquisition path. After its one-time
+            setup, it watches authenticated PrivateHD HnR/history pages and periodically opens the
+            last HnR URL in an inactive tab every 15 minutes. It sends rendered HTML only, never
+            cookies or passwords.
+          </p>
+          <p style={{ color: "var(--text-muted, #888)" }}>
+            Relay imports are preview-only. They update the latest parsed snapshot and do not add,
+            delete, or change torrents. Use <strong>Refresh relay status</strong> after the extension
+            reports a capture, or reload this page to see the latest state.
+          </p>
+        </section>
+      ) : null}
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>
         {rows.length === 0 ? (
