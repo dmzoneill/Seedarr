@@ -18,7 +18,7 @@ namespace NzbDrone.Core.Automation;
 
 public class YamlScriptRunner : IScriptRunner
 {
-    private static readonly Regex VariableRegex = new(@"\$\{([^}]+)\}", RegexOptions.Compiled);
+    private static readonly Regex VariableRegex = new(@"\$\{([^}]+)\}", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly string[] EqualsOperator = ["=="];
     private static readonly string[] NotEqualsOperator = ["!="];
     private static readonly string[] GreaterThanOrEqualOperator = [">="];
