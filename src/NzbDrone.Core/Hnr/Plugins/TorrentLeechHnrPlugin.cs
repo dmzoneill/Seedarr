@@ -153,6 +153,52 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
         }
     }
 
+    public override byte[] DownloadTorrent(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace)
+    {
+        trace ??= new HnrDebugTrace();
+        if (row == null)
+        {
+            trace.Line("No TorrentLeech HnR row to download");
+            return null;
+        }
+
+        var session = EnsureSession(settings, trace);
+        if (!session.Success)
+        {
+            return null;
+        }
+
+        var downloadUrl = ResolveDetailsDownloadUrl(settings, row, trace);
+        if (string.IsNullOrWhiteSpace(downloadUrl))
+        {
+            trace.Line("TorrentLeech HnR row has no details-page download button");
+            return null;
+        }
+
+        if (!TryResolveUrl(downloadUrl, settings, out var uri, out var error))
+        {
+            trace.Line(error);
+            return null;
+        }
+
+        var bytes = GetBytes(uri.ToString(), trace, out var status);
+        if (bytes == null || bytes.Length == 0)
+        {
+            trace.Line($"TorrentLeech download returned HTTP {status} with no body");
+            return null;
+        }
+
+        if (!LooksLikeTorrentFile(bytes))
+        {
+            trace.Line("TorrentLeech download did not return a .torrent file");
+            return null;
+        }
+
+        row.DownloadUrl = downloadUrl;
+        trace.Line($"Downloaded TorrentLeech .torrent from {uri.AbsolutePath}");
+        return bytes;
+    }
+
     protected override List<HnrRow> ParseRows(string html, HnrPluginInstance settings, HnrDebugTrace trace)
     {
         if (LooksLikeLoginPage(html))
@@ -200,6 +246,7 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
 
             var detailsUrl = titleLink?.GetAttribute("href");
             var externalId = ExtractTorrentId(titleLink?.GetAttribute("id"), detailsUrl);
+            var downloadLink = row.QuerySelector("a#detailsDownloadButton[href], a[href*='/download/'], a[href$='.torrent']");
             var current = ParseSeconds(CellAt(cells, seedIndex), trace);
             var ratio = ParseRatio(VisibleText(CellAt(cells, ratioIndex)));
             var uploaded = ParseSize(VisibleText(CellAt(cells, uploadedIndex)));
@@ -209,7 +256,7 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
                 Name = name,
                 ExternalId = externalId,
                 DetailsUrl = detailsUrl,
-                DownloadUrl = BuildDownloadUrl(externalId),
+                DownloadUrl = downloadLink?.GetAttribute("href"),
                 CurrentSeedSeconds = current,
                 RequiredSeedSeconds = requiredSeconds,
                 RemainingSeedSeconds = Math.Max(0, requiredSeconds - current),
@@ -223,11 +270,6 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
         }
 
         return rows;
-    }
-
-    protected override string BuildDownloadUrl(string externalId)
-    {
-        return string.IsNullOrWhiteSpace(externalId) ? null : $"download/{externalId}/torrent.torrent";
     }
 
     protected override string GetNextPageUrl(string html, string currentUrl)
@@ -347,6 +389,44 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
         return string.IsNullOrWhiteSpace(username)
             ? url
             : url.Replace("{username}", Uri.EscapeDataString(username), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private string ResolveDetailsDownloadUrl(HnrPluginInstance settings, HnrRow row, HnrDebugTrace trace)
+    {
+        if (string.IsNullOrWhiteSpace(row.DetailsUrl))
+        {
+            return row.DownloadUrl;
+        }
+
+        if (!TryResolveUrl(row.DetailsUrl, settings, out var detailsUri, out var error))
+        {
+            trace.Line(error);
+            return null;
+        }
+
+        var html = GetHtml(detailsUri.ToString(), trace, out var status);
+        if (string.IsNullOrWhiteSpace(html) || status >= 400)
+        {
+            trace.Line($"TorrentLeech details page returned HTTP {status}");
+            return null;
+        }
+
+        var document = HtmlParser.ParseDocument(html);
+        var link = document.QuerySelector("#detailsDownloadButton[href], a[href*='/download/'][href$='.torrent']");
+        return link?.GetAttribute("href") ?? row.DownloadUrl;
+    }
+
+    private static bool LooksLikeTorrentFile(byte[] bytes)
+    {
+        if (bytes == null || bytes.Length < 3 || bytes[0] != (byte)'d')
+        {
+            return false;
+        }
+
+        var previewLength = Math.Min(bytes.Length, 4096);
+        var preview = System.Text.Encoding.ASCII.GetString(bytes, 0, previewLength);
+        return preview.Contains("4:info", StringComparison.Ordinal) ||
+               preview.Contains("8:announce", StringComparison.Ordinal);
     }
 
     private static bool LooksLikeLoginPage(string html)
