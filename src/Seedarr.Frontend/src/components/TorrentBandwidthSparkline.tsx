@@ -184,8 +184,7 @@ function drawStackedArea(
   points.forEach((point) => {
     context.lineTo(point.x, point[topKey]);
   });
-  for (let index = points.length - 1; index >= 0; index -= 1) {
-    const point = points[index];
+  for (const point of points.slice().reverse()) {
     context.lineTo(point.x, baseKey ? point[baseKey] : bottom);
   }
   context.closePath();
