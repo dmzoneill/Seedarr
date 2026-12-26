@@ -484,7 +484,7 @@ public class IpTorrentsHnrPluginTest
     [Test]
     public void registry_includes_iptorrents_plugin()
     {
-        var registry = new HnrPluginRegistry(new IHnrPlugin[] { new BtnHnrPlugin(), new IpTorrentsHnrPlugin() });
+        var registry = new HnrPluginRegistry(new IHnrPlugin[] { new IpTorrentsHnrPlugin() });
         Assert.That(registry.Get("iptorrents"), Is.Not.Null);
         Assert.That(registry.FindByHost("ssl.empirehost.me").Id, Is.EqualTo("iptorrents"));
         Assert.That(registry.FindByHost("routing.bgp.technology").Id, Is.EqualTo("iptorrents"));

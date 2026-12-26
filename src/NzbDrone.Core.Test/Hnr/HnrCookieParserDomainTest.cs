@@ -8,8 +8,8 @@ namespace NzbDrone.Core.Test.Hnr;
 [TestFixture]
 public class HnrCookieParserDomainTest
 {
-    [TestCase("broadcasthe.net", "broadcasthe.net")]
-    [TestCase(".broadcasthe.net", "broadcasthe.net")]
+    [TestCase("iptorrents.com", "iptorrents.com")]
+    [TestCase(".iptorrents.com", "iptorrents.com")]
     public void parse_uses_host_as_domain_without_leading_dot(string host, string expectedDomain)
     {
         var cookies = HnrCookieParser.Parse("uid=123; pass=secret", host);
@@ -22,7 +22,7 @@ public class HnrCookieParserDomainTest
     public void apply_adds_cookies_for_request_host()
     {
         var container = new CookieContainer();
-        var uri = new Uri("https://broadcasthe.net/hnr.php");
+        var uri = new Uri("https://www.iptorrents.com/seeding_required.php");
         HnrCookieParser.Apply(container, "uid=123; path=/", uri);
         var cookies = container.GetCookies(uri);
         Assert.That(cookies.Count, Is.EqualTo(1));

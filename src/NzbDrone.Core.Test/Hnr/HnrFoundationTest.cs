@@ -67,13 +67,13 @@ public class HnrHostMatcherTest
     [Test]
     public void matches_announce_url_host()
     {
-        Assert.That(HnrHostMatcher.Matches("https://tracker.broadcasthe.net/announce", new[] { "broadcasthe.net" }), Is.True);
+        Assert.That(HnrHostMatcher.Matches("https://tracker.iptorrents.com/announce", new[] { "iptorrents.com" }), Is.True);
     }
 
     [Test]
     public void rejects_unrelated_host()
     {
-        Assert.That(HnrHostMatcher.Matches("https://example.com/announce", new[] { "broadcasthe.net" }), Is.False);
+        Assert.That(HnrHostMatcher.Matches("https://example.com/announce", new[] { "iptorrents.com" }), Is.False);
     }
 }
 
@@ -145,7 +145,7 @@ public class HnrMatcherTest
     public void matches_infohash_first()
     {
         var torrents = new List<Torrent> { new() { Id = 7, InfoHash = "ABC", Name = "Other" } };
-        var result = _subject.Match(new HnrRow { InfoHash = "abc", Name = "Other" }, "btn", torrents, Array.Empty<HnrObligation>());
+        var result = _subject.Match(new HnrRow { InfoHash = "abc", Name = "Other" }, "iptorrents", torrents, Array.Empty<HnrObligation>());
         Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.InfoHash));
         Assert.That(result.Torrent.Id, Is.EqualTo(7));
     }
@@ -162,7 +162,7 @@ public class HnrMatcherTest
     [Test]
     public void missing_row_does_not_match()
     {
-        var result = _subject.Match(new HnrRow { Name = "Missing", ExternalId = "99" }, "btn", new List<Torrent>(), Array.Empty<HnrObligation>());
+        var result = _subject.Match(new HnrRow { Name = "Missing", ExternalId = "99" }, "iptorrents", new List<Torrent>(), Array.Empty<HnrObligation>());
         Assert.That(result.Kind, Is.EqualTo(HnrMatchKind.None));
     }
 
@@ -307,7 +307,7 @@ public class HnrCookieParserTest
     [Test]
     public void parses_document_cookie_pairs()
     {
-        var cookies = HnrCookieParser.Parse("uid=123; pass=secret; path=/", "broadcasthe.net");
+        var cookies = HnrCookieParser.Parse("uid=123; pass=secret; path=/", "iptorrents.com");
         Assert.That(cookies.Count, Is.EqualTo(2));
         Assert.That(cookies[0].Name, Is.EqualTo("uid"));
         Assert.That(cookies[1].Name, Is.EqualTo("pass"));
@@ -795,9 +795,8 @@ public class HnrSecretMaskerTest
 public class HnrSiteUrlTest
 {
     [Test]
-    public void btn_and_ipt_expose_site_origins()
+    public void iptorrents_exposes_site_origin()
     {
-        Assert.That(new BtnHnrPlugin().SiteUrl, Is.EqualTo("https://broadcasthe.net"));
         Assert.That(new IpTorrentsHnrPlugin().SiteUrl, Is.EqualTo("https://www.iptorrents.com"));
         Assert.That(HnrSiteUrl.FaviconApiPath("iptorrents"), Is.EqualTo("/api/v1/hnr/plugins/iptorrents/favicon"));
     }
