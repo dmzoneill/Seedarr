@@ -39,6 +39,11 @@ public class TorrentLeechHnrPluginTest
         {
             return GetNextPageUrl(html, currentUrl);
         }
+
+        public HnrLoginForm LoginForm(HnrPluginInstance settings = null)
+        {
+            return GetLoginForm(settings ?? new HnrPluginInstance());
+        }
     }
 
     [Test]
@@ -68,5 +73,15 @@ public class TorrentLeechHnrPluginTest
         Assert.That(plugin.MatchesHost("https://example.com/announce"), Is.False);
         Assert.That(new ExposedPlugin().NextPage(Fixture, "https://www.torrentleech.org/profile"),
             Is.EqualTo("https://www.torrentleech.org/profile?page=2"));
+    }
+
+    [Test]
+    public void uses_torrentleech_username_password_login_form()
+    {
+        var form = new ExposedPlugin().LoginForm();
+
+        Assert.That(form.Url, Is.EqualTo("https://www.torrentleech.org/user/account/login/"));
+        Assert.That(form.UsernameField, Is.EqualTo("username"));
+        Assert.That(form.PasswordField, Is.EqualTo("password"));
     }
 }

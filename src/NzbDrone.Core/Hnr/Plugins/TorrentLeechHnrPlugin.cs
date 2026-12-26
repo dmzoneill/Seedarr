@@ -41,6 +41,16 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
     protected override string DefaultPageDescription =>
         "TorrentLeech profile or H&R page. Cookie authentication is recommended.";
 
+    protected override HnrLoginForm GetLoginForm(HnrPluginInstance settings)
+    {
+        return new HnrLoginForm
+        {
+            Url = "https://www.torrentleech.org/user/account/login/",
+            UsernameField = "username",
+            PasswordField = "password"
+        };
+    }
+
     protected override string DefaultHnrPath => DefaultHnrUrl;
 
     protected override string RequiredHoursDescription =>
