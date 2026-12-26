@@ -30,6 +30,7 @@ import {
   setStoredIdleTimeout,
   TIMEOUT_OPTIONS,
 } from "../../hooks/useIdleTimer";
+import { ownValue } from "../../utils/ownValue";
 
 const PROVIDER_TEMPLATES: Record<
   string,
@@ -403,7 +404,7 @@ export function SecurityTab() {
 
   const handleOpenAdd = (templateKey = "authentik") => {
     const template =
-      PROVIDER_TEMPLATES[templateKey] || PROVIDER_TEMPLATES.authentik;
+      ownValue(PROVIDER_TEMPLATES, templateKey) || PROVIDER_TEMPLATES.authentik;
     setEditingProvider({
       ...template,
       isEnabled: true,
