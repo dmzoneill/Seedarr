@@ -4,7 +4,7 @@ const discoveryMessage = 'seedarr-discover-capture-page'
 const triggerMessage = 'seedarr-trigger-capture-v031'
 const privateHdHosts = new Set(['privatehd.to', 'www.privatehd.to'])
 const captureAlarm = 'seedarr-periodic-capture'
-const capturePeriodMinutes = 45
+const capturePeriodMinutes = 15
 const temporaryTabKey = 'scheduledTabId'
 const temporaryTabTimeoutMinutes = 2
 

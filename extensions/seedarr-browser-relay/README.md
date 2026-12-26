@@ -13,7 +13,7 @@ The extension does not read cookies, local storage, passwords, browser history, 
 
 ## Automatic intermittent capture
 
-After discovery, the service worker remembers the capture URLs and schedules a Chrome alarm every 45 minutes. Each alarm queues the discovered URLs and opens them one at a time in inactive temporary tabs (`active: false`), allowing the existing content script to wait for rendered HTML and relay it. The payload includes `pageType: hnr` for HnR/history and `pageType: active` for active/seeding pages. Each temporary tab is closed after relay or after a two-minute timeout. If PrivateHD presents a login or security challenge, complete it manually in Chrome. The extension never exports cookies, bypasses challenges, or automates login.
+After discovery, the service worker remembers the capture URLs and schedules a Chrome alarm every 15 minutes. Each alarm queues the discovered URLs and opens them one at a time in inactive temporary tabs (`active: false`), allowing the existing content script to wait for rendered HTML and relay it. The payload includes `pageType: hnr` for HnR/history and `pageType: active` for active/seeding pages. Each temporary tab is closed after relay or after a two-minute timeout. If PrivateHD presents a login or security challenge, complete it manually in Chrome. The extension never exports cookies, bypasses challenges, or automates login.
 
 The scheduled flow starts after Seedarr has been configured and an authenticated PrivateHD page exposes the account profile or HnR URL. No popup interaction is needed after setup.
 
@@ -22,7 +22,7 @@ The scheduled flow starts after Seedarr has been configured and an authenticated
 1. Open `chrome://extensions`.
 2. Enable **Developer mode**.
 3. Select **Load unpacked** and choose this directory.
-4. If the extension was already loaded, click **Reload** on its card so Chrome loads version 0.4.1.
+4. If the extension was already loaded, click **Reload** on its card so Chrome loads version 0.4.2.
 5. Configure the Seedarr URL in the extension popup once.
 
 The extension requests access only to the configured Seedarr origin. PrivateHD pages are detected by the content script's adapter. Additional sites can implement the same adapter shape and generic typed payload without changing the relay transport.
