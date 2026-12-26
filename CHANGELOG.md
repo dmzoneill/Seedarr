@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.76](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.76) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in ImportTools settings toggle (#1549)
+
 ## [v3.0.75](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.75) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
