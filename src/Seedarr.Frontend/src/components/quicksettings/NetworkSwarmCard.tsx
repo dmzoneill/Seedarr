@@ -5,6 +5,7 @@ import {
   useSaveBitTorrentConfig,
   useNetworkStatus,
 } from "../../api/hooks";
+import { ownValue } from "../../utils/ownValue";
 
 export function NetworkSwarmCard() {
   const { data: networkConfig, isLoading: isNetworkLoading } =
@@ -52,7 +53,7 @@ export function NetworkSwarmCard() {
     if (!bitTorrentConfig) return;
     saveBitTorrentConfig.mutate({
       ...bitTorrentConfig,
-      [flag]: !bitTorrentConfig[flag],
+      [flag]: !ownValue({ ...bitTorrentConfig }, flag),
     });
   };
 
