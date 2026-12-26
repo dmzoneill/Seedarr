@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.62](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.62) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in SemVersion (SonarCSharp S6444) (#1531)
+
 ## [v3.0.61](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.61) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
