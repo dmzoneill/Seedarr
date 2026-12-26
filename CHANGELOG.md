@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.68](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.68) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeout in TrackerBoostService (SonarCSharp S6444) (#1541)
+- Codacy: add regex match timeout in InstallUpdateService (SonarCSharp S6444) (#1540)
+
 ## [v3.0.67](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.67) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
