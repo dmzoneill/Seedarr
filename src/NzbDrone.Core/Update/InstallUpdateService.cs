@@ -447,7 +447,7 @@ public class InstallUpdateService : IInstallUpdateService
             {
                 if (line.Contains(packageFileName, StringComparison.OrdinalIgnoreCase))
                 {
-                    var match = Regex.Match(line, @"\b[a-fA-F0-9]{64}\b");
+                    var match = Regex.Match(line, @"\b[a-fA-F0-9]{64}\b", RegexOptions.None, TimeSpan.FromSeconds(1));
                     if (match.Success)
                     {
                         return match.Value.ToLowerInvariant();
