@@ -35,6 +35,7 @@ import {
   torrentIdFromSignalRPayload,
   torrentPatchFromSignalRPayload,
 } from "../utils/torrentSignalRCache";
+import { ownValue } from "../utils/ownValue";
 import {
   createRecentKeyGate,
   uniqueSignalRListenerEvents,
@@ -331,7 +332,7 @@ export default function SignalRProvider({
     for (const event of uniqueSignalRListenerEvents(
       Object.keys(EVENT_INVALIDATION_MAP),
     )) {
-      const queryKeys = EVENT_INVALIDATION_MAP[event];
+      const queryKeys = ownValue(EVENT_INVALIDATION_MAP, event);
       if (!queryKeys) continue;
       const handler = (data?: unknown) => {
         if (isTorrentUpdatedEvent(event)) {
