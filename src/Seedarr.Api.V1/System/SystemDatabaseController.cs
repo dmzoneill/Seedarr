@@ -24,7 +24,8 @@ public class SystemDatabaseController : Controller
 {
     private static readonly Regex WritePattern = new(
         @"^\s*(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|VACUUM|ATTACH|DETACH|REINDEX)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        RegexOptions.IgnoreCase | RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
     private static readonly char[] SqlTokenizerSeparators = { ' ', '\t', '\r', '\n', '(', ')', ';' };
 
     private readonly IMainDatabase _mainDatabase;
@@ -719,7 +720,7 @@ public class SystemDatabaseController : Controller
 
     private static string CleanEntityName(string name)
     {
-        return Regex.Replace(name, @"[^a-zA-Z0-9_]", "_");
+        return Regex.Replace(name, @"[^a-zA-Z0-9_]", "_", RegexOptions.None, TimeSpan.FromSeconds(1));
     }
 
     private static string CleanType(string type)
@@ -754,8 +755,8 @@ public class SystemDatabaseController : Controller
             return string.Empty;
         }
 
-        var withoutBlockComments = Regex.Replace(sql, @"/\*.*?\*/", " ", RegexOptions.Singleline);
-        var withoutLineComments = Regex.Replace(withoutBlockComments, @"--.*?(\r?\n|$)", " ");
+        var withoutBlockComments = Regex.Replace(sql, @"/\*.*?\*/", " ", RegexOptions.Singleline, TimeSpan.FromSeconds(1));
+        var withoutLineComments = Regex.Replace(withoutBlockComments, @"--.*?(\r?\n|$)", " ", RegexOptions.None, TimeSpan.FromSeconds(1));
         return withoutLineComments.Trim();
     }
 
