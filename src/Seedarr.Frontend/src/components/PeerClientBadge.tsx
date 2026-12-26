@@ -1,3 +1,4 @@
+import { ownValue } from "../utils/ownValue";
 interface PeerClientBadgeProps {
   client: string;
   flags?: string;
@@ -66,7 +67,7 @@ export function parsePeerClient(clientStr: string): ClientMeta {
   if (azMatch) {
     const code = azMatch[1];
     const verRaw = azMatch[2];
-    const clientInfo = AZUREUS_CLIENTS[code] || {
+    const clientInfo = ownValue(AZUREUS_CLIENTS, code) || {
       name: `Client (${code})`,
       badgeClass: "badge-secondary",
       icon: "👤",
