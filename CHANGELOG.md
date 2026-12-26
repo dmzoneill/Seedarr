@@ -6,6 +6,122 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.74](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.74) - 2026-12-26
+
+### ✨ Features
+- feat(hnr): parse TorrentLeech hnr and seeding pages
+- feat(hnr): add TorrentLeech credential login
+- feat(extension): schedule relay captures every 15 minutes
+- feat(relay): capture pluggable active tracker pages
+- feat(hnr): import typed browser relay snapshots
+- feat(extension): relay pluggable active page captures
+- Add scheduled PrivateHD HnR browser relay
+- feat(extension): capture PrivateHD HnR pages automatically
+- feat(extension): auto relay PrivateHD HnR pages
+- feat(relay): automate url-only browser capture
+- feat(hnr): allow development relay claims without code
+- feat(hnr): add secure desktop browser relay
+- feat(hnr): use Botasaurus for manual PrivateHD login
+- feat(hnr): clarify PrivateHD settings
+- feat(hnr): add embedded browser sessions
+- Add in-process CDP browser session provider
+- Add HnR browser login session UI contract
+- feat: add optional Chromium container runtime
+- feat(hnr): support PrivateHD PID bearer auth
+- feat(hnr): parse PrivateHD history H&R HTML
+- feat(ui): show bandwidth graph behind torrent names
+- feat(ui): show torrent priority arrows
+- feat: add state-specific perpetual statuses
+- feat: label perpetual torrents distinctly
+- feat: show infinity for perpetual progress
+- feat: open download simulation details inline
+- feat: add download simulation frontend controls
+- feat: support perpetual simulated downloads
+- feat(frontend): add torrent activity graph column
+- feat(frontend): add shared torrent bandwidth sparkline
+- feat(frontend): add torrent grid bandwidth overlay
+- feat(hnr): add PrivateHD reseed plugin
+- feat(hnr): add TorrentLeech and FileList plugins
+
+### 🐛 Bug Fixes
+- fix(hnr): save credentials before direct test
+- fix(hnr): resolve TorrentLeech detail downloads
+- fix(relay): stop storage-triggered capture loop
+- fix(relay): omit cookies and prevent isolated duplicates
+- fix(relay): prevent repeated capture triggers
+- fix(relay): reinject current capture script on refresh
+- fix(relay): discover PrivateHD HnR pages automatically
+- fix(hnr): distinguish desktop relay from direct HTTP
+- fix(extension): support PrivateHD HnR route variants
+- fix(relay): allow extension claim without origin csrf
+- fix(hnr): remove unused desktop relay settings
+- fix(hnr): send atomic remote browser clicks
+- fix(hnr): resume login after manual challenge
+- fix(hnr): normalize bridge input field casing
+- fix(hnr): propagate browser mouse press and release
+- fix(hnr): use Botasaurus screenshot signature
+- fix(hnr): own Xvfb and recover stale browser profile
+- fix(hnr): wait for Botasaurus Chrome readiness
+- fix(hnr): stabilize Botasaurus Xvfb startup
+- fix(container): use resolute audio package
+- fix(browser): preserve graphics in headful chromium
+- fix(hnr): stabilize embedded browser sessions
+- fix(hnr): support headful Chromium CAPTCHA sessions
+- fix(hnr): correct embedded browser clicks
+- fix(hnr): relay embedded browser scrolling
+- fix(hnr): bundle runnable Chrome binary
+- fix(hnr): detect packaged Chromium executable
+- fix(ui): simplify torrent download menu label
+- fix: disable uploads during perpetual downloads
+- fix: show active perpetual downloads
+- fix: preserve force completion through rechecks
+- fix: start perpetual downloads from zero progress
+- fix: support explicit upload simulation overrides
+- fix: keep torrent simulation fields fixture-compatible
+- fix(frontend): preserve torrent chart history across scroll
+- fix(build): update YamlDotNet past audited vulnerability
+- fix(media): validate Arr lookup result titles
+- fix(hnr): satisfy parser analyzer
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in Tags usage counts (#1547)
+- ui(hnr): scope tracker settings by plugin
+- docs(hnr): describe TorrentLeech credential login
+- refactor(hnr): remove unrequested BTN plugin
+- Remove unused FileList HNR plugin
+- debug(relay): expose browser capture diagnostics
+- docs(relay): explain automatic HnR discovery
+- chore(relay): bump extension version
+- ui(hnr): hide stale PrivateHD direct status
+- ui(hnr): simplify PrivateHD relay controls
+- ui(hnr): clarify PrivateHD relay settings
+- Reject cookies on browser relay endpoints
+- Revert "fix(hnr): remove unused desktop relay settings"
+- Revert "feat(hnr): use Botasaurus for manual PrivateHD login"
+- Revert "fix(container): use resolute audio package"
+- Revert "fix(hnr): stabilize Botasaurus Xvfb startup"
+- Revert "fix(hnr): wait for Botasaurus Chrome readiness"
+- Revert "fix(hnr): own Xvfb and recover stale browser profile"
+- Revert "fix(hnr): use Botasaurus screenshot signature"
+- Revert "fix(hnr): propagate browser mouse press and release"
+- Revert "fix(hnr): normalize bridge input field casing"
+- Revert "fix(hnr): resume login after manual challenge"
+- Revert "fix(hnr): send atomic remote browser clicks"
+- Remove embedded HnR browser runtime
+- Harden HnR settings extra access
+- Harden CDP session transport and profile
+- Clarify unavailable browser relay provider
+- style(ui): soften name bandwidth graph
+- test: persist force-completed perpetual torrents across restart
+- test: cover download simulation controls
+- Compact torrent queue after deletion
+- Show torrent and HNR counts in navigation
+- test: cover torrent sparkline FIFO positions
+- test(frontend): include sparkline coverage in test scripts
+- test: cover torrent bandwidth sparkline telemetry
+- perf(frontend): stop sparkline animation on stale telemetry
+- docs: add bandwidth visualization demo
+
 ## [v3.0.73](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.73) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
