@@ -12,11 +12,13 @@ public class MediaFilterService : IMediaFilterService
 
     private static readonly Regex SampleWordRegex = new(
         @"(?i)(?:^|[._\-\s\[\(])sample(?:[._\-\s\]\)]|$)",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly Regex SamplePathRegex = new(
         @"(?i)(?:^|[\\/])samples?(?:[\\/]|$)",
-        RegexOptions.Compiled);
+        RegexOptions.Compiled,
+        TimeSpan.FromSeconds(1));
 
     private static readonly HashSet<string> ClutterExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
