@@ -740,7 +740,7 @@ public class TrackerBoostService : ITrackerBoostService, IHandle<TorrentDeletedE
         foreach (var segment in pathSegments)
         {
             if (segment.Length >= 16 && segment.Length <= 64 &&
-                Regex.IsMatch(segment, "^[a-zA-Z0-9_-]+$") &&
+                Regex.IsMatch(segment, "^[a-zA-Z0-9_-]+$", RegexOptions.None, TimeSpan.FromSeconds(1)) &&
                 !segment.Equals("announce", StringComparison.OrdinalIgnoreCase) &&
                 !segment.Equals("scrape", StringComparison.OrdinalIgnoreCase))
             {
