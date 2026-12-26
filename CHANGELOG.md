@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.65](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.65) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeout in TriggerEvaluator (SonarCSharp S6444) (#1537)
+
 ## [v3.0.64](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.64) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
