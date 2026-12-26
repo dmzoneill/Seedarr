@@ -150,27 +150,43 @@ function HnrPluginPage({
   };
 
   const handleTest = () => {
-    setActionStatus("Testing direct HTTP...");
-    test.mutate(undefined, {
-      onSuccess: (result) => {
-        setPoll(result);
-        setActionStatus(summarizePoll("Direct HTTP test", result));
+    setActionStatus("Saving settings before testing...");
+    save.mutate(settings, {
+      onSuccess: () => {
+        setActionStatus("Testing direct HTTP...");
+        test.mutate(undefined, {
+          onSuccess: (result) => {
+            setPoll(result);
+            setActionStatus(summarizePoll("Direct HTTP test", result));
+          },
+          onError: (error) => {
+            setActionStatus(`Direct HTTP test failed: ${error instanceof Error ? error.message : "unknown error"}`);
+          },
+        });
       },
       onError: (error) => {
-        setActionStatus(`Direct HTTP test failed: ${error instanceof Error ? error.message : "unknown error"}`);
+        setActionStatus(`Could not save settings for test: ${error instanceof Error ? error.message : "unknown error"}`);
       },
     });
   };
 
   const handleRefresh = () => {
-    setActionStatus("Refreshing direct HTTP...");
-    refresh.mutate(undefined, {
-      onSuccess: (result) => {
-        setPoll(result);
-        setActionStatus(summarizePoll("Direct HTTP refresh", result));
+    setActionStatus("Saving settings before refresh...");
+    save.mutate(settings, {
+      onSuccess: () => {
+        setActionStatus("Refreshing direct HTTP...");
+        refresh.mutate(undefined, {
+          onSuccess: (result) => {
+            setPoll(result);
+            setActionStatus(summarizePoll("Direct HTTP refresh", result));
+          },
+          onError: (error) => {
+            setActionStatus(`Direct HTTP refresh failed: ${error instanceof Error ? error.message : "unknown error"}`);
+          },
+        });
       },
       onError: (error) => {
-        setActionStatus(`Direct HTTP refresh failed: ${error instanceof Error ? error.message : "unknown error"}`);
+        setActionStatus(`Could not save settings for refresh: ${error instanceof Error ? error.message : "unknown error"}`);
       },
     });
   };
@@ -235,17 +251,17 @@ function HnrPluginPage({
                 type="button"
                 className="btn btn-secondary"
                 onClick={handleTest}
-                disabled={test.isPending}
+                disabled={test.isPending || save.isPending}
               >
-                {test.isPending ? "Testing..." : "Test"}
+                {save.isPending ? "Saving..." : test.isPending ? "Testing..." : "Test"}
               </button>
               <button
                 type="button"
                 className="btn btn-secondary"
                 onClick={handleRefresh}
-                disabled={refresh.isPending}
+                disabled={refresh.isPending || save.isPending}
               >
-                {refresh.isPending ? "Refreshing..." : "Refresh now"}
+                {save.isPending ? "Saving..." : refresh.isPending ? "Refreshing..." : "Refresh now"}
               </button>
             </>
           ) : (
