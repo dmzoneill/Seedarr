@@ -28,6 +28,33 @@ public class TorrentLeechHnrPluginTest
         </html>
         """;
 
+    private const string EmptyHnrFixture = """
+        <div class="navbar navbar-default tl loggedin"></div>
+        <span>You currently have 0 HnR torrents.</span>
+        <table id="harsTable">
+          <thead><tr><th>Torrent</th><th>Downloaded</th><th>Uploaded</th><th>Ratio</th><th>Seeding Time</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        """;
+
+    private const string SeedingFixture = """
+        <div class="navbar navbar-default tl loggedin"></div>
+        <table id="profile-seedingTable">
+          <thead>
+            <tr><th>Name</th><th>Size</th><th>Sna</th><th>Dld</th><th>Uld</th><th>Rto</th><th>Ann</th><th>Co</th><th>Act.</th><th>S.T.</th><th>HnR</th><th>Cl.</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td data-sort="Example.Movie.2026"><a id="12345" class="torrent_name" href="/torrent/12345">Example.Movie.2026<span class="labelfreeleech">FL</span></a></td>
+              <td data-sort="1000">1 KB</td><td>1</td><td title="Downloaded">1 KB</td><td title="Uploaded">2 KB</td>
+              <td title="Ratio">2.00</td><td>1</td><td>1</td><td title="Active">Yes</td>
+              <td data-sort="864000" title="Seeding Time">10 days, 0 hrs, 0 mins, 0 secs</td>
+              <td title="Contained in HitnRUn list">No</td><td>client</td>
+            </tr>
+          </tbody>
+        </table>
+        """;
+
     private sealed class ExposedPlugin : TorrentLeechHnrPlugin
     {
         public List<HnrRow> Parse(string html, HnrPluginInstance settings = null, HnrDebugTrace trace = null)
@@ -43,6 +70,11 @@ public class TorrentLeechHnrPluginTest
         public HnrLoginForm LoginForm(HnrPluginInstance settings = null)
         {
             return GetLoginForm(settings ?? new HnrPluginInstance());
+        }
+
+        public static List<HnrCleanupRow> ParseSeeding(string html, HnrPluginInstance settings = null, HnrDebugTrace trace = null)
+        {
+            return ParseSeedingRows(html, settings ?? new HnrPluginInstance(), trace ?? new HnrDebugTrace());
         }
     }
 
@@ -83,5 +115,27 @@ public class TorrentLeechHnrPluginTest
         Assert.That(form.Url, Is.EqualTo("https://www.torrentleech.org/user/account/login/"));
         Assert.That(form.UsernameField, Is.EqualTo("username"));
         Assert.That(form.PasswordField, Is.EqualTo("password"));
+    }
+
+    [Test]
+    public void parses_empty_hnr_page_using_the_tracker_table_contract()
+    {
+        var rows = new ExposedPlugin().Parse(EmptyHnrFixture);
+
+        Assert.That(rows, Is.Empty);
+    }
+
+    [Test]
+    public void parses_seeding_rows_for_cleanup_matching()
+    {
+        var rows = ExposedPlugin.ParseSeeding(SeedingFixture);
+
+        Assert.That(rows, Has.Count.EqualTo(1));
+        Assert.That(rows[0].ExternalId, Is.EqualTo("12345"));
+        Assert.That(rows[0].Name, Is.EqualTo("Example.Movie.2026"));
+        Assert.That(rows[0].CurrentSeedSeconds, Is.EqualTo(864000));
+        Assert.That(rows[0].RatioCurrent, Is.EqualTo(2.0).Within(0.001));
+        Assert.That(rows[0].RequirementMet, Is.True);
+        Assert.That(rows[0].Status, Is.EqualTo("No"));
     }
 }
