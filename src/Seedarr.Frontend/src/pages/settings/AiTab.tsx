@@ -9,6 +9,7 @@ import {
 } from "../../api/hooks";
 import { useToast } from "../../context/ToastContext";
 import { SectionCard, SaveBar } from "./shared";
+import { ownValue } from "../../utils/ownValue";
 import {
   BotIcon,
   RefreshIcon,
@@ -70,7 +71,11 @@ export function AiTab() {
       "enableNaturalSearch",
       "enableSwarmDiagnostics",
     ];
-    return keys.some((k) => (config[k] ?? "") !== (formData[k] ?? ""));
+    return keys.some(
+      (k) =>
+        (ownValue({ ...config }, k) ?? "") !==
+        (ownValue({ ...formData }, k) ?? ""),
+    );
   }, [config, formData]);
 
   const handleSave = () => {
