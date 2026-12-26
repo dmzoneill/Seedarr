@@ -39,7 +39,7 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
     protected override double DefaultRequiredRatio => DefaultRequiredRatioValue;
 
     protected override string DefaultPageDescription =>
-        "TorrentLeech profile or H&R page. Cookie authentication is recommended.";
+        "TorrentLeech profile or H&R page. Username/password login or a saved cookie is supported.";
 
     protected override HnrLoginForm GetLoginForm(HnrPluginInstance settings)
     {
