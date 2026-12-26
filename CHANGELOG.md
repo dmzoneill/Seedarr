@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.64](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.64) - 2026-12-26
+
+### 🔧 Maintenance & Improvements
+- Codacy: add regex match timeouts in MediaEnrichmentService (SonarCSharp S6444) (#1536)
+- Codacy: add regex match timeouts in MediaFilterService (SonarCSharp S6444) (#1535)
+- Codacy: add regex match timeouts in ConfigFileProvider (SonarCSharp S6444) (#1534)
+- Codacy: add regex match timeouts in SystemDatabaseController (SonarCSharp S6444) (#1533)
+
 ## [v3.0.63](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.63) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
