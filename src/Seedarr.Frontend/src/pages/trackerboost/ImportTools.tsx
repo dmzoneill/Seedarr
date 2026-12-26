@@ -12,6 +12,7 @@ import {
 } from "../../api/hooks";
 import { useToast } from "../../context/ToastContext";
 import type { TrackerBoostSettings } from "../../api/types";
+import { ownValue } from "../../utils/ownValue";
 
 export interface ImportToolsProps {
   showModal?: boolean;
@@ -211,7 +212,7 @@ export function ImportTools({ showModal, onCloseModal }: ImportToolsProps) {
 
   const handleToggleSetting = (key: keyof TrackerBoostSettings) => {
     if (!settings) return;
-    const updated = { ...settings, [key]: !settings[key] };
+    const updated = { ...settings, [key]: !ownValue({ ...settings }, key) };
     updateSettings.mutate(updated, {
       onSuccess: () => {
         showToast(
