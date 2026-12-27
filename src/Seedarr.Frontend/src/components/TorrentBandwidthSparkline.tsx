@@ -112,7 +112,7 @@ function drawTarget(target: RenderTarget, timestamp: number): void {
     const download = animatedValue(sample.download, index, timestamp);
     const total = download + animatedValue(sample.upload, index, timestamp);
     return {
-      x: xPositions[index] ?? right,
+      x: xPositions.find((_, positionIndex) => positionIndex === index) ?? right,
       downloadY: bottom - (download / maxSpeed) * chartHeight,
       totalY: bottom - (total / maxSpeed) * chartHeight,
     };
