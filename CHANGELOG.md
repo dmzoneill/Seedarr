@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.82](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.82) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in sparkline reverse loop (#1555)
+
 ## [v3.0.81](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.81) - 2026-12-26
 
 ### 🔧 Maintenance & Improvements
