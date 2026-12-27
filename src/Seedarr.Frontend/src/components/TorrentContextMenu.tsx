@@ -497,7 +497,7 @@ function TorrentContextMenu({
                 <button
                   className="context-menu-item"
                   onClick={() => {
-                    void navigate("/peermap");
+                    navigate("/peermap");
                     onClose();
                   }}
                 >
