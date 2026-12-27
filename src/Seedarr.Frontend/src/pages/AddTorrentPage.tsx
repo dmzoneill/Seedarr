@@ -93,7 +93,7 @@ export function AddTorrentPage() {
       >
         <AddTorrentForm
           isModal={false}
-          onSuccess={() => { void navigate("/torrents"); }}
+          onSuccess={() => { navigate("/torrents"); }}
         />
       </div>
     </div>
