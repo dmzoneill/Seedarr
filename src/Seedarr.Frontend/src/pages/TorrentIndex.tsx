@@ -658,7 +658,7 @@ function TorrentIndex() {
         onViewModeChange={handleViewMode}
         onAddTorrent={() => { setShowAddModal(true); }}
         onImportPackage={() => { setShowImportPackageModal(true); }}
-        onSearchIndexers={() => { void navigate("/settings/indexers"); }}
+        onSearchIndexers={() => { navigate("/settings/indexers"); }}
         onStartAll={() => { startAll.mutate(); }}
         onStopAll={() => { stopAll.mutate(); }}
         selectedCount={selectedIds.size}
