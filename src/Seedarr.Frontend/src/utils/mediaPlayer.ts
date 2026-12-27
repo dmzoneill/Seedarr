@@ -201,10 +201,11 @@ export function setSubtitleTrackActive(
 
   const isOff = activeTrackId === "off" || activeTrackId === null;
 
-  for (let i = 0; i < textTracks.length; i++) {
-    const track = textTracks[i];
+  let i = 0;
+  for (const track of textTracks) {
     if (isOff) {
       track.mode = "disabled";
+      i++;
       continue;
     }
 
@@ -230,6 +231,7 @@ export function setSubtitleTrackActive(
     }
 
     track.mode = matched ? "showing" : "disabled";
+    i++;
   }
 }
 
