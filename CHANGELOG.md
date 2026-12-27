@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.99](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.99) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid unsafe IPv4 regex in TrackerFavicon (#1574)
+
 ## [v3.0.98](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.98) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
