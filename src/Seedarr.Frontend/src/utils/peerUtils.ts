@@ -1,3 +1,4 @@
+import { ownValue } from "./ownValue";
 export interface PeerFlagInfo {
   flag: string;
   label: string;
@@ -78,7 +79,7 @@ export function parsePeerFlags(
   const result: PeerFlagInfo[] = [];
   for (const char of trimmed) {
     if (!char.trim()) continue;
-    const mapped = PEER_FLAGS_MAP[char];
+    const mapped = ownValue(PEER_FLAGS_MAP, char);
     if (mapped) {
       result.push({
         flag: char,
