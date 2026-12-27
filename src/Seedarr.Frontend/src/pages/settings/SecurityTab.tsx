@@ -849,7 +849,7 @@ export function SecurityTab() {
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => { void navigate("/system/api"); }}
+              onClick={() => { navigate("/system/api"); }}
               style={{ marginBottom: "0.25rem", whiteSpace: "nowrap" }}
             >
               📖 API Docs
