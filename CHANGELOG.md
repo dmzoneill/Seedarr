@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.97](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.97) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid confusing void expression in SecurityTab API docs navigation (#1572)
+
 ## [v3.0.96](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.96) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
