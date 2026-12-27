@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.87](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.87) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in subtitle text track loop (#1560)
+
 ## [v3.0.86](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.86) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
