@@ -978,7 +978,7 @@ function PeerMap() {
                   marginTop: "0.5rem",
                   borderRadius: "6px",
                 }}
-                onClick={() => { void navigate("/torrents"); }}
+                onClick={() => { navigate("/torrents"); }}
               >
                 Open in Torrents View →
               </button>
