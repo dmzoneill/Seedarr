@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.101](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.101) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid unsafe path regexes in sanitizeErrorMessage (#1576)
+
 ## [v3.0.100](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.100) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
