@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.103](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.103) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid unsafe regexes in series poster matching (#1578)
+
 ## [v3.0.102](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.102) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
