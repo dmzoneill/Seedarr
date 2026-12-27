@@ -77,11 +77,51 @@ export function extractTrackerDomain(url: string | null | undefined): string {
   } catch {
     // Fallback to regex parser
   }
-  const match = trimmed.match(/^(?:[a-z0-9+.-]+:\/\/)?([^/:]+)/i);
-  if (match && match[1]) {
-    return match[1].toLowerCase();
+  // Same result as trimmed.match(/^(?:[a-z0-9+.-]+:\/\/)?([^/:]+)/i),
+  // found by scanning the string instead of with a regex.
+  let start = 0;
+  const schemeEnd = trimmed.indexOf("://");
+  if (schemeEnd > 0) {
+    let schemeValid = true;
+    for (const c of trimmed.slice(0, schemeEnd).split("")) {
+      if (!isSchemeChar(c)) {
+        schemeValid = false;
+        break;
+      }
+    }
+    if (schemeValid) {
+      start = schemeEnd + 3;
+    }
+  }
+  const host = hostUntilDelimiter(trimmed, start);
+  if (host.length > 0) return host.toLowerCase();
+  if (start > 0) {
+    // The scheme matched but nothing follows it, so match without the scheme
+    const retry = hostUntilDelimiter(trimmed, 0);
+    if (retry.length > 0) return retry.toLowerCase();
   }
   return "Unknown";
+}
+
+function hostUntilDelimiter(value: string, start: number): string {
+  const rest = value.slice(start);
+  let cut = rest.length;
+  const slash = rest.indexOf("/");
+  const colon = rest.indexOf(":");
+  if (slash >= 0 && slash < cut) cut = slash;
+  if (colon >= 0 && colon < cut) cut = colon;
+  return rest.slice(0, cut);
+}
+
+function isSchemeChar(c: string): boolean {
+  const lower = c.toLowerCase();
+  return (
+    (lower >= "a" && lower <= "z") ||
+    (c >= "0" && c <= "9") ||
+    c === "+" ||
+    c === "." ||
+    c === "-"
+  );
 }
 
 export interface TrackerSource {
