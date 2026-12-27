@@ -67,17 +67,6 @@ export function formatUptime(seconds?: number): string {
   return `${minutes}m`;
 }
 
-function isSchemeChar(c: string): boolean {
-  const lower = c.toLowerCase();
-  return (
-    (lower >= "a" && lower <= "z") ||
-    (c >= "0" && c <= "9") ||
-    c === "+" ||
-    c === "." ||
-    c === "-"
-  );
-}
-
 export function extractTrackerDomain(url: string | null | undefined): string {
   if (!url || typeof url !== "string") return "Unknown";
   const trimmed = url.trim();
@@ -104,30 +93,35 @@ export function extractTrackerDomain(url: string | null | undefined): string {
       start = schemeEnd + 3;
     }
   }
-  let end = start;
-  for (const c of trimmed.slice(start).split("")) {
-    if (c === "/" || c === ":") {
-      break;
-    }
-    end++;
-  }
-  if (end > start) {
-    return trimmed.slice(start, end).toLowerCase();
-  }
+  const host = hostUntilDelimiter(trimmed, start);
+  if (host.length > 0) return host.toLowerCase();
   if (start > 0) {
     // The scheme matched but nothing follows it, so match without the scheme
-    end = 0;
-    for (const c of trimmed.split("")) {
-      if (c === "/" || c === ":") {
-        break;
-      }
-      end++;
-    }
-    if (end > 0) {
-      return trimmed.slice(0, end).toLowerCase();
-    }
+    const retry = hostUntilDelimiter(trimmed, 0);
+    if (retry.length > 0) return retry.toLowerCase();
   }
   return "Unknown";
+}
+
+function hostUntilDelimiter(value: string, start: number): string {
+  const rest = value.slice(start);
+  let cut = rest.length;
+  const slash = rest.indexOf("/");
+  const colon = rest.indexOf(":");
+  if (slash >= 0 && slash < cut) cut = slash;
+  if (colon >= 0 && colon < cut) cut = colon;
+  return rest.slice(0, cut);
+}
+
+function isSchemeChar(c: string): boolean {
+  const lower = c.toLowerCase();
+  return (
+    (lower >= "a" && lower <= "z") ||
+    (c >= "0" && c <= "9") ||
+    c === "+" ||
+    c === "." ||
+    c === "-"
+  );
 }
 
 export interface TrackerSource {
