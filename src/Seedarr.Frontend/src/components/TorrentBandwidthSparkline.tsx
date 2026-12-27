@@ -181,12 +181,15 @@ function drawStackedArea(
   context.fillStyle = fillStyle;
   context.beginPath();
   const first = points[0];
-  context.moveTo(first.x, baseKey ? first[baseKey] : bottom);
+  context.moveTo(first.x, baseKey ? first.downloadY : bottom);
   points.forEach((point) => {
-    context.lineTo(point.x, point[topKey]);
+    context.lineTo(
+      point.x,
+      topKey === "downloadY" ? point.downloadY : point.totalY,
+    );
   });
   for (const point of points.slice().reverse()) {
-    context.lineTo(point.x, baseKey ? point[baseKey] : bottom);
+    context.lineTo(point.x, baseKey ? point.downloadY : bottom);
   }
   context.closePath();
   context.fill();
@@ -208,9 +211,15 @@ function drawBoundary(
   context.beginPath();
   points.forEach((point, index) => {
     if (index === 0) {
-      context.moveTo(point.x, point[key]);
+      context.moveTo(
+        point.x,
+        key === "downloadY" ? point.downloadY : point.totalY,
+      );
     } else {
-      context.lineTo(point.x, point[key]);
+      context.lineTo(
+        point.x,
+        key === "downloadY" ? point.downloadY : point.totalY,
+      );
     }
   });
   context.stroke();
