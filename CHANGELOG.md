@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.91](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.91) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid confusing void expressions in DownloadClientTorrents navigation (#1566)
+
 ## [v3.0.90](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.90) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
