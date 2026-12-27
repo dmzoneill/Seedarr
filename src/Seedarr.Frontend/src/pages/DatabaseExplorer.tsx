@@ -20,9 +20,20 @@ interface TreemapNode extends Partial<DatabaseStorageItem> {
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
   const k = 1024;
-  const sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${Number.parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${sizes[i]}`;
+  const unit =
+    i === 0
+      ? "B"
+      : i === 1
+        ? "KB"
+        : i === 2
+          ? "MB"
+          : i === 3
+            ? "GB"
+            : i === 4
+              ? "TB"
+              : undefined;
+  return `${Number.parseFloat((bytes / Math.pow(k, i)).toFixed(2))} ${unit}`;
 }
 
 interface PlanTreeNode extends QueryPlanNode {
