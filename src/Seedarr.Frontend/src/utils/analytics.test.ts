@@ -110,3 +110,101 @@ void describe("analytics", () => {
     assert.equal(gtagCalls.length, 0);
   });
 });
+
+void describe("sanitizeErrorMessage path redaction", () => {
+  const B = String.fromCharCode(92);
+
+  void it("returns Unknown error for empty or non-string input", async () => {
+    const analytics = await loadAnalytics();
+    assert.equal(analytics.sanitizeErrorMessage(""), "Unknown error");
+    assert.equal(
+      analytics.sanitizeErrorMessage(null as unknown as string),
+      "Unknown error",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage(undefined as unknown as string),
+      "Unknown error",
+    );
+  });
+
+  void it("redacts unix paths with two or more segments", async () => {
+    const analytics = await loadAnalytics();
+    assert.equal(
+      analytics.sanitizeErrorMessage("failed /home/user/file.txt here"),
+      "failed [PATH] here",
+    );
+    assert.equal(analytics.sanitizeErrorMessage("/a/b"), "[PATH]");
+    assert.equal(analytics.sanitizeErrorMessage("a/b/c"), "a[PATH]");
+    assert.equal(
+      analytics.sanitizeErrorMessage("/usr/local/bin/app failed"),
+      "[PATH] failed",
+    );
+  });
+
+  void it("leaves a single unix segment and empty slash runs unchanged", async () => {
+    const analytics = await loadAnalytics();
+    assert.equal(analytics.sanitizeErrorMessage("/a"), "/a");
+    assert.equal(analytics.sanitizeErrorMessage("//a/b"), "/[PATH]");
+    assert.equal(analytics.sanitizeErrorMessage("/a//b/c"), "/a/[PATH]");
+    assert.equal(analytics.sanitizeErrorMessage("/a/b/"), "[PATH]/");
+    assert.equal(analytics.sanitizeErrorMessage("/./-"), "[PATH]");
+  });
+
+  void it("redacts repeated windows drive prefixes", async () => {
+    const analytics = await loadAnalytics();
+    assert.equal(
+      analytics.sanitizeErrorMessage("C:" + B + "aD:" + B + "b"),
+      "[PATH]",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("C:" + B + "Users" + B + "bob"),
+      "C:" + B + "Users" + B + "bob",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("C:" + B + "a"),
+      "C:" + B + "a",
+    );
+    assert.equal(analytics.sanitizeErrorMessage("C:" + B), "C:" + B);
+  });
+
+  void it("keeps the greedy windows split when a later drive letter is a path char", async () => {
+    const analytics = await loadAnalytics();
+    assert.equal(
+      analytics.sanitizeErrorMessage("A:" + B + "aB:" + B + "bC:" + B + "c"),
+      "[PATH]:" + B + "c",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("xC:" + B + "aD:" + B + "b"),
+      "x[PATH]",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("see C:" + B + "abc end"),
+      "see C:" + B + "abc end",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("C:" + B + "aD:" + B + "bE:" + B + "c"),
+      "[PATH]:" + B + "c",
+    );
+  });
+
+  void it("still redacts urls, file urls, hashes, and secrets", async () => {
+    const analytics = await loadAnalytics();
+    assert.equal(
+      analytics.sanitizeErrorMessage("see https://example.com/a/b/c now"),
+      "see [URL] now",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("file:///home/me/secret.txt"),
+      "[PATH]",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("hash " + "a".repeat(32)),
+      "hash [HASH]",
+    );
+    assert.equal(
+      analytics.sanitizeErrorMessage("token=secret-value"),
+      "token=[REDACTED]",
+    );
+    assert.equal(analytics.sanitizeErrorMessage("x".repeat(200)).length, 150);
+  });
+});
