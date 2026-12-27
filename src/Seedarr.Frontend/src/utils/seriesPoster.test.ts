@@ -95,3 +95,30 @@ void describe("series posters", () => {
     );
   });
 });
+
+void describe("seriesKeyFromRelease edge cases", () => {
+  void it("reads episode and season markers with common separators", () => {
+    assert.equal(seriesKeyFromRelease("Show.Name.S01E02.1080p"), "show name");
+    assert.equal(seriesKeyFromRelease("Show Name S05E08 1080p"), "show name");
+    assert.equal(seriesKeyFromRelease("Show_Name_S1E2"), "show name");
+    assert.equal(seriesKeyFromRelease("Show-Name-S01"), "show name");
+    assert.equal(seriesKeyFromRelease("Show.Name.Season.01.1080p"), "show name");
+    assert.equal(seriesKeyFromRelease("Show Name Season 2"), "show name");
+    assert.equal(seriesKeyFromRelease("show.name.s01e02"), "show name");
+  });
+
+  void it("returns null when there is no episode or season marker", () => {
+    assert.equal(seriesKeyFromRelease("Dune Part Two 2024 2160p"), null);
+    assert.equal(seriesKeyFromRelease("Show.S01E"), null);
+    assert.equal(seriesKeyFromRelease(".S01"), null);
+    assert.equal(seriesKeyFromRelease(null), null);
+    assert.equal(seriesKeyFromRelease(undefined), null);
+    assert.equal(seriesKeyFromRelease("   "), null);
+  });
+
+  void it("keeps the text before a repeated separator run", () => {
+    assert.equal(seriesKeyFromRelease("Show.Name..S01E02"), "show name");
+    assert.equal(seriesKeyFromRelease("Show.Name.S01E1234"), "show name");
+  });
+});
+

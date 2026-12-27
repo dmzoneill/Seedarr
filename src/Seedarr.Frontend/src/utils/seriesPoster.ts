@@ -1,7 +1,79 @@
 import type { DownloadHistoryEntry } from "../api/types";
 
-const EPISODE_PATTERN = /[ ._-]S\d{1,2}(?:E\d{1,4})?(?:[ ._-]|$)/i;
-const SEASON_WORD_PATTERN = /[ ._-]Season[ ._-]+\d{1,2}(?:[ ._-]|$)/i;
+function isSep(c: string): boolean {
+  return c === " " || c === "." || c === "_" || c === "-";
+}
+
+function isDigit(c: string): boolean {
+  return c >= "0" && c <= "9";
+}
+
+function readDigits(s: string, i: number, max: number): number {
+  let n = 0;
+  while (n < max && i + n < s.length && isDigit(s.charAt(i + n))) {
+    n++;
+  }
+  return n;
+}
+
+// Same match as /[ ._-]S\d{1,2}(?:E\d{1,4})?(?:[ ._-]|$)/i at the S.
+function episodeAt(s: string, i: number): boolean {
+  const c = s.charAt(i);
+  if (c !== "S" && c !== "s") return false;
+  const digits = readDigits(s, i + 1, 2);
+  if (digits < 1) return false;
+  let j = i + 1 + digits;
+  if (j < s.length && (s.charAt(j) === "E" || s.charAt(j) === "e")) {
+    const episodeDigits = readDigits(s, j + 1, 4);
+    if (episodeDigits >= 1) {
+      j = j + 1 + episodeDigits;
+    }
+  }
+  return j === s.length || isSep(s.charAt(j));
+}
+
+// Same match as /[ ._-]Season[ ._-]+\d{1,2}(?:[ ._-]|$)/i at the S of Season.
+function seasonWordAt(s: string, i: number): boolean {
+  if (s.slice(i, i + 6).toLowerCase() !== "season") return false;
+  let j = i + 6;
+  let seps = 0;
+  while (j < s.length && isSep(s.charAt(j))) {
+    seps++;
+    j++;
+  }
+  if (seps < 1) return false;
+  const digits = readDigits(s, j, 2);
+  if (digits < 1) return false;
+  j += digits;
+  return j === s.length || isSep(s.charAt(j));
+}
+
+function hasMarkedPattern(
+  s: string,
+  at: (value: string, index: number) => boolean,
+): boolean {
+  for (let i = 1; i < s.length; i++) {
+    if (isSep(s.charAt(i - 1)) && at(s, i)) return true;
+  }
+  return false;
+}
+
+// Same capture as /^(.*?)[ ._-]+<marker>/ : text before the separator run
+// immediately preceding the leftmost marker that has a separator before it.
+function prefixBeforeMarker(
+  s: string,
+  at: (value: string, index: number) => boolean,
+): string | undefined {
+  for (let i = 1; i < s.length; i++) {
+    if (!at(s, i) || !isSep(s.charAt(i - 1))) continue;
+    let k = i - 1;
+    while (k > 0 && isSep(s.charAt(k - 1))) {
+      k--;
+    }
+    return s.slice(0, k);
+  }
+  return undefined;
+}
 
 export function normalizeSeriesTitle(title?: string | null): string | null {
   if (!title) return null;
@@ -20,15 +92,20 @@ export function normalizeSeriesTitle(title?: string | null): string | null {
 export function seriesKeyFromRelease(title?: string | null): string | null {
   if (!title) return null;
   const trimmed = title.trim();
-  if (!EPISODE_PATTERN.test(trimmed) && !SEASON_WORD_PATTERN.test(trimmed)) {
+  if (
+    !hasMarkedPattern(trimmed, episodeAt) &&
+    !hasMarkedPattern(trimmed, seasonWordAt)
+  ) {
     return null;
   }
 
-  const match =
-    trimmed.match(/^(.*?)[ ._-]+S\d{1,2}(?:E\d{1,4})?(?:[ ._-]|$)/i) ||
-    trimmed.match(/^(.*?)[ ._-]+Season[ ._-]+\d{1,2}(?:[ ._-]|$)/i);
-  if (!match?.[1]) return null;
-  return normalizeSeriesTitle(match[1]);
+  const episodePrefix = prefixBeforeMarker(trimmed, episodeAt);
+  const captured =
+    episodePrefix === undefined
+      ? prefixBeforeMarker(trimmed, seasonWordAt)
+      : episodePrefix;
+  if (!captured) return null;
+  return normalizeSeriesTitle(captured);
 }
 
 export function buildSeriesPosterIndex(
