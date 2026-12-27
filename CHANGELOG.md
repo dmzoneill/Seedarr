@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.90](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.90) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in DeveloperSimulation size unit lookup (#1565)
+- Codacy: avoid object injection sink in DatabaseExplorer size unit lookup (#1564)
+
 ## [v3.0.89](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.89) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
