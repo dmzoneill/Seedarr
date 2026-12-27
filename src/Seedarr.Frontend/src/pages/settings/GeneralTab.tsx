@@ -358,7 +358,7 @@ export function GeneralTab() {
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => { void navigate("/system/api"); }}
+            onClick={() => { navigate("/system/api"); }}
             style={{ whiteSpace: "nowrap" }}
           >
             📖 API Docs (OpenAPI)
