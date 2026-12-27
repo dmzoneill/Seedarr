@@ -5,6 +5,7 @@ import {
   useTorrentStore,
   type TorrentTelemetry,
 } from "../stores/useTorrentStore";
+import { ownValue } from "../utils/ownValue";
 
 const MAX_SAMPLES = 48;
 const FRAME_INTERVAL_MS = 1000 / 24;
@@ -316,7 +317,7 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
     const historyRef = useRef<BandwidthSample[]>(getTorrentHistory(torrentId));
     const dirtyRef = useRef(true);
     const animatedRef = useRef(false);
-    const telemetry = useTorrentStore((state) => state.telemetry[torrentId]);
+    const telemetry = useTorrentStore((state) => ownValue(state.telemetry, torrentId));
     const effective = effectiveTelemetry(
       telemetry,
       fallbackUploadSpeed,
