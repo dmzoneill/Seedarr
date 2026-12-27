@@ -258,14 +258,14 @@ public class AutoTaggerService : IAutoTaggerService,
         if (cleanPattern.Contains('*'))
         {
             var regexPattern = "^" + Regex.Escape(cleanPattern).Replace("\\*", ".*") + "$";
-            if (Regex.IsMatch(trackerUrl, regexPattern, RegexOptions.IgnoreCase))
+            if (Regex.IsMatch(trackerUrl, regexPattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
             {
                 return true;
             }
 
             if (Uri.TryCreate(trackerUrl, UriKind.Absolute, out var uri) && !string.IsNullOrWhiteSpace(uri.Host))
             {
-                if (Regex.IsMatch(uri.Host, regexPattern, RegexOptions.IgnoreCase))
+                if (Regex.IsMatch(uri.Host, regexPattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)))
                 {
                     return true;
                 }
@@ -417,7 +417,7 @@ public class AutoTaggerService : IAutoTaggerService,
         }
 
         var clean = input.Trim();
-        var match = Regex.Match(clean, @"^([\d\.]+)\s*([a-zA-Z]*)$");
+        var match = Regex.Match(clean, @"^([\d\.]+)\s*([a-zA-Z]*)$", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (!match.Success)
         {
             return false;
