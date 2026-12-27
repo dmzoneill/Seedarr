@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.84](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.84) - 2026-12-27
+
+### 🔧 Maintenance & Improvements
+- Codacy: avoid object injection sink in sparkline telemetry lookup (#1557)
+
 ## [v3.0.83](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.83) - 2026-12-27
 
 ### 🔧 Maintenance & Improvements
