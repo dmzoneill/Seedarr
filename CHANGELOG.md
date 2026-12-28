@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.124](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.124) - 2026-12-28
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary upload-result guards in AddTorrentForm (#1601)
+
 ## [v3.0.123](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.123) - 2026-12-28
 
 ### 🔧 Maintenance & Improvements
