@@ -217,7 +217,7 @@ function TorrentIndex() {
         action: "stop",
       });
       trackBulkAction("stop", ids.length);
-      const succeeded = res.succeededIds ?? [];
+      const succeeded = res.succeededIds;
 
       setSelectedIds((prev) => {
         const next = new Set(prev);
@@ -289,7 +289,7 @@ function TorrentIndex() {
         if (res.failedCount > 0) {
           setSelectedIds((prev) => {
             const next = new Set(prev);
-            Object.keys(res.failedIds ?? {}).forEach((id) =>
+            Object.keys(res.failedIds).forEach((id) =>
               next.add(Number(id)),
             );
             return next;
