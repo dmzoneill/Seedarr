@@ -132,7 +132,7 @@ export default function DatabaseExplorer() {
     setIsLoadingStorage(true);
     try {
       const data = await apiClient.get<DatabaseStorageResponse>("/system/database/storage");
-      setStorageData(data || null);
+      setStorageData(data);
     } catch (err: unknown) {
       console.error("Failed to load storage data", err);
     } finally {
@@ -150,7 +150,7 @@ export default function DatabaseExplorer() {
         apiClient.get<DatabaseSchemaResponse>("/system/database/schema"),
       ]);
       setTables(tablesData);
-      setSchema(schemaData || null);
+      setSchema(schemaData);
 
       if (tablesData && tablesData.length > 0 && !selectedTable) {
         setSelectedTable(tablesData[0].name);
