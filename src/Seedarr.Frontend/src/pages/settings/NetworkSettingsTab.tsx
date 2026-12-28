@@ -391,7 +391,7 @@ export function NetworkSettingsTab() {
                   { value: "", label: "Any / All Interfaces (Default)" },
                   ...(interfaces || []).map((iface) => {
                     const addrStr =
-                      iface.addresses && iface.addresses.length > 0
+                      iface.addresses.length > 0
                         ? ` [${iface.addresses.join(", ")}]`
                         : "";
                     const typeStr = iface.isVpn ? "VPN Tunnel" : iface.type;
@@ -459,12 +459,11 @@ export function NetworkSettingsTab() {
                             {selected.status}
                           </strong>
                         </span>
-                        {selected.addresses &&
-                          selected.addresses.length > 0 && (
-                            <span>
-                              IP: <code>{selected.addresses.join(", ")}</code>
-                            </span>
-                          )}
+                        {selected.addresses.length > 0 && (
+                          <span>
+                            IP: <code>{selected.addresses.join(", ")}</code>
+                          </span>
+                        )}
                         <button
                           type="button"
                           className="btn btn-outline btn-small"
