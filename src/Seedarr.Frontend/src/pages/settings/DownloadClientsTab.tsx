@@ -31,6 +31,7 @@ import {
   ConnectionTestAlert,
 } from "./shared";
 import { getDownloadClientUrl } from "../../utils/arrLinks";
+import { ownValue } from "../../utils/ownValue";
 
 export function DownloadClientsTab() {
   const { showToast } = useToast();
@@ -697,7 +698,7 @@ export function DownloadClientsTab() {
                 setEditing({
                   ...editing,
                   clientType: v,
-                  port: clientDefaults[v].port || editing.port || 8080,
+                  port: ownValue(clientDefaults, v)?.port || editing.port || 8080,
                 });
               }}
               options={[
