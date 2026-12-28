@@ -684,7 +684,7 @@ export function useFileListing(path?: string) {
       ? {
           path: query.data.current || path || "/",
           parent: query.data.parent,
-          entries: (query.data.directories || []).map((d) => ({
+          entries: query.data.directories.map((d) => ({
             name: d.name,
             path: d.path,
             isDirectory: true,
