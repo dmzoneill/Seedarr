@@ -744,31 +744,31 @@ function App() {
           void navigate("/");
         } else if (keyLower === "t") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/torrents");
         } else if (keyLower === "h") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/activity/history");
         } else if (keyLower === "b") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/tracker/trackerboost");
         } else if (keyLower === "m") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/activity/metrics");
         } else if (keyLower === "p") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/peermap");
         } else if (keyLower === "s") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/settings/general");
         } else if (keyLower === "c") {
           e.preventDefault();
-          e.stopImmediatePropagation?.();
+          e.stopImmediatePropagation();
           void navigate("/system/terminal");
         }
       }
