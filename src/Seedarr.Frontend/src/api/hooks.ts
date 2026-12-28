@@ -583,7 +583,7 @@ export function useBulkTorrentAction() {
       apiClient.post<BulkActionResult>("/torrent/bulk", data),
     onMutate: async (data) => {
       if (!isBulkDeleteAction(data)) return undefined;
-      const ids = data.torrentIds ?? [];
+      const ids = data.torrentIds;
       await queryClient.cancelQueries({ queryKey: ["torrents"] });
       const previous = removeTorrentsFromQueryCache(queryClient, ids);
       const store = useTorrentStore.getState();
@@ -599,7 +599,7 @@ export function useBulkTorrentAction() {
     },
     onSuccess: (result, data, context) => {
       if (isBulkDeleteAction(data)) {
-        const failedIds = Object.keys(result.failedIds ?? {}).map(Number);
+        const failedIds = Object.keys(result.failedIds).map(Number);
         restoreTorrents(queryClient, context?.previous, failedIds);
         return;
       }
