@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.122](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.122) - 2026-12-28
+
+### 🐛 Bug Fixes
+- fix(frontend): drop redundant update.changes guards in SystemUpdates (#1599)
+- fix(frontend): drop redundant inspector null guards in DatabaseExplorer (#1598)
+
 ## [v3.0.121](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.121) - 2026-12-28
 
 ### 🐛 Bug Fixes
