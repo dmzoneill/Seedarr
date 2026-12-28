@@ -449,7 +449,7 @@ function TorrentGrid({
                 onToggleSelect?.(torrent.id);
               } else if (e.key === "Enter") {
                 e.preventDefault();
-                e.stopPropagation?.();
+                e.stopPropagation();
                 onSelectTorrent?.(
                   isSelected && selectedTorrentId === torrent.id
                     ? null
