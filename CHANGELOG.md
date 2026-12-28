@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.111](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.111) - 2026-12-28
+
+### 🐛 Bug Fixes
+- fix(codacy): drop redundant network interface address guards (#1586)
+
 ## [v3.0.110](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.110) - 2026-12-28
 
 ### 🐛 Bug Fixes
