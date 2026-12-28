@@ -44,7 +44,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const loadProviders = async (redirectUrl?: string) => {
     try {
       const data = await api.getAuthProviders(redirectUrl);
-      setProviders(data || []);
+      setProviders(data);
     } catch {
       // Ignore if providers cannot be loaded
     }
