@@ -23,7 +23,7 @@ export default function DeveloperEvents() {
       const data = await apiClient.get<DeveloperEventsResponse>(
         `/system/developer/events?limit=150${search ? `&search=${encodeURIComponent(search)}` : ""}`
       );
-      setEvents(data.events || []);
+      setEvents(data.events);
     } catch {
       // Background poll failure
     } finally {
