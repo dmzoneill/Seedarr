@@ -42,7 +42,7 @@ export function MatrixView({
         (t.torrentName || "").toLowerCase().includes(q) ||
         (meta?.mediaTitle && meta.mediaTitle.toLowerCase().includes(q)) ||
         (t.infoHash || "").toLowerCase().includes(q) ||
-        (t.trackers || []).some((tr) =>
+        t.trackers.some((tr) =>
           (tr.trackerHost || tr.trackerUrl || "").toLowerCase().includes(q),
         )
       );
@@ -56,7 +56,7 @@ export function MatrixView({
       return (
         (tr.trackerUrl || "").toLowerCase().includes(q) ||
         (tr.host || "").toLowerCase().includes(q) ||
-        (tr.registeredTorrentNames || []).some((n) =>
+        tr.registeredTorrentNames.some((n) =>
           (n || "").toLowerCase().includes(q),
         )
       );
