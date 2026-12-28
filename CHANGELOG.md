@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.113](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.113) - 2026-12-28
+
+### 🐛 Bug Fixes
+- fix(codacy): avoid object-injection sink in download client defaults (#1589)
+
 ## [v3.0.112](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.112) - 2026-12-28
 
 ### 🐛 Bug Fixes
