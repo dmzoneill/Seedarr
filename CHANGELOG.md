@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.123](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.123) - 2026-12-28
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary optional calls on KeyboardEvent.stopImmediatePropagation (#1600)
+
 ## [v3.0.122](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.122) - 2026-12-28
 
 ### 🐛 Bug Fixes
