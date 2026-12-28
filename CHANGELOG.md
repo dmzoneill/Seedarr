@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.115](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.115) - 2026-12-28
+
+### 🐛 Bug Fixes
+- fix(codacy): drop redundant optional chain on torrent grid Enter handler (#1591)
+
 ## [v3.0.114](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.114) - 2026-12-28
 
 ### 🐛 Bug Fixes
