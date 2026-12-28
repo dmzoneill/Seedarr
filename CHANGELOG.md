@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.106](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.106) - 2026-12-28
+
+### 🐛 Bug Fixes
+- fix(codacy): drop redundant command list fallbacks (#1581)
+
 ## [v3.0.105](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.105) - 2026-12-28
 
 ### 🐛 Bug Fixes
