@@ -169,25 +169,23 @@ export function StatusBar({
             }`,
           )}
         </span>
-        {(connected !== undefined || isReconnecting !== undefined) && (
-          <span
-            className="status-bar-item"
-            style={{
-              color: isReconnecting
-                ? "var(--accent, #ffd166)"
-                : connected
-                  ? "var(--success)"
-                  : "var(--danger)",
-            }}
-          >
-            <WifiIcon size={14} />{" "}
-            {isReconnecting
-              ? t("statusbar.reconnecting", undefined, "Reconnecting...")
+        <span
+          className="status-bar-item"
+          style={{
+            color: isReconnecting
+              ? "var(--accent, #ffd166)"
               : connected
-                ? t("statusbar.connected", undefined, "Connected")
-                : t("statusbar.disconnected", undefined, "Disconnected")}
-          </span>
-        )}
+                ? "var(--success)"
+                : "var(--danger)",
+          }}
+        >
+          <WifiIcon size={14} />{" "}
+          {isReconnecting
+            ? t("statusbar.reconnecting", undefined, "Reconnecting...")
+            : connected
+              ? t("statusbar.connected", undefined, "Connected")
+              : t("statusbar.disconnected", undefined, "Disconnected")}
+        </span>
 
         <div className="status-bar-separator" style={{ flexGrow: 1 }} />
 
