@@ -647,7 +647,7 @@ export function PieceMap({
             binnedRarityAverage(pieceRarity, pStart, pEnd),
           );
         }
-      } else if (viewMode === "files") {
+      } else {
         if (activeFileBoundary) {
           const overlaps =
             pStart <= activeFileBoundary.endPiece &&
