@@ -76,7 +76,7 @@ export function BandwidthCard() {
       ? (config.altDownloadSpeedKbps)
       : (config.maxDownloadSpeedKbps);
     const nextUl = nextTurtle
-      ? (config.altUploadSpeedKbps ?? 0)
+      ? (config.altUploadSpeedKbps)
       : (config.maxUploadSpeedKbps);
     setDownloadLimit(nextDl);
     setUploadLimit(nextUl);
