@@ -408,7 +408,7 @@ function SystemStatus() {
                     color: "var(--text-muted)",
                   }}
                 >
-                  ({status.openFileDescriptors?.toLocaleString()}
+                  ({status.openFileDescriptors.toLocaleString()}
                   {" / "}
                   {status.maxFileDescriptors && status.maxFileDescriptors > 0
                     ? status.maxFileDescriptors.toLocaleString()
