@@ -227,7 +227,7 @@ export function NetworkSettingsTab() {
             </div>
             <div>
               Active Port Mappings:{" "}
-              <strong>{netStatus.portMappings?.length}</strong>
+              <strong>{netStatus.portMappings.length}</strong>
             </div>
           </div>
         </div>
