@@ -342,7 +342,7 @@ export default function DownloadClientTorrents() {
           `Import Complete: ${res.added} added, ${res.skipped} skipped, ${res.failed} failed.`,
           res.failed > 0 ? "error" : "success",
         );
-        if (res.failed > 0 && res.items) {
+        if (res.failed > 0) {
           const failures = res.items.filter((i) => !i.success);
           if (failures.length > 0) {
             setFailedImportItems(failures);
