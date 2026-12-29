@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.145](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.145) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary final view mode condition in PieceMap bar renderer (#1623)
+
 ## [v3.0.144](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.144) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
