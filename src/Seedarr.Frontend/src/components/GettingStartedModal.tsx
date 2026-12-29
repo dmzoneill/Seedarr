@@ -43,6 +43,7 @@ import { LanguageSelector } from "./LanguageSelector";
 import { apiClient } from "../api/client";
 
 import { formatBytes } from "../utils/formatters";
+import { ownValue } from "../utils/ownValue";
 
 export const STORAGE_KEY_HIDE_GUIDE = "seedarr_hide_getting_started";
 
@@ -1431,7 +1432,7 @@ export function GettingStartedModal({
                 setClientForm({
                   ...clientForm,
                   clientType: v,
-                  port: clientDefaults[v].port || clientForm.port || 8080,
+                  port: ownValue(clientDefaults, v)?.port || clientForm.port || 8080,
                 });
               }}
               options={[
