@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.137](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.137) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary file descriptor optional chain in SystemStatus (#1615)
+
 ## [v3.0.136](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.136) - 2026-12-29
 
 ### 🐛 Bug Fixes
