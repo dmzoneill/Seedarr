@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.149](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.149) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary request headers guard in DeveloperNetwork (#1627)
+
 ## [v3.0.148](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.148) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
