@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.150](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.150) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary download limit fallback in BandwidthCard (#1628)
+
 ## [v3.0.149](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.149) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
