@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.140](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.140) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary AI providers optional chain in AiTab (#1618)
+
 ## [v3.0.139](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.139) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
