@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.133](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.133) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary style optional chains in useFocusTrap (#1611)
+
 ## [v3.0.132](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.132) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
