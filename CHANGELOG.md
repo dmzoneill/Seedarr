@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.144](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.144) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary bulk import items guard in DownloadClientTorrents (#1622)
+
 ## [v3.0.143](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.143) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
