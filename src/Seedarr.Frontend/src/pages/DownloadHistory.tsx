@@ -2265,7 +2265,7 @@ export default function DownloadHistory() {
                     const fullData =
                       await apiClient.get<DownloadHistoryEntry[]>(exportUrl);
 
-                    if (!fullData || fullData.length === 0) {
+                    if (fullData.length === 0) {
                       showToast(
                         "No download history records to export",
                         "info",
