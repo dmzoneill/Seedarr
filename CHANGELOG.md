@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.139](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.139) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary journal mode optional chain in DeveloperDiagnostics (#1617)
+
 ## [v3.0.138](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.138) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
