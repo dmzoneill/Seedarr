@@ -132,7 +132,7 @@ function getSortValue(
     case "#":
       return t.sortOrder;
     case "queuePosition":
-      return t.sortOrder ?? t.id;
+      return t.sortOrder;
     case "trackerUrl":
       return t.trackerUrl ?? "";
     case "lastActive":
