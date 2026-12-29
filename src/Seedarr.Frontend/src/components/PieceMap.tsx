@@ -514,7 +514,7 @@ export function PieceMap({
             binnedRarityAverage(pieceRarity, pStart, pEnd),
           );
         }
-      } else if (viewMode === "files") {
+      } else {
         // Mode C: File Boundary Overlays
         if (activeFileBoundary) {
           // Check if this bin overlaps with the active file
