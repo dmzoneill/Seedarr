@@ -47,11 +47,9 @@ export default function DeveloperNetwork() {
 
   const copyAsCurl = (item: DeveloperHttpTrafficItem) => {
     let curl = `curl -X ${item.method} "${item.url}"`;
-    if (item.requestHeaders) {
-      Object.entries(item.requestHeaders).forEach(([k, v]) => {
-        curl += ` \\\n  -H "${k}: ${v}"`;
-      });
-    }
+    Object.entries(item.requestHeaders).forEach(([k, v]) => {
+      curl += ` \\\n  -H "${k}: ${v}"`;
+    });
     void navigator.clipboard.writeText(curl);
     setActionMessage({ text: "cURL command copied to clipboard!", type: "success" });
   };
