@@ -73,7 +73,7 @@ export function BandwidthCard() {
     const nextTurtle = !turtleMode;
     setTurtleMode(nextTurtle);
     const nextDl = nextTurtle
-      ? (config.altDownloadSpeedKbps ?? 0)
+      ? (config.altDownloadSpeedKbps)
       : (config.maxDownloadSpeedKbps);
     const nextUl = nextTurtle
       ? (config.altUploadSpeedKbps ?? 0)
