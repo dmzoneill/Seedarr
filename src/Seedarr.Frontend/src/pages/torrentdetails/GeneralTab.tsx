@@ -36,7 +36,7 @@ export function GeneralTab({ torrent }: { torrent: Torrent }) {
     (h) =>
       (torrent.infoHash &&
         h.infoHash.toLowerCase() === torrent.infoHash.toLowerCase()) ||
-      h.title?.toLowerCase() === torrent.name?.toLowerCase(),
+      h.title.toLowerCase() === torrent.name.toLowerCase(),
   );
 
   const meta = historyMatch?.metadata;
