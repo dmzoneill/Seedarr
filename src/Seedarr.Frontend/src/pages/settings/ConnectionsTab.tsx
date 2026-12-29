@@ -139,7 +139,7 @@ export function ConnectionsTab() {
                 Sync failed: {syncMutation.error.message}
               </span>
             )}
-            {syncMutation.isSuccess && syncMutation.data && (
+            {syncMutation.isSuccess && (
               <span style={{ color: "var(--success)", fontSize: "0.85rem" }}>
                 ✓ Sync complete: {syncMutation.data.added} added,{" "}
                 {syncMutation.data.skipped} skipped
