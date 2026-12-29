@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.129](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.129) - 2026-12-29
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary optional chains in GeneralTab history matching (#1607)
+- Remove unnecessary optional chains in DetailsTab history matching (#1606)
+
 ## [v3.0.128](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.128) - 2026-12-29
 
 ### 🔧 Maintenance & Improvements
