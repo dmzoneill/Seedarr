@@ -1503,7 +1503,7 @@ export default function DatabaseExplorer() {
                         style={{ padding: "0.15rem 0.5rem", fontSize: "0.75rem" }}
                         onClick={() => { setConsoleView("data"); }}
                       >
-                        📊 Data Grid ({queryResult.rows?.length})
+                        📊 Data Grid ({queryResult.rows.length})
                       </button>
                       <button
                         className={`btn btn-small ${consoleView === "plan" ? "btn-primary" : "btn-outline"}`}
@@ -1542,7 +1542,7 @@ export default function DatabaseExplorer() {
               )}
 
               {/* Data Grid View */}
-              {consoleView === "data" && queryResult?.columns && queryResult.rows && (
+              {consoleView === "data" && queryResult?.columns && (
                 <div style={{ flex: 1, minHeight: 0, overflowX: "auto", overflowY: "auto" }}>
                   <table
                     className="torrent-table"
