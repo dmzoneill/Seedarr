@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.164](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.164) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary deleted tag id check (#1642)
+
 ## [v3.0.163](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.163) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
