@@ -378,8 +378,11 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
       };
     }, []);
 
-    const latest = historyRef.current[historyRef.current.length - 1];
-    const label = ariaLabel ?? `Upload ${formatSpeed(latest?.upload ?? effective.upload)}, download ${formatSpeed(latest?.download ?? effective.download)}`;
+    const latest =
+      historyRef.current.length === 0
+        ? effective
+        : historyRef.current[historyRef.current.length - 1];
+    const label = ariaLabel ?? `Upload ${formatSpeed(latest.upload)}, download ${formatSpeed(latest.download)}`;
 
     return (
       <span
@@ -410,8 +413,8 @@ export const TorrentBandwidthSparkline = React.memo<TorrentBandwidthSparklinePro
               whiteSpace: "nowrap",
             }}
           >
-            <span style={{ color: DOWNLOAD_COLOR }}>↓ {formatSpeed(latest?.download ?? effective.download)}</span>
-            <span style={{ color: UPLOAD_COLOR }}>↑ {formatSpeed(latest?.upload ?? effective.upload)}</span>
+            <span style={{ color: DOWNLOAD_COLOR }}>↓ {formatSpeed(latest.download)}</span>
+            <span style={{ color: UPLOAD_COLOR }}>↑ {formatSpeed(latest.upload)}</span>
           </span>
         )}
       </span>
