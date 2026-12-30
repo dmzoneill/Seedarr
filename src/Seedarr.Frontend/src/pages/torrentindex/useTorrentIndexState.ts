@@ -108,16 +108,14 @@ export function useTorrentIndexState() {
       const deletedId = customEvent.detail.id;
       const deletedLabel = customEvent.detail.label;
 
-      if (deletedId !== undefined) {
-        setSelectedTagIds((prev) => {
-          if (prev.has(deletedId)) {
-            const next = new Set(prev);
-            next.delete(deletedId);
-            return next;
-          }
-          return prev;
-        });
-      }
+      setSelectedTagIds((prev) => {
+        if (prev.has(deletedId)) {
+          const next = new Set(prev);
+          next.delete(deletedId);
+          return next;
+        }
+        return prev;
+      });
 
       if (deletedLabel) {
         setSelectedTag((prev) => (prev === deletedLabel ? "All" : prev));
