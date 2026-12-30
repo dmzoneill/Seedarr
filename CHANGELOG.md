@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.152](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.152) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary file priority null check in FilesTab (#1630)
+
 ## [v3.0.151](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.151) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
