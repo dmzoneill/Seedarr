@@ -1,6 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseConfirmOptions, createConfirmQueue } from "./ConfirmContext";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  parseConfirmOptions,
+  createConfirmQueue,
+  ConfirmProvider,
+  useConfirm,
+  type ConfirmDialogFn,
+} from "./ConfirmContext";
+import type { ConfirmModalProps } from "../components/ConfirmModal";
 
 void describe("ConfirmContext: parseConfirmOptions", () => {
   void it("wraps string into ConfirmOptions object", () => {
@@ -115,5 +124,49 @@ void describe("ConfirmContext: sequential queue handling", () => {
 
     assert.equal(states.length, 3);
     assert.deepEqual(states[2], { isOpen: false, message: "" });
+  });
+});
+
+void describe("ConfirmContext: ConfirmProvider", () => {
+  void it("forwards requests from useConfirm and resolves them in queue order", async () => {
+    let confirm: ConfirmDialogFn | undefined;
+    let modal: React.ReactElement<ConfirmModalProps> | undefined;
+
+    function Child() {
+      confirm = useConfirm();
+      return null;
+    }
+
+    function Capture() {
+      const tree = ConfirmProvider({
+        children: React.createElement(Child),
+      }) as React.ReactElement<{
+        children: [React.ReactNode, React.ReactElement<{ children: React.ReactElement<ConfirmModalProps> }>];
+      }>;
+      modal = tree.props.children[1].props.children;
+      return tree;
+    }
+
+    renderToStaticMarkup(React.createElement(Capture));
+    assert.ok(confirm);
+    assert.ok(modal);
+
+    let settled = false;
+    const first = confirm("Delete first torrent?").then((value) => {
+      settled = true;
+      return value;
+    });
+    const second = confirm({ title: "Second", message: "Delete second torrent?" });
+    await Promise.resolve();
+    assert.equal(settled, false);
+
+    modal.props.onConfirm();
+    assert.equal(await first, true);
+    modal.props.onCancel();
+    assert.equal(await second, false);
+
+    const third = confirm("Delete third torrent?");
+    modal.props.onConfirm();
+    assert.equal(await third, true);
   });
 });

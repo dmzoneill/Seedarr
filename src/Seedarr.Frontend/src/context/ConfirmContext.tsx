@@ -128,7 +128,7 @@ export const ConfirmProvider: React.FC<{ children: React.ReactNode }> = ({
   const handler = handlerRef.current;
 
   const confirm: ConfirmDialogFn = useCallback((options) => {
-    return handler ? handler.confirm(options) : Promise.resolve(false);
+    return handler.confirm(options);
   }, [handler]);
 
   const handleConfirm = useCallback(() => {
