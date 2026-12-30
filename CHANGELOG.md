@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.172](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.172) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Declare file override dictionaries as partial records (#1654)
+- Replace inline lookup casts with partial dictionary declarations (#1652)
+
 ## [v3.0.171](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.171) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
