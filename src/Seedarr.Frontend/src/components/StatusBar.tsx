@@ -109,16 +109,7 @@ export function StatusBar({
     : 0;
 
   const formattedUptime = systemStatus
-    ? formatUptime(
-        systemStatus.uptimeSeconds ??
-          (systemStatus.startTime
-            ? Math.floor(
-                (Date.now() -
-                  new Date(systemStatus.startTime).getTime()) /
-                  1000,
-              )
-            : 0),
-      )
+    ? formatUptime(systemStatus.uptimeSeconds)
     : "...";
 
   return (
