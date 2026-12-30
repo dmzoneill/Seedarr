@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.162](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.162) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary server theme and accent checks (#1640)
+
 ## [v3.0.161](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.161) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
