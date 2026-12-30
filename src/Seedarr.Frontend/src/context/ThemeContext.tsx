@@ -87,11 +87,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
       try {
         const storedTheme = localStorage.getItem(STORAGE_THEME_KEY);
-        if (!storedTheme && serverTheme && VALID_THEMES.includes(serverTheme)) {
+        if (!storedTheme && VALID_THEMES.includes(serverTheme)) {
           setThemeState(serverTheme);
         }
       } catch {
-        if (serverTheme && VALID_THEMES.includes(serverTheme)) {
+        if (VALID_THEMES.includes(serverTheme)) {
           setThemeState(serverTheme);
         }
       }
@@ -100,13 +100,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         const storedAccent = localStorage.getItem(STORAGE_ACCENT_KEY);
         if (
           !storedAccent &&
-          serverAccent &&
           VALID_ACCENTS.includes(serverAccent)
         ) {
           setAccentState(serverAccent);
         }
       } catch {
-        if (serverAccent && VALID_ACCENTS.includes(serverAccent)) {
+        if (VALID_ACCENTS.includes(serverAccent)) {
           setAccentState(serverAccent);
         }
       }
