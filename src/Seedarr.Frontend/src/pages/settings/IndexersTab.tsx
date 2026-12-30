@@ -25,6 +25,7 @@ import type {
   RssRule,
 } from "../../api/types";
 import { formatBytes, formatDate } from "../../utils/formatters";
+import { ownValue } from "../../utils/ownValue";
 import {
   TextInput,
   SelectInput,
@@ -1004,7 +1005,7 @@ export function IndexersTab() {
                 setEditing({
                   ...editing,
                   indexerType: v,
-                  url: defaults[v] || editing.url || "",
+                  url: ownValue(defaults, v) || editing.url || "",
                 });
                 setModalTestResult(null);
               }}
