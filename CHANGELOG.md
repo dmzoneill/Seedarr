@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.167](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.167) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove redundant torrent sorting fallbacks (#1645)
+
 ## [v3.0.166](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.166) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
