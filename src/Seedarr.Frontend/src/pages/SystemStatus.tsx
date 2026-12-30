@@ -127,7 +127,7 @@ function SystemStatus() {
       );
     } catch (err: unknown) {
       setIsShuttingDown(false);
-      const errMsg = (err as { message?: string })?.message || "Unknown error";
+      const errMsg = (err as { message?: string }).message || "Unknown error";
       showToast(
         t(
           "systemStatus.shutdownFailedToast",
