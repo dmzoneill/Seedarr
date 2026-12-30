@@ -1449,7 +1449,7 @@ export function TorrentTable({
         const orderA = a.sortOrder;
         const orderB = b.sortOrder;
         if (orderA !== orderB) return orderA - orderB;
-        return (a.id ?? 0) - (b.id ?? 0);
+        return a.id - b.id;
       });
       frozenOrderRef.current = result.map((t) => t.id);
       return result;
@@ -1463,7 +1463,6 @@ export function TorrentTable({
 
       if (sortKey === "eta") {
         const parseEta = (t: Torrent): number => {
-          if (t.eta == null) return 0;
           const num = typeof t.eta === "number" ? t.eta : Number(t.eta);
           return Number.isNaN(num) ? 0 : num;
         };
