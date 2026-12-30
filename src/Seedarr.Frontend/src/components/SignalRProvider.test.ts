@@ -16,7 +16,7 @@ import {
   type StateSnapshot,
 } from "../api/signalr";
 import type { Torrent } from "../api/types";
-import TorrentTable from "./TorrentTable";
+import TorrentTable, { TorrentNameCell } from "./TorrentTable";
 import {
   isHandledByNamedEvent,
   EVENT_INVALIDATION_MAP,
@@ -186,19 +186,29 @@ void describe("SignalR reconnect without a cached torrent list", () => {
       on: () => undefined,
       onreconnecting: () => undefined,
       onreconnected: (callback: () => void) => {
-        reconnect = () => Promise.resolve(callback());
+        reconnect = () => {
+          callback();
+          return Promise.resolve();
+        };
       },
       onclose: () => undefined,
       invoke: () => Promise.resolve(snapshot),
     } as unknown as HubConnection;
-    const originalBuild = HubConnectionBuilder.prototype.build;
-    HubConnectionBuilder.prototype.build = () => connection;
+    const originalBuild = Object.getOwnPropertyDescriptor(
+      HubConnectionBuilder.prototype,
+      "build",
+    );
+    assert.ok(originalBuild);
+    Object.defineProperty(HubConnectionBuilder.prototype, "build", {
+      ...originalBuild,
+      value: () => connection,
+    });
     try {
       getSignalRConnection();
     } finally {
-      HubConnectionBuilder.prototype.build = originalBuild;
+      Object.defineProperty(HubConnectionBuilder.prototype, "build", originalBuild);
     }
-    const originalGet = apiClient.get;
+    const originalGet = Object.getOwnPropertyDescriptor(apiClient, "get");
     const internals = (
       React as unknown as {
         __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: {
@@ -218,8 +228,8 @@ void describe("SignalR reconnect without a cached torrent list", () => {
       internals.H = {
         useState: (initial: unknown) => [initial, () => undefined],
         useRef: (current: unknown) => ({ current }),
-        useEffect: (effect: () => (() => void) | void) => {
-          cleanup = effect() || undefined;
+        useEffect: (effect: () => () => void) => {
+          cleanup = effect();
         },
       };
       const ReconnectHarness = () => {
@@ -243,20 +253,31 @@ void describe("SignalR reconnect without a cached torrent list", () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
 
-      const html = renderToStaticMarkup(
-        React.createElement(
-          QueryClientProvider,
-          { client: qc },
-          React.createElement(TorrentTable, {
-            torrents: qc.getQueryData<Torrent[]>(["torrents"]),
-            sortKey: "queuePosition",
-            sortAsc: true,
-          }),
-        ),
-      );
-      const order = [
-        ...html.matchAll(/aria-label="Select (Reconnect[A-Za-z]+)"/g),
-      ].map((match) => match[1]);
+      const order: string[] = [];
+      const nameCell = TorrentNameCell as unknown as {
+        type: (props: { torrent: Torrent }) => React.ReactNode;
+      };
+      const originalNameCell = nameCell.type;
+      try {
+        nameCell.type = (props) => {
+          order.push(props.torrent.name);
+          return originalNameCell(props);
+        };
+        renderToStaticMarkup(
+          React.createElement(
+            QueryClientProvider,
+            { client: qc },
+            React.createElement(TorrentTable, {
+              torrents: qc.getQueryData<Torrent[]>(["torrents"]),
+              sortKey: "queuePosition",
+              sortAsc: true,
+              visibleColumns: new Set(["name"]),
+            }),
+          ),
+        );
+      } finally {
+        nameCell.type = originalNameCell;
+      }
       assert.deepEqual(order, [
         "ReconnectGamma",
         "ReconnectAlpha",
@@ -266,7 +287,11 @@ void describe("SignalR reconnect without a cached torrent list", () => {
     } finally {
       internals.H = originalDispatcher;
       cleanup?.();
-      apiClient.get = originalGet;
+      if (originalGet) {
+        Object.defineProperty(apiClient, "get", originalGet);
+      } else {
+        Reflect.deleteProperty(apiClient, "get");
+      }
       qc.clear();
     }
   });
