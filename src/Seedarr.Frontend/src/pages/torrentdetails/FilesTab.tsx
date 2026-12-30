@@ -75,14 +75,14 @@ function FileTreeRow({
     : "Normal";
   const filePrio =
     !node.isDir && node.fileId !== undefined
-      ? (filePriorities[node.fileId] ?? node.priority ?? "Normal")
+      ? ((filePriorities[node.fileId] as FilePriority | undefined) ?? node.priority ?? "Normal")
       : "Normal";
   const dirWanted = node.isDir
     ? getDirectoryWanted(node, fileWanted, filePriorities)
     : { isWanted: true, isIndeterminate: false };
   const isWanted =
     !node.isDir && node.fileId !== undefined
-      ? (fileWanted[node.fileId] ??
+      ? ((fileWanted[node.fileId] as boolean | undefined) ??
         node.wanted ??
         formatPriority(filePrio) !== "Do Not Download")
       : true;
