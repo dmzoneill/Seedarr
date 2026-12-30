@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.153](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.153) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary uptime fallback in StatusBar (#1631)
+
 ## [v3.0.152](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.152) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
