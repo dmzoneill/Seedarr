@@ -1,5 +1,22 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import React from "react";
+(globalThis as unknown as { React: typeof React }).React = React;
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  HubConnectionBuilder,
+  HubConnectionState,
+  type HubConnection,
+} from "@microsoft/signalr";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { apiClient } from "../api/client";
+import {
+  getSignalRConnection,
+  useSignalR,
+  type StateSnapshot,
+} from "../api/signalr";
+import type { Torrent } from "../api/types";
+import TorrentTable from "./TorrentTable";
 import {
   isHandledByNamedEvent,
   EVENT_INVALIDATION_MAP,
@@ -112,5 +129,145 @@ void describe("SignalRProvider: configuration maps", () => {
     assert.ok(keyStrings.includes("trackerboost"));
     assert.ok(keyStrings.includes("categories"));
     assert.ok(keyStrings.includes("tags"));
+  });
+});
+
+void describe("SignalR reconnect without a cached torrent list", () => {
+  void it("loads full torrents so the table sorts correctly by Queue #", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity } },
+    });
+    const full = [
+      { id: 9, name: "ReconnectAlpha", sortOrder: 1 },
+      { id: 3, name: "ReconnectBravo", sortOrder: 2 },
+      { id: 5, name: "ReconnectGamma", sortOrder: 0 },
+    ].map(
+      (t) =>
+        ({
+          ...t,
+          infoHash: String(t.id).repeat(40),
+          status: "Downloading",
+          progress: 0.5,
+          totalSize: 1000,
+          downloadSpeed: 100,
+          uploadSpeed: 50,
+          uploaded: 100,
+          downloaded: 500,
+          ratio: 0.2,
+          seeders: 1,
+          leechers: 1,
+          eta: 30,
+          active: true,
+          dateAdded: "2026-09-18T10:00:00Z",
+        }) as unknown as Torrent,
+    );
+    const snapshot: StateSnapshot = {
+      torrents: full.map((t) => ({
+        id: t.id,
+        name: t.name,
+        status: t.status,
+        progress: t.progress,
+        downloadSpeed: t.downloadSpeed,
+        uploadSpeed: t.uploadSpeed,
+        eta: t.eta,
+        size: t.totalSize,
+        totalSize: t.totalSize,
+        active: t.active,
+      })),
+      downloadSpeed: 300,
+      uploadSpeed: 150,
+      timestampUtc: "2026-09-18T10:00:00Z",
+    };
+
+    let reconnect: (() => Promise<void>) | undefined;
+    let cleanup: (() => void) | undefined;
+    const connection = {
+      state: HubConnectionState.Connected,
+      on: () => undefined,
+      onreconnecting: () => undefined,
+      onreconnected: (callback: () => void) => {
+        reconnect = () => Promise.resolve(callback());
+      },
+      onclose: () => undefined,
+      invoke: () => Promise.resolve(snapshot),
+    } as unknown as HubConnection;
+    const originalBuild = HubConnectionBuilder.prototype.build;
+    HubConnectionBuilder.prototype.build = () => connection;
+    try {
+      getSignalRConnection();
+    } finally {
+      HubConnectionBuilder.prototype.build = originalBuild;
+    }
+    const originalGet = apiClient.get;
+    const internals = (
+      React as unknown as {
+        __CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE: {
+          H: unknown;
+        };
+      }
+    ).__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
+    const originalDispatcher = internals.H;
+    try {
+      apiClient.get = (<T>(endpoint: string): Promise<T> => {
+        if (endpoint === "/torrent") {
+          return Promise.resolve(full as T);
+        }
+        return Promise.reject(new Error("Unexpected request: " + endpoint));
+      }) as typeof apiClient.get;
+
+      internals.H = {
+        useState: (initial: unknown) => [initial, () => undefined],
+        useRef: (current: unknown) => ({ current }),
+        useEffect: (effect: () => (() => void) | void) => {
+          cleanup = effect() || undefined;
+        },
+      };
+      const ReconnectHarness = () => {
+        useSignalR(qc);
+        return null;
+      };
+      ReconnectHarness();
+      internals.H = originalDispatcher;
+
+      assert.equal(qc.getQueryData(["torrents"]), undefined);
+      assert.ok(reconnect);
+      await reconnect();
+      // The reconnect callback starts reconciliation without returning its promise.
+      for (
+        let attempt = 0;
+        attempt < 100 &&
+        (qc.getQueryData(["torrents"]) === undefined ||
+          qc.isFetching({ queryKey: ["torrents"] }) > 0);
+        attempt++
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+
+      const html = renderToStaticMarkup(
+        React.createElement(
+          QueryClientProvider,
+          { client: qc },
+          React.createElement(TorrentTable, {
+            torrents: qc.getQueryData<Torrent[]>(["torrents"]),
+            sortKey: "queuePosition",
+            sortAsc: true,
+          }),
+        ),
+      );
+      const order = [
+        ...html.matchAll(/aria-label="Select (Reconnect[A-Za-z]+)"/g),
+      ].map((match) => match[1]);
+      assert.deepEqual(order, [
+        "ReconnectGamma",
+        "ReconnectAlpha",
+        "ReconnectBravo",
+      ]);
+      assert.deepEqual(qc.getQueryData(["torrents"]), full);
+    } finally {
+      internals.H = originalDispatcher;
+      cleanup?.();
+      apiClient.get = originalGet;
+      qc.clear();
+    }
   });
 });
