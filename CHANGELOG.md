@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.157](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.157) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove unnecessary save error optional chain in OptionsTab (#1635)
+
 ## [v3.0.156](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.156) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
