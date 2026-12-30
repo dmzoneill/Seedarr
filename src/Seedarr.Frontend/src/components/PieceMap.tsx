@@ -364,7 +364,7 @@ export function PieceMap({
 
   // Compute file boundaries
   const fileBoundaries = useMemo<FileBoundary[]>(() => {
-    if (!files || files.length === 0) return [];
+    if (files.length === 0) return [];
     let curByte = 0;
     return files.map((file, idx) => {
       const startByte = curByte;
