@@ -263,8 +263,8 @@ class ApiClient {
     );
   }
 
-  deleteIdProvider(id: number): Promise<void> {
-    return this.delete<void>(`/config/auth/providers/${id}`);
+  deleteIdProvider(id: number): Promise<unknown> {
+    return this.delete<unknown>(`/config/auth/providers/${id}`);
   }
 
   getCategories(): Promise<Category[]> {
@@ -283,8 +283,8 @@ class ApiClient {
     return this.put<Category>(`/categories/${id}`, category);
   }
 
-  deleteCategory(id: number): Promise<void> {
-    return this.delete<void>(`/categories/${id}`);
+  deleteCategory(id: number): Promise<unknown> {
+    return this.delete<unknown>(`/categories/${id}`);
   }
 
   testIdProvider(
