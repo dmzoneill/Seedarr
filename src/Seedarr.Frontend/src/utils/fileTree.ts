@@ -288,7 +288,7 @@ export function getDescendantFiles(node: FileTreeNode): FileTreeNode[] {
  */
 export function getDirectoryPriority(
   node: FileTreeNode,
-  priorities?: Record<number, FilePriority>,
+  priorities?: Partial<Record<number, FilePriority>>,
 ): string {
   const files = getDescendantFiles(node);
   if (files.length === 0) return "Normal";
@@ -342,15 +342,15 @@ export function formatPriority(
  */
 export function getDirectoryWanted(
   node: FileTreeNode,
-  wanted?: Record<number, boolean>,
-  priorities?: Record<number, FilePriority>,
+  wanted?: Partial<Record<number, boolean>>,
+  priorities?: Partial<Record<number, FilePriority>>,
 ): { isWanted: boolean; isIndeterminate: boolean } {
   const files = getDescendantFiles(node);
   if (files.length === 0) return { isWanted: true, isIndeterminate: false };
 
   let wantedCount = 0;
   for (const f of files) {
-    let w: boolean;
+    let w: boolean | undefined;
     if (f.fileId !== undefined && wanted?.[f.fileId] !== undefined) {
       w = wanted[f.fileId];
     } else if (f.fileId !== undefined && priorities?.[f.fileId] !== undefined) {
