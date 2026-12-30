@@ -103,7 +103,7 @@ export function TrackersTab({ torrentId }: { torrentId: number }) {
 
   const attachedUrls = useMemo(() => {
     return new Set(
-      (trackers ?? []).map((t) => (t.url ?? "").trim().toLowerCase()),
+      (trackers ?? []).map((t) => t.url.trim().toLowerCase()),
     );
   }, [trackers]);
 
