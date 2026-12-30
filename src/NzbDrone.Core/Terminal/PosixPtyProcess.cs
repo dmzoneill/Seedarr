@@ -68,9 +68,6 @@ public class PosixPtyProcess : IPtyProcess
         envDict["SHELL"] = shellPath;
 
         var unmanagedToFree = new List<IntPtr>();
-        var shellPathPtr = IntPtr.Zero;
-        var argvPtr = IntPtr.Zero;
-        var envpPtr = IntPtr.Zero;
         var fileActions = Marshal.AllocHGlobal(1024);
         var attr = Marshal.AllocHGlobal(1024);
         unmanagedToFree.Add(fileActions);
@@ -81,11 +78,11 @@ public class PosixPtyProcess : IPtyProcess
 
         try
         {
-            shellPathPtr = AllocUtf8String(shellPath, unmanagedToFree);
-            argvPtr = AllocStringArray(finalArgs, unmanagedToFree);
+            var shellPathPtr = AllocUtf8String(shellPath, unmanagedToFree);
+            var argvPtr = AllocStringArray(finalArgs, unmanagedToFree);
 
             var envList = envDict.Select(kv => $"{kv.Key}={kv.Value}").ToList();
-            envpPtr = AllocStringArray(envList, unmanagedToFree);
+            var envpPtr = AllocStringArray(envList, unmanagedToFree);
 
             var win = new Winsize
             {
@@ -143,7 +140,6 @@ public class PosixPtyProcess : IPtyProcess
                 {
                     _logger.Debug("close masterFd failed");
                 }
-                masterFd = -1;
                 throw new Win32Exception(spawnRet, $"posix_spawn failed with error {spawnRet}");
             }
 
