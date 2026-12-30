@@ -47,7 +47,7 @@ function toNumberMap<T>(record?: Record<number, T>): Map<number, T> {
 }
 
 export function buildFileTree(
-  files: Array<Partial<TorrentFileInfo> & { path: string; size?: number }>,
+  files: Array<(Partial<TorrentFileInfo> & { path: string; size?: number }) | null | undefined>,
   options?: BuildFileTreeOptions,
 ): FileTreeNode[] {
   const root: FileTreeNode[] = [];
@@ -312,7 +312,7 @@ export function getDirectoryPriority(
  * Normalizes priority value to human-readable format.
  */
 export function formatPriority(
-  prio: FilePriority | string | undefined,
+  prio: FilePriority | string | null | undefined,
 ): string {
   if (prio === undefined || prio === null) return "Normal";
   const str = String(prio).toLowerCase();

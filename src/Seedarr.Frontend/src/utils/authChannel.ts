@@ -67,7 +67,7 @@ function notifyListeners(event: AuthEvent): void {
   });
 }
 
-function handleBroadcastMessage(event: MessageEvent<AuthEvent>): void {
+function handleBroadcastMessage(event: MessageEvent<AuthEvent | null>): void {
   if (event && event.data && typeof event.data.type === "string") {
     notifyListeners(event.data);
   }
@@ -76,7 +76,7 @@ function handleBroadcastMessage(event: MessageEvent<AuthEvent>): void {
 function handleStorageEvent(e: StorageEvent): void {
   if (e.key === AUTH_STORAGE_KEY && e.newValue) {
     try {
-      const parsed: AuthEvent = JSON.parse(e.newValue);
+      const parsed: AuthEvent | null = JSON.parse(e.newValue);
       if (parsed && typeof parsed.type === "string") {
         notifyListeners(parsed);
       }
