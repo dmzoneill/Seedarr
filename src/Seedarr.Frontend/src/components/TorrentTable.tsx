@@ -1916,7 +1916,7 @@ export function TorrentTable({
       e.preventDefault();
       e.stopPropagation();
       let effectiveSelectedIds = selectedIds;
-      if (torrent && selectedIds) {
+      if (torrent) {
         if (!selectedIds.has(torrent.id)) {
           effectiveSelectedIds = new Set([torrent.id]);
           if (propSelectAll) {
