@@ -52,8 +52,8 @@ function FileTreeRow({
   onFilePriority: (fileId: number, priority: FilePriority) => void;
   onDirectoryWanted: (node: FileTreeNode, wanted: boolean) => void;
   onFileWanted: (fileId: number, wanted: boolean) => void;
-  filePriorities: Record<number, FilePriority>;
-  fileWanted: Record<number, boolean>;
+  filePriorities: Partial<Record<number, FilePriority>>;
+  fileWanted: Partial<Record<number, boolean>>;
   onPlayMedia: (file: {
     id: number;
     path: string;
@@ -75,14 +75,14 @@ function FileTreeRow({
     : "Normal";
   const filePrio =
     !node.isDir && node.fileId !== undefined
-      ? ((filePriorities[node.fileId] as FilePriority | undefined) ?? node.priority ?? "Normal")
+      ? (filePriorities[node.fileId] ?? node.priority ?? "Normal")
       : "Normal";
   const dirWanted = node.isDir
     ? getDirectoryWanted(node, fileWanted, filePriorities)
     : { isWanted: true, isIndeterminate: false };
   const isWanted =
     !node.isDir && node.fileId !== undefined
-      ? ((fileWanted[node.fileId] as boolean | undefined) ??
+      ? (fileWanted[node.fileId] ??
         node.wanted ??
         formatPriority(filePrio) !== "Do Not Download")
       : true;
