@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.173](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.173) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Remove unused local assignments in PosixPtyProcess (#1656)
+- Remove unused local assignment in ChokeManager (#1655)
+
 ## [v3.0.172](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.172) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
