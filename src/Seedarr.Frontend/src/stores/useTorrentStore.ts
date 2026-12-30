@@ -457,14 +457,14 @@ export function computeAggregatedTorrentMetrics(
 
   for (const t of list) {
     const tel = telemetry[t.id];
-    const effectiveDl = tel?.downloadSpeed ?? t.downloadSpeed ?? 0;
-    const effectiveUl = tel?.uploadSpeed ?? t.uploadSpeed ?? 0;
-    const effectiveStatus = (tel?.status ?? t.status ?? "").toLowerCase();
-    const effectiveRatio = tel?.ratio ?? t.ratio ?? 0;
-    const effectiveSeeders = tel?.seeders ?? t.seeders ?? 0;
-    const effectiveLeechers = tel?.leechers ?? t.leechers ?? 0;
-    const effectiveUploaded = tel?.uploaded ?? t.uploaded ?? 0;
-    const effectiveDownloaded = tel?.downloaded ?? t.downloaded ?? 0;
+    const effectiveDl = tel?.downloadSpeed ?? t.downloadSpeed;
+    const effectiveUl = tel?.uploadSpeed ?? t.uploadSpeed;
+    const effectiveStatus = (tel?.status ?? t.status).toLowerCase();
+    const effectiveRatio = tel?.ratio ?? t.ratio;
+    const effectiveSeeders = tel?.seeders ?? t.seeders;
+    const effectiveLeechers = tel?.leechers ?? t.leechers;
+    const effectiveUploaded = tel?.uploaded ?? t.uploaded;
+    const effectiveDownloaded = tel?.downloaded ?? t.downloaded;
 
     dl += effectiveDl;
     ul += effectiveUl;
