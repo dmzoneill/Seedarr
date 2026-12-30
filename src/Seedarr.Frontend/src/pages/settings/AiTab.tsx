@@ -125,7 +125,7 @@ export function AiTab() {
       showToast(
         t("settingsTabs.ai.probeFailed", {
           error:
-            (err as { message?: string })?.message ||
+            (err as { message?: string }).message ||
             t("settingsTabs.notifications.unknownError"),
         }),
         "error",
