@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.169](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.169) - 2026-12-30
+
+### 🔧 Maintenance & Improvements
+- Describe missing database table position lookups (#1650)
+
 ## [v3.0.168](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.168) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
