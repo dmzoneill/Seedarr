@@ -192,9 +192,8 @@ export function IndexersTab() {
   const handleTest = (id: number) => {
     setTestResults((prev) => ({ ...prev, [id]: null }));
     setTestErrorMessages((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
+      const { [id]: _removed, ...remaining } = prev;
+      return remaining;
     });
     testMutation.mutate(id, {
       onSuccess: (data) => {
