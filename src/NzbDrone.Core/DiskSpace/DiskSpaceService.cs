@@ -50,7 +50,7 @@ public class MountInfo
 /// <summary>
 /// Raw drive space statistics.
 /// </summary>
-public struct DriveSpaceStats
+public record struct DriveSpaceStats
 {
     /// <summary>
     /// Gets or sets free space in bytes.
