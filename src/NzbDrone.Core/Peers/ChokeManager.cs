@@ -895,7 +895,6 @@ public class ChokeManager : BackgroundService, IChokeManager
             {
                 _optimisticSlots.Remove(infoHash);
                 _currentOptimisticPeerKey = null;
-                slot = null;
             }
         }
 
