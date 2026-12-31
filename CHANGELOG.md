@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.192](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.192) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Describe optional keyboard event targets in MediaPlayerModal (#1679)
+
 ## [v3.0.191](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.191) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
