@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.177](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.177) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Move network diagnostics cache reads and writes to a static helper (#1660)
+
 ## [v3.0.176](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.176) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
