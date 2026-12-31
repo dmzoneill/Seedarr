@@ -123,6 +123,28 @@ public class WatchFolderService : BackgroundService
         }
     }
 
+    public override void Dispose()
+    {
+        try
+        {
+            base.Dispose();
+        }
+        finally
+        {
+            if (_watcher != null)
+            {
+                try
+                {
+                    _watcher.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    _logger.Debug(ex, "Failed to disable or dispose file system watcher on shutdown");
+                }
+            }
+        }
+    }
+
     private void PeriodicScan(string watchPath)
     {
         if (!IsWatchFolderEnabled())
