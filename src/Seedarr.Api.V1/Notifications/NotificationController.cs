@@ -27,6 +27,8 @@ namespace Seedarr.Api.V1.Notifications;
 public class NotificationController : Controller
 {
     private static readonly Logger _logger = LogManager.GetCurrentClassLogger();
+    private static readonly char[] QueryValueSeparators = ['&', '#'];
+
     public const string PasswordMask = "********"; // NOSONAR /* not a credential: mask placeholder/header name/empty or vendor default */ // nosemgrep
 
     private readonly INotificationRepository _notificationRepository;
@@ -895,7 +897,8 @@ public class NotificationController : Controller
             {
                 if (string.Equals(existingParams.Groups[1].Value, incomingPrefix, StringComparison.OrdinalIgnoreCase))
                 {
-                    var existingToken = existingUrl.Substring(existingParams.Index + existingParams.Groups[1].Length).Split('&', '#')[0];
+                    var existingToken = existingUrl.Substring(existingParams.Index + existingParams.Groups[1].Length)
+                        .Split(QueryValueSeparators)[0];
                     var valueStart = incomingParams.Index + incomingParams.Groups[1].Length;
                     var incomingSuffix = result.Substring(incomingParams.Index + incomingParams.Length);
                     result = string.Concat(result.AsSpan(0, valueStart), existingToken, incomingSuffix);
