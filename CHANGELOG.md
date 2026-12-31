@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.187](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.187) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Mark node:test registrations in downloadSimulation.test.ts (#1673)
+
 ## [v3.0.186](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.186) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
