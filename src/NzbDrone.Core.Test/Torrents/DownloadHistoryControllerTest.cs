@@ -288,6 +288,59 @@ public class DownloadHistoryControllerTest
     }
 
     [Test]
+    [NonParallelizable]
+    public void GetAll_shares_poster_propagation_interval_across_controllers()
+    {
+        var flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var field = typeof(DownloadHistoryController).GetField("_nextPosterPropagationUtc", flags);
+        var gate = typeof(DownloadHistoryController).GetField("PosterPropagationGate", flags).GetValue(null);
+        object previous;
+        lock (gate)
+        {
+            previous = field.GetValue(null);
+            field.SetValue(null, DateTime.MinValue);
+        }
+
+        try
+        {
+            _historyService.GetAll(null, null, 500, 0).Returns(new List<DownloadHistory>());
+            var otherEnricher = Substitute.For<IArrMetadataEnricherService>();
+            var otherController = new DownloadHistoryController(_historyService, otherEnricher)
+            {
+                ControllerContext = new ControllerContext
+                {
+                    HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext()
+                }
+            };
+
+            Assert.That(_controller.GetAll().Result, Is.InstanceOf<OkObjectResult>());
+            Assert.That(otherController.GetAll().Result, Is.InstanceOf<OkObjectResult>());
+
+            _metadataEnricherService.Received(1).PropagateSeriesPosters();
+            otherEnricher.DidNotReceive().PropagateSeriesPosters();
+
+            lock (gate)
+            {
+                field.SetValue(null, DateTime.UtcNow.AddSeconds(-1));
+            }
+
+            otherEnricher.PropagateSeriesPosters().Returns(_ => throw new InvalidOperationException("propagation failed"));
+            Assert.That(otherController.GetAll().Result, Is.InstanceOf<OkObjectResult>());
+            Assert.That(_controller.GetAll().Result, Is.InstanceOf<OkObjectResult>());
+
+            otherEnricher.Received(1).PropagateSeriesPosters();
+            _metadataEnricherService.Received(1).PropagateSeriesPosters();
+        }
+        finally
+        {
+            lock (gate)
+            {
+                field.SetValue(null, previous);
+            }
+        }
+    }
+
+    [Test]
     public void Controller_should_have_Authorize_Reader_attribute()
     {
         var type = typeof(DownloadHistoryController);

@@ -95,14 +95,9 @@ public class DownloadHistoryController : Controller
         }
 
         var now = DateTime.UtcNow;
-        lock (PosterPropagationGate)
+        if (!TryBeginPosterPropagation(now))
         {
-            if (now < _nextPosterPropagationUtc)
-            {
-                return;
-            }
-
-            _nextPosterPropagationUtc = now.Add(PosterPropagationInterval);
+            return;
         }
 
         try
@@ -112,6 +107,20 @@ public class DownloadHistoryController : Controller
         catch (Exception ex)
         {
             _logger.Debug(ex, "Series poster propagation during history listing failed");
+        }
+    }
+
+    private static bool TryBeginPosterPropagation(DateTime now)
+    {
+        lock (PosterPropagationGate)
+        {
+            if (now < _nextPosterPropagationUtc)
+            {
+                return false;
+            }
+
+            _nextPosterPropagationUtc = now.Add(PosterPropagationInterval);
+            return true;
         }
     }
 
