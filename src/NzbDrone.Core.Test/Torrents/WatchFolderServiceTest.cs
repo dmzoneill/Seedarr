@@ -129,6 +129,34 @@ public class WatchFolderServiceTest
         Assert.That(() => watcher.EnableRaisingEvents = true, Throws.TypeOf<ObjectDisposedException>());
     }
 
+    private sealed class ThrowingWatcher : FileSystemWatcher
+    {
+        public int DisposeCount { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                DisposeCount++;
+                throw new InvalidOperationException("Watcher disposal failed");
+            }
+        }
+    }
+
+    [Test]
+    public void Dispose_should_handle_watcher_disposal_error()
+    {
+        var field = typeof(WatchFolderService).GetField("_watcher", BindingFlags.Instance | BindingFlags.NonPublic);
+        var watcher = new ThrowingWatcher();
+        field.SetValue(_subject, watcher);
+
+        Assert.DoesNotThrow(() => _subject.Dispose());
+        Assert.That(watcher.DisposeCount, Is.EqualTo(1));
+
+        field.SetValue(_subject, null);
+    }
+
     [Test]
     public void Dispose_before_start_does_not_throw()
     {
