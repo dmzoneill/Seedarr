@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.186](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.186) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Declare that HarvesterPanel array indexing can return undefined (#1671)
+- Declare nullable input for exported downsampling utility (#1672)
+
 ## [v3.0.185](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.185) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
