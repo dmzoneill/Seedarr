@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.180](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.180) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Move shared download history poster interval to a static helper (#1664)
+
 ## [v3.0.179](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.179) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
