@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.174](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.174) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Make DriveSpaceStats a record struct (#1657)
+
 ## [v3.0.173](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.173) - 2026-12-30
 
 ### 🔧 Maintenance & Improvements
