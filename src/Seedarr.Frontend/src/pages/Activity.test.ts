@@ -5,6 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Activity from "./Activity";
 import * as SharedSettings from "./settings/shared";
+import SystemNetwork from "./SystemNetwork";
+import { apiClient } from "../api/client";
+import type { NetworkDiagnostics, PortMapping } from "../api/types";
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
@@ -98,6 +101,93 @@ void describe("Shared settings inputs with missing values", () => {
       );
       const expected = value === 0 ? "0" : value === 42 ? "42" : "";
       assert.equal(markup.includes('value="' + expected + '"'), true);
+    }
+  });
+});
+
+void describe("SystemNetwork port mappings", () => {
+  const diagnostics: NetworkDiagnostics = {
+    localIp: "192.168.1.10",
+    externalIp: "203.0.113.10",
+    localAddresses: ["192.168.1.10"],
+    upnpAvailable: true,
+    proxyEnabled: false,
+    portMappings: [],
+    listeningPort: 6881,
+    activeConnections: 0,
+    uploadSlots: 4,
+    dhtEnabled: false,
+    dhtNodeCount: 0,
+    encryptionMode: "enabled",
+    encryptedConnections: 0,
+    plaintextConnections: 0,
+    encryptionPercentage: 0,
+  };
+
+  const mapping: PortMapping = {
+    internalPort: 6881,
+    externalPort: 6882,
+    protocol: "TCP",
+    description: "Mapped torrent port",
+    isActive: true,
+  };
+
+  function renderNetwork(data: NetworkDiagnostics | undefined, error = false) {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryOnMount: false } },
+    });
+    if (error) {
+      seedQueryError(queryClient, ["network", "diagnostics"], "diagnostics failed");
+    } else if (data !== undefined) {
+      queryClient.setQueryData(["network", "diagnostics"], data);
+    }
+    try {
+      return renderToStaticMarkup(
+        React.createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          React.createElement(SystemNetwork),
+        ),
+      );
+    } finally {
+      queryClient.clear();
+    }
+  }
+
+  void it("hides the port mapping card when diagnostics contain no mappings", () => {
+    const markup = renderNetwork(diagnostics);
+    assert.equal(markup.includes("192.168.1.10"), true);
+    assert.equal(markup.includes("Active Port Mappings"), false);
+  });
+
+  void it("shows port mappings returned by network diagnostics", () => {
+    const markup = renderNetwork({ ...diagnostics, portMappings: [mapping] });
+    assert.equal(markup.includes("Active Port Mappings"), true);
+    assert.equal(markup.includes("Mapped torrent port"), true);
+    assert.equal(markup.includes("6882"), true);
+  });
+
+  void it("shows a failure when diagnostics return no body", async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      const responses = [
+        () => new Response(null, { status: 204 }),
+        () => new Response("", { status: 200, headers: { "content-length": "0" } }),
+      ];
+      for (const response of responses) {
+        globalThis.fetch = () => Promise.resolve(response());
+        const data = await apiClient.get<NetworkDiagnostics | null>("/network/diagnostics");
+        assert.equal(data, null);
+      }
+
+      globalThis.fetch = () => Promise.resolve(new Response("", { status: 500 }));
+      await assert.rejects(apiClient.get<NetworkDiagnostics>("/network/diagnostics"));
+
+      const markup = renderNetwork(undefined, true);
+      assert.equal(markup.includes("Failed to load network diagnostic data."), true);
+      assert.equal(markup.includes("Active Port Mappings"), false);
+    } finally {
+      globalThis.fetch = originalFetch;
     }
   });
 });
