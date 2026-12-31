@@ -204,33 +204,7 @@ public class NetworkController : Controller
         var status = _networkStatusService.GetStatus();
         var now = global::System.DateTime.UtcNow;
 
-        int encryptedCount;
-        int plaintextCount;
-
-        lock (_diagnosticsCacheLock)
-        {
-            if (now - _lastDiagnosticsQueryTime < _diagnosticsCacheDuration)
-            {
-                encryptedCount = _cachedEncryptedCount;
-                plaintextCount = _cachedPlaintextCount;
-            }
-            else
-            {
-                if (_peerLogService != null)
-                {
-                    (encryptedCount, plaintextCount) = _peerLogService.GetConnectionCounts(now.AddHours(-24), now);
-                }
-                else
-                {
-                    encryptedCount = 0;
-                    plaintextCount = 0;
-                }
-
-                _cachedEncryptedCount = encryptedCount;
-                _cachedPlaintextCount = plaintextCount;
-                _lastDiagnosticsQueryTime = now;
-            }
-        }
+        (int encryptedCount, int plaintextCount) = GetCachedConnectionCounts(_peerLogService, now);
 
         var totalConnections = encryptedCount + plaintextCount;
 
@@ -258,6 +232,39 @@ public class NetworkController : Controller
                 ? global::System.Math.Round(encryptedCount * 100.0 / totalConnections, 1)
                 : 0
         });
+    }
+
+    private static (int Encrypted, int Plaintext) GetCachedConnectionCounts(IPeerConnectionLogService peerLogService, global::System.DateTime now)
+    {
+        int encryptedCount;
+        int plaintextCount;
+
+        lock (_diagnosticsCacheLock)
+        {
+            if (now - _lastDiagnosticsQueryTime < _diagnosticsCacheDuration)
+            {
+                encryptedCount = _cachedEncryptedCount;
+                plaintextCount = _cachedPlaintextCount;
+            }
+            else
+            {
+                if (peerLogService != null)
+                {
+                    (encryptedCount, plaintextCount) = peerLogService.GetConnectionCounts(now.AddHours(-24), now);
+                }
+                else
+                {
+                    encryptedCount = 0;
+                    plaintextCount = 0;
+                }
+
+                _cachedEncryptedCount = encryptedCount;
+                _cachedPlaintextCount = plaintextCount;
+                _lastDiagnosticsQueryTime = now;
+            }
+        }
+
+        return (encryptedCount, plaintextCount);
     }
 
     [HttpPost("test-port")]
