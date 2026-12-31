@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.182](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.182) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Make notification URL query separators explicit (#1666)
+
 ## [v3.0.181](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.181) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
