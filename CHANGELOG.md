@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.188](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.188) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Declare missing values supported by shared settings inputs (#1674)
+
 ## [v3.0.187](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.187) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
