@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -28,6 +29,47 @@ public class SystemResourceServiceTest
         _appFolderInfo.AppDataFolder.Returns("/tmp/seedarr_test_config");
 
         _subject = new SystemResourceService(_torrentService, _configService, _appFolderInfo);
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void GetHostMetrics_samples_cpu_after_interval_and_reuses_recent_sample()
+    {
+        const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Static;
+        var type = typeof(SystemResourceService);
+        var gate = type.GetField("CpuLock", flags).GetValue(null);
+        var timestampField = type.GetField("lastSampleTimestamp", flags);
+        var processorField = type.GetField("lastTotalProcessorTime", flags);
+        var cpuField = type.GetField("cachedCpuPercent", flags);
+        var previousTimestamp = timestampField.GetValue(null);
+        var previousProcessor = processorField.GetValue(null);
+        var previousCpu = cpuField.GetValue(null);
+
+        try
+        {
+            var oldTimestamp = Stopwatch.GetTimestamp() - (Stopwatch.Frequency * 2);
+            timestampField.SetValue(null, oldTimestamp);
+            cpuField.SetValue(null, 99.0);
+            var sampled = _subject.GetHostMetrics();
+            Assert.That(sampled.CpuProcessPercent, Is.GreaterThanOrEqualTo(0.0).And.LessThanOrEqualTo(100.0));
+            Assert.That(timestampField.GetValue(null), Is.GreaterThan(oldTimestamp));
+
+            var recent = Stopwatch.GetTimestamp();
+            timestampField.SetValue(null, recent);
+            cpuField.SetValue(null, 12.3);
+            var cached = _subject.GetHostMetrics();
+            Assert.That(cached.CpuProcessPercent, Is.EqualTo(12.3));
+            Assert.That(timestampField.GetValue(null), Is.EqualTo(recent));
+        }
+        finally
+        {
+            lock (gate)
+            {
+                timestampField.SetValue(null, previousTimestamp);
+                processorField.SetValue(null, previousProcessor);
+                cpuField.SetValue(null, previousCpu);
+            }
+        }
     }
 
     [Test]
