@@ -250,3 +250,135 @@ void describe("mediaPlayer: Codec error recovery message generator", () => {
     assert.ok(msg.includes("media decoding error occurred"));
   });
 });
+
+void describe("MediaPlayerModal keyboard shortcut targets", () => {
+  void it("ignores editable targets and handles shortcuts from other targets", async () => {
+    const ReactModule = await import("react");
+    const React = ReactModule.default;
+    const { QueryClient } = await import("@tanstack/react-query");
+    const { MediaPlayerModal } = await import("../components/MediaPlayerModal");
+
+    const internals: unknown = Reflect.get(
+      React,
+      "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE",
+    );
+    assert.ok(typeof internals === "object" && internals !== null);
+    const previous: unknown = Reflect.get(internals, "H");
+    const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+    const queryClient = new QueryClient();
+    const refs: Array<{ current: unknown }> = [];
+    const effects: Array<() => unknown> = [];
+    const listeners = new Map<string, (event: unknown) => void>();
+    const cleanups: Array<() => void> = [];
+    let plays = 0;
+
+    const media = {
+      paused: true,
+      play: () => {
+        plays++;
+        return Promise.resolve();
+      },
+      pause: () => {},
+    };
+    const fakeWindow = Object.assign(new EventTarget(), {
+      addEventListener: (name: string, listener: (event: unknown) => void) => {
+        listeners.set(name, listener);
+      },
+      removeEventListener: (name: string) => {
+        listeners.delete(name);
+      },
+      location: { origin: "http://localhost:3000", href: "http://localhost:3000/" },
+    });
+
+    try {
+      Object.defineProperty(globalThis, "window", { configurable: true, writable: true, value: fakeWindow });
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        writable: true,
+        value: Object.assign(new EventTarget(), { documentElement: {}, body: null }),
+      });
+      const useMemo = (factory: () => unknown) => factory();
+      Reflect.set(internals, "H", {
+        useState: (initial: unknown) => [
+          typeof initial === "function" ? Reflect.apply(initial, undefined, []) : initial,
+          () => {},
+        ],
+        useRef: (initial: unknown) => {
+          const ref = { current: initial };
+          refs.push(ref);
+          return ref;
+        },
+        useEffect: (effect: () => unknown) => {
+          effects.push(effect);
+        },
+        useLayoutEffect: () => {},
+        useInsertionEffect: () => {},
+        useMemo,
+        useCallback: (callback: unknown) => callback,
+        useContext: (context: object) =>
+          Reflect.get(context, "_currentValue") ?? queryClient,
+        use: (context: object) => Reflect.get(context, "_currentValue") ?? queryClient,
+        useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
+        useDebugValue: () => {},
+        useId: () => "media-player-test",
+        useReducer: (_reducer: unknown, initial: unknown) => [initial, () => {}],
+      });
+
+      MediaPlayerModal({
+        isOpen: true,
+        onClose: () => {},
+        torrent: { id: 1, name: "Example" },
+        file: { id: 2, path: "Example.mp4" },
+      });
+
+      // Capture the keyboard handler without running unrelated playback effects.
+      for (const effect of effects) {
+        if (effect.toString().includes("handleKeyDown")) {
+          const cleanup = effect();
+          if (typeof cleanup === "function") {
+            cleanups.push(() => {
+              Reflect.apply(cleanup, undefined, []);
+            });
+          }
+        }
+      }
+      const handler = listeners.get("keydown");
+      assert.ok(handler, "keyboard handler must be registered");
+      assert.ok(refs.length >= 2);
+      refs[0].current = media;
+
+      const press = (target: unknown) => {
+        let prevented = false;
+        handler({
+          key: " ",
+          code: "Space",
+          target,
+          preventDefault: () => {
+            prevented = true;
+          },
+        });
+        return prevented;
+      };
+
+      for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) {
+        assert.equal(press({ tagName, isContentEditable: false }), false);
+      }
+      assert.equal(press({ tagName: "DIV", isContentEditable: true }), false);
+      assert.equal(plays, 0);
+
+      assert.equal(press({ tagName: "DIV", isContentEditable: false }), true);
+      assert.equal(press(new EventTarget()), true);
+      assert.equal(press(null), true);
+      assert.equal(plays, 3);
+    } finally {
+      for (const cleanup of cleanups) cleanup();
+      Reflect.set(internals, "H", previous);
+      queryClient.clear();
+      if (savedWindow) Object.defineProperty(globalThis, "window", savedWindow);
+      else Reflect.deleteProperty(globalThis, "window");
+      if (savedDocument) Object.defineProperty(globalThis, "document", savedDocument);
+      else Reflect.deleteProperty(globalThis, "document");
+    }
+  });
+});

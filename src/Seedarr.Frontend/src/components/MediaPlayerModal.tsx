@@ -38,6 +38,16 @@ export interface MediaPlayerModalProps {
 
 export type SubtitleSize = "small" | "medium" | "large" | "x-large";
 
+// Keyboard events can target elements, documents, or the window.
+interface MediaKeyboardTarget extends EventTarget {
+  readonly tagName?: string;
+  readonly isContentEditable?: boolean;
+}
+
+type MediaKeyboardEvent = Omit<KeyboardEvent, "target"> & {
+  readonly target: MediaKeyboardTarget | null;
+};
+
 export function MediaPlayerModal({
   isOpen,
   onClose,
@@ -221,8 +231,8 @@ export function MediaPlayerModal({
 
     const SPEED_STEPS = [0.75, 1, 1.25, 1.5, 2];
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
+    const handleKeyDown = (e: MediaKeyboardEvent) => {
+      const target = e.target;
       const tagName = target?.tagName?.toLowerCase();
       if (
         tagName === "input" ||
