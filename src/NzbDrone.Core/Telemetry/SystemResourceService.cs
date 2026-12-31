@@ -43,26 +43,7 @@ public class SystemResourceService : ISystemResourceService
 
     public HostProcessResourceMetrics GetHostMetrics()
     {
-        double cpuPercent;
-        lock (CpuLock)
-        {
-            var nowTimestamp = Stopwatch.GetTimestamp();
-            var nowTotalProcessorTime = CurrentProcess.TotalProcessorTime;
-            var elapsedSeconds = (double)(nowTimestamp - lastSampleTimestamp) / Stopwatch.Frequency;
-
-            if (elapsedSeconds > 0.5)
-            {
-                var cpuUsedSeconds = (nowTotalProcessorTime - lastTotalProcessorTime).TotalSeconds;
-                var totalCapacity = elapsedSeconds * Environment.ProcessorCount;
-                cachedCpuPercent = totalCapacity > 0
-                    ? Math.Clamp(Math.Round((cpuUsedSeconds / totalCapacity) * 100.0, 1), 0.0, 100.0)
-                    : 0.0;
-                lastSampleTimestamp = nowTimestamp;
-                lastTotalProcessorTime = nowTotalProcessorTime;
-            }
-
-            cpuPercent = cachedCpuPercent;
-        }
+        double cpuPercent = SampleCpuPercent();
 
         try
         {
@@ -105,6 +86,29 @@ public class SystemResourceService : ISystemResourceService
             DiskDrives = GetDiskDrivesCached(),
             Timestamp = DateTime.UtcNow
         };
+    }
+
+    private static double SampleCpuPercent()
+    {
+        lock (CpuLock)
+        {
+            var nowTimestamp = Stopwatch.GetTimestamp();
+            var nowTotalProcessorTime = CurrentProcess.TotalProcessorTime;
+            var elapsedSeconds = (double)(nowTimestamp - lastSampleTimestamp) / Stopwatch.Frequency;
+
+            if (elapsedSeconds > 0.5)
+            {
+                var cpuUsedSeconds = (nowTotalProcessorTime - lastTotalProcessorTime).TotalSeconds;
+                var totalCapacity = elapsedSeconds * Environment.ProcessorCount;
+                cachedCpuPercent = totalCapacity > 0
+                    ? Math.Clamp(Math.Round((cpuUsedSeconds / totalCapacity) * 100.0, 1), 0.0, 100.0)
+                    : 0.0;
+                lastSampleTimestamp = nowTimestamp;
+                lastTotalProcessorTime = nowTotalProcessorTime;
+            }
+
+            return cachedCpuPercent;
+        }
     }
 
     public TorrentEngineMetrics GetTorrentEngineMetrics()
