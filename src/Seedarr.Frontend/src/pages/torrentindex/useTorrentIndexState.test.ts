@@ -88,10 +88,10 @@ async function runSpeedAdjustment(
   try {
     if (config) qc.setQueryData(["config", "seeding"], config);
     let adjust: ReturnType<typeof useTorrentIndexState>["adjustSpeed"] | undefined;
-    function Probe() {
+    const Probe = () => {
       adjust = useTorrentIndexState().adjustSpeed;
       return null;
-    }
+    };
     renderToStaticMarkup(
       React.createElement(
         MemoryRouter,
