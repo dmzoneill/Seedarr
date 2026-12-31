@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.189](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.189) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Use explicit fields when adjusting Seedarr speed limits (#1676)
+- Iterate over locale entries when synchronizing translations (#1675)
+
 ## [v3.0.188](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.188) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
