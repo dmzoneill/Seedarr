@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.183](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.183) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Share embedded document converter logger and serializer settings (#1667)
+
 ## [v3.0.182](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.182) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
