@@ -10,6 +10,7 @@ import {
 import type { QueryClient } from "@tanstack/react-query";
 import { apiClient, getUrlBase } from "./client";
 import { useAppStore } from "../store/app";
+import type { Torrent } from "./types";
 import { secureRandom } from "../utils/random";
 import { filterDeletedTorrents } from "../utils/torrentSignalRCache";
 
@@ -483,7 +484,10 @@ export function useSignalR(queryClient?: QueryClient) {
         if (snapshot) {
           notifySnapshot(snapshot);
           if (qc) {
-            if (snapshot.torrents) {
+            const needsFullList =
+              Boolean(snapshot.torrents) &&
+              !Array.isArray(qc.getQueryData(["torrents"]));
+            if (snapshot.torrents && !needsFullList) {
               const filteredSnapshot = filterDeletedTorrents(snapshot.torrents);
               qc.setQueryData(["torrents"], (old: unknown) => {
                 if (Array.isArray(old)) {
@@ -495,7 +499,7 @@ export function useSignalR(queryClient?: QueryClient) {
                     return snap ? { ...item, ...snap } : item;
                   });
                 }
-                return filteredSnapshot;
+                return old;
               });
             }
             if (
@@ -511,6 +515,16 @@ export function useSignalR(queryClient?: QueryClient) {
                   activeTorrents: snapshot.activeCount ?? prev.activeTorrents,
                   totalTorrents: snapshot.totalCount ?? prev.totalTorrents,
                 };
+              });
+            }
+            if (needsFullList) {
+              // Snapshots omit many torrent fields; load the complete list.
+              await qc.query({
+                queryKey: ["torrents"],
+                queryFn: ({ signal }) =>
+                  apiClient
+                    .get<Torrent[]>("/torrent", { signal })
+                    .then(filterDeletedTorrents),
               });
             }
           }
