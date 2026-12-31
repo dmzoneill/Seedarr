@@ -29,7 +29,7 @@ public class PingController : ControllerBase
     [Produces("application/json")]
     public ActionResult<PingResource> Ping()
     {
-        if (!IsDatastoreReady())
+        if (!IsDatastoreReady(_configRepository))
         {
             if (HttpMethods.IsHead(Request.Method))
             {
@@ -47,7 +47,7 @@ public class PingController : ControllerBase
         return Ok(new PingResource { Status = "OK" });
     }
 
-    private bool IsDatastoreReady()
+    private static bool IsDatastoreReady(IBasicRepository<ConfigModel> configRepository)
     {
         lock (ProbeLock)
         {
@@ -57,7 +57,7 @@ public class PingController : ControllerBase
             }
         }
 
-        var succeeded = ProbeDatastore();
+        var succeeded = ProbeDatastore(configRepository);
 
         lock (ProbeLock)
         {
@@ -68,11 +68,11 @@ public class PingController : ControllerBase
         return succeeded;
     }
 
-    private bool ProbeDatastore()
+    private static bool ProbeDatastore(IBasicRepository<ConfigModel> configRepository)
     {
         try
         {
-            _configRepository.All();
+            configRepository.All();
             return true;
         }
         catch
