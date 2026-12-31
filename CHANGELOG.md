@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.176](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.176) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Make ping probe methods static to match shared cache (#1659)
+
 ## [v3.0.175](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.175) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
