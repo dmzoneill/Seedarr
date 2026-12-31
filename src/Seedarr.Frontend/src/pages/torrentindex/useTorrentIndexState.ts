@@ -309,8 +309,18 @@ export function useTorrentIndexState() {
     (field: "maxUploadSpeedKbps" | "maxDownloadSpeedKbps", factor: number) => {
       if (!seedingConfig) return;
       const fallbacks = { maxUploadSpeedKbps: 625, maxDownloadSpeedKbps: 1250 };
-      const current =
-        seedingConfig[field] > 0 ? seedingConfig[field] : fallbacks[field];
+      let current: number;
+      if (field === "maxUploadSpeedKbps") {
+        current =
+          seedingConfig.maxUploadSpeedKbps > 0
+            ? seedingConfig.maxUploadSpeedKbps
+            : fallbacks.maxUploadSpeedKbps;
+      } else {
+        current =
+          seedingConfig.maxDownloadSpeedKbps > 0
+            ? seedingConfig.maxDownloadSpeedKbps
+            : fallbacks.maxDownloadSpeedKbps;
+      }
       saveSeedingConfig.mutate({
         ...seedingConfig,
         [field]: Math.max(1, Math.round(current * factor)),
