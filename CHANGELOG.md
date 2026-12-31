@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.190](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.190) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Describe optional keyboard event targets in FilesTab (#1677)
+
 ## [v3.0.189](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.189) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
