@@ -77,6 +77,7 @@ public class TimeOnlyTypeHandler : SqlMapper.TypeHandler<TimeOnly>
 
 public class DbFactory : IDbFactory
 {
+    private static readonly object TypeHandlersLock = new();
     private static bool _typeHandlersRegistered;
     private readonly Logger _logger = LogManager.GetCurrentClassLogger();
 
@@ -84,14 +85,7 @@ public class DbFactory : IDbFactory
     {
         TableRegistration.RegisterTables();
 
-        if (!_typeHandlersRegistered)
-        {
-            SqlMapper.AddTypeHandler(new SqliteDoubleTypeHandler());
-            SqlMapper.AddTypeHandler(new TimeOnlyTypeHandler());
-            SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<int>>());
-            SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<string>>());
-            _typeHandlersRegistered = true;
-        }
+        RegisterTypeHandlers();
 
         _logger.Info("Creating {0} database: {1}", dbType, RedactConnectionString(dbType, connectionString));
 
@@ -130,6 +124,21 @@ public class DbFactory : IDbFactory
         };
 
         return new Database(factory, dbType);
+    }
+
+    private static void RegisterTypeHandlers()
+    {
+        lock (TypeHandlersLock)
+        {
+            if (!_typeHandlersRegistered)
+            {
+                SqlMapper.AddTypeHandler(new SqliteDoubleTypeHandler());
+                SqlMapper.AddTypeHandler(new TimeOnlyTypeHandler());
+                SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<int>>());
+                SqlMapper.AddTypeHandler(new EmbeddedDocumentConverter<List<string>>());
+                _typeHandlersRegistered = true;
+            }
+        }
     }
 
     public static string GetMigrationConnectionString(DatabaseType dbType, string connectionString)

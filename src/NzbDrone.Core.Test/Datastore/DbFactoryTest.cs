@@ -162,6 +162,95 @@ public class DbFactoryTest
     }
 
     [Test]
+    public void Create_waits_for_type_handler_registration_lock()
+    {
+        var lockField = typeof(DbFactory).GetField("TypeHandlersLock", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(lockField, Is.Not.Null);
+        var registrationLock = lockField.GetValue(null);
+
+        var handlersField = typeof(SqlMapper).GetField("typeHandlers", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.That(handlersField, Is.Not.Null);
+        var handlers = handlersField.GetValue(null);
+        var lookup = handlers.GetType().GetMethod("TryGetValue");
+
+        object CurrentHandler()
+        {
+            var args = new object[] { typeof(double), null };
+            lookup.Invoke(handlers, args);
+            return args[1];
+        }
+
+        System.Threading.Tasks.Task task;
+        lock (registrationLock)
+        {
+            using var started = new System.Threading.ManualResetEventSlim(false);
+            task = System.Threading.Tasks.Task.Run(() =>
+            {
+                started.Set();
+                new DbFactory().Create(DatabaseType.SQLite, $"Data Source={_tempDbPath}");
+            });
+
+            Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True);
+            Assert.That(task.Wait(TimeSpan.FromMilliseconds(200)), Is.False);
+            Assert.That(TypeHandlerFlagField.GetValue(null), Is.False);
+        }
+
+        Assert.That(task.Wait(TimeSpan.FromSeconds(30)), Is.True);
+
+        var registered = CurrentHandler();
+        Assert.That(registered, Is.InstanceOf<SqliteDoubleTypeHandler>());
+        Assert.That(TypeHandlerFlagField.GetValue(null), Is.True);
+
+        var secondDb = Path.Combine(Path.GetTempPath(), $"seedarr_test2_{Guid.NewGuid():N}.db");
+        try
+        {
+            new DbFactory().Create(DatabaseType.SQLite, $"Data Source={secondDb}");
+            Assert.That(CurrentHandler(), Is.SameAs(registered));
+        }
+        finally
+        {
+            if (File.Exists(secondDb))
+            {
+                File.Delete(secondDb);
+            }
+        }
+    }
+
+    [Test]
+    public void Create_keeps_same_type_handlers_when_called_concurrently()
+    {
+        var paths = Enumerable.Range(0, 4)
+            .Select(_ => Path.Combine(Path.GetTempPath(), $"seedarr_parallel_{Guid.NewGuid():N}.db"))
+            .ToArray();
+
+        try
+        {
+            System.Threading.Tasks.Parallel.ForEach(paths, path =>
+            {
+                new DbFactory().Create(DatabaseType.SQLite, $"Data Source={path}");
+            });
+
+            Assert.That(TypeHandlerFlagField.GetValue(null), Is.True);
+            var args = new object[] { typeof(double), null };
+            var handlers = typeof(SqlMapper)
+                .GetField("typeHandlers", BindingFlags.Static | BindingFlags.NonPublic)
+                .GetValue(null);
+            handlers.GetType().GetMethod("TryGetValue").Invoke(handlers, args);
+            Assert.That(args[1], Is.InstanceOf<SqliteDoubleTypeHandler>());
+        }
+        finally
+        {
+            foreach (var path in paths)
+            {
+                if (File.Exists(path))
+                {
+                    File.Delete(path);
+                }
+            }
+        }
+    }
+
+    [Test]
     public void Create_skips_type_handler_registration_when_already_registered()
     {
         var factory = new DbFactory();
