@@ -3,21 +3,14 @@ using System.Collections.Generic;
 using System.Data;
 using System.Text.Json;
 using Dapper;
-using NLog;
 
 namespace NzbDrone.Core.Datastore;
 
 public class EmbeddedDocumentConverter<T> : SqlMapper.TypeHandler<T>
 {
-    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
     public override void SetValue(IDbDataParameter parameter, T value)
     {
-        parameter.Value = JsonSerializer.Serialize(value ?? CreateFallback(), Options);
+        parameter.Value = JsonSerializer.Serialize(value ?? CreateFallback(), EmbeddedDocumentConverterShared.Options);
     }
 
     public override T Parse(object value)
@@ -39,12 +32,13 @@ public class EmbeddedDocumentConverter<T> : SqlMapper.TypeHandler<T>
 
         try
         {
-            var result = JsonSerializer.Deserialize<T>(json, Options);
+            var result = JsonSerializer.Deserialize<T>(json, EmbeddedDocumentConverterShared.Options);
             return result ?? CreateFallback();
         }
         catch (Exception ex)
         {
-            Logger.Warn(ex, "Failed to deserialize embedded {0} document from database value: {1}", typeof(T).Name, json);
+            EmbeddedDocumentConverterShared.Logger.Warn(
+                ex, "Failed to deserialize embedded {0} document from database value: {1}", typeof(T).Name, json);
             return CreateFallback();
         }
     }

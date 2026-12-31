@@ -181,4 +181,33 @@ public class EmbeddedDocumentConverterTest
         _intListConverter.SetValue(nullParam, null);
         Assert.That(nullParam.Value, Is.EqualTo("[]"));
     }
+
+    [Test]
+    public void Parse_should_log_deserialization_errors_under_original_converter_name()
+    {
+        var memoryTarget = ConfigureMemoryTarget();
+        memoryTarget.Layout = "${logger} ${message}";
+
+        _intListConverter.Parse("invalid-int-list");
+        _stringListConverter.Parse("invalid-string-list");
+
+        Assert.That(memoryTarget.Logs, Has.Count.EqualTo(2));
+        Assert.That(memoryTarget.Logs, Has.All.StartsWith("NzbDrone.Core.Datastore.EmbeddedDocumentConverter`1 "));
+    }
+
+    [Test]
+    public void Parse_should_deserialize_json_properties_regardless_of_case()
+    {
+        var converter = new EmbeddedDocumentConverter<Document>();
+
+        var result = converter.Parse(@"{""title"":""example""}");
+
+        Assert.That(result.Title, Is.EqualTo("example"));
+        Assert.That(EmbeddedDocumentConverterShared.Options.PropertyNameCaseInsensitive, Is.True);
+    }
+
+    public class Document
+    {
+        public string Title { get; set; }
+    }
 }
