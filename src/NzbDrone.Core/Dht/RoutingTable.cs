@@ -785,7 +785,7 @@ public class RoutingTable
         return 0; // Same as local node
     }
 
-    private readonly struct NodeDistanceComparer : IComparer<DhtNode>
+    private readonly record struct NodeDistanceComparer : IComparer<DhtNode>
     {
         private readonly byte[] _target;
 
