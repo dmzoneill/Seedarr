@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.179](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.179) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Move shared manual RSS sync state to static helpers (#1663)
+
 ## [v3.0.178](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.178) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
