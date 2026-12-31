@@ -18,6 +18,20 @@ void describe("downsampleLTTB", () => {
     );
   });
 
+  void it("returns empty array for null or undefined input", () => {
+    for (const data of [null, undefined]) {
+      assert.deepEqual(
+        downsampleLTTB(
+          data,
+          5,
+          (d: { x: number; y: number }) => d.x,
+          (d: { x: number; y: number }) => d.y,
+        ),
+        [],
+      );
+    }
+  });
+
   void it("returns empty array for non-positive target", () => {
     assert.deepEqual(
       downsampleLTTB(
