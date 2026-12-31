@@ -309,6 +309,20 @@ public class NotificationControllerTest
         Assert.That(restored, Is.EqualTo(existing));
     }
 
+    [TestCase("#oldfragment", "#newfragment")]
+    [TestCase("&mode=old", "&mode=new")]
+    [TestCase("#old&fragment", "#new&fragment")]
+    [TestCase("", "")]
+    public void RestoreUrl_stops_query_value_at_ampersand_or_fragment(string oldSuffix, string newSuffix)
+    {
+        var existing = "https://example.com/hook?password=secretpass" + oldSuffix;
+        var masked = "https://example.com/hook?password=********" + newSuffix;
+
+        var restored = NotificationController.RestoreUrl(masked, existing);
+
+        Assert.That(restored, Is.EqualTo("https://example.com/hook?password=secretpass" + newSuffix));
+    }
+
     [Test]
     public void RestoreUrl_restores_userKey_and_token_query_params_together()
     {
