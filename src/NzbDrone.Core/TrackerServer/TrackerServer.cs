@@ -581,7 +581,8 @@ public class TrackerServer : BackgroundService, IHandle<ConfigSavedEvent>, IDisp
         }
 
         var result = new List<byte>(encoded.Length);
-        for (var i = 0; i < encoded.Length; i++)
+        var i = 0;
+        while (i < encoded.Length)
         {
             if (encoded[i] == '%' && i + 2 < encoded.Length)
             {
@@ -590,12 +591,13 @@ public class TrackerServer : BackgroundService, IHandle<ConfigSavedEvent>, IDisp
                 if (h1 >= 0 && h2 >= 0)
                 {
                     result.Add((byte)((h1 << 4) | h2));
-                    i += 2;
+                    i += 3;
                     continue;
                 }
             }
 
             result.Add((byte)encoded[i]);
+            i++;
         }
 
         return result.ToArray();
