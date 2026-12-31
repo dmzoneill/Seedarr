@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import * as d3 from "d3";
 import { apiClient } from "../api/client";
 import { useTranslation } from "../i18n";
+import { ownValue } from "../utils/ownValue";
 import type {
   DatabaseTable,
   DatabaseSchemaResponse,
@@ -286,7 +287,7 @@ export default function DatabaseExplorer() {
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const initialPos = positions[tableName] || { x: 50, y: 50 };
+    const initialPos = ownValue(positions, tableName) || { x: 50, y: 50 };
 
     const onMouseMove = (moveEvent: MouseEvent) => {
       const dx = moveEvent.clientX - startX;
