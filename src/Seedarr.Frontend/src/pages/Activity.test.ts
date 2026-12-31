@@ -86,9 +86,8 @@ void describe("Shared settings inputs with missing values", () => {
       const markup = renderToStaticMarkup(
         React.createElement(SharedSettings.TextInput, { label: "Name", value, onChange }),
       );
-      const input = markup.split("<input")[1].split(">")[0];
-      const renderedValue = input.split('value="')[1].split('"')[0];
-      assert.equal(renderedValue, value === undefined ? "" : value);
+      const expected = value === undefined ? "" : value;
+      assert.equal(markup.includes('value="' + expected + '"'), true);
     }
   });
 
@@ -98,9 +97,7 @@ void describe("Shared settings inputs with missing values", () => {
         React.createElement(SharedSettings.NumberInput, { label: "Count", value, onChange }),
       );
       const expected = value === 0 ? "0" : value === 42 ? "42" : "";
-      const input = markup.split("<input")[1].split(">")[0];
-      const renderedValue = input.split('value="')[1].split('"')[0];
-      assert.equal(renderedValue, expected);
+      assert.equal(markup.includes('value="' + expected + '"'), true);
     }
   });
 });
