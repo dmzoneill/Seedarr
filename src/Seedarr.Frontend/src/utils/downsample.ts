@@ -10,7 +10,7 @@
  * @param getY Accessor for the Y dimension (e.g. speed, value)
  */
 export function downsampleLTTB<T>(
-  data: T[],
+  data: T[] | null | undefined,
   targetPoints: number,
   getX: (d: T) => number,
   getY: (d: T) => number,
