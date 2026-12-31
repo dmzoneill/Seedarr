@@ -42,12 +42,10 @@ public class DeveloperQualityService : IDeveloperQualityService
 
     public async Task<DeveloperQualityReport> GetQualityReportAsync(CancellationToken cancellationToken = default)
     {
-        lock (CacheLock)
+        var cachedReport = GetCachedReport();
+        if (cachedReport != null)
         {
-            if (_cachedReport != null && _cacheExpiry > DateTime.UtcNow)
-            {
-                return _cachedReport;
-            }
+            return cachedReport;
         }
 
         var report = new DeveloperQualityReport
@@ -68,13 +66,31 @@ public class DeveloperQualityService : IDeveloperQualityService
         // 3. Fetch GitHub Actions Runs (CI/CD, CodeQL, Codacy, SonarCloud)
         await PopulateGitHubWorkflowsAsync(report, cancellationToken);
 
+        StoreCachedReport(report);
+
+        return report;
+    }
+
+    private static DeveloperQualityReport GetCachedReport()
+    {
+        lock (CacheLock)
+        {
+            if (_cachedReport != null && _cacheExpiry > DateTime.UtcNow)
+            {
+                return _cachedReport;
+            }
+        }
+
+        return null;
+    }
+
+    private static void StoreCachedReport(DeveloperQualityReport report)
+    {
         lock (CacheLock)
         {
             _cachedReport = report;
             _cacheExpiry = DateTime.UtcNow.Add(CacheDuration);
         }
-
-        return report;
     }
 
     private async Task PopulateSonarQualityGateAsync(DeveloperQualityReport report, CancellationToken cancellationToken)
