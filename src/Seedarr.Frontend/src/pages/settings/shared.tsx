@@ -403,7 +403,7 @@ export function NumberInput({
   onBlur,
 }: {
   label: string;
-  value: number;
+  value: number | null | undefined;
   onChange: (v: number) => void;
   min?: number;
   max?: number;
@@ -420,7 +420,7 @@ export function NumberInput({
     value !== undefined && value !== null && !Number.isNaN(value) ? String(value) : "";
   const [text, setText] = useState<string>(initialText);
   const textRef = useRef<string>(initialText);
-  const lastValueRef = useRef<number>(value);
+  const lastValueRef = useRef<number | null | undefined>(value);
 
   useEffect(() => {
     if (value !== lastValueRef.current) {
@@ -533,7 +533,7 @@ export function TextInput({
   rightElement,
 }: {
   label: string;
-  value: string;
+  value: string | undefined;
   onChange: (v: string) => void;
   placeholder?: string;
   hint?: string;

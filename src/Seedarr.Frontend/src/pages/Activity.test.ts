@@ -4,6 +4,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Activity from "./Activity";
+import * as SharedSettings from "./settings/shared";
 
 (globalThis as unknown as { React: typeof React }).React = React;
 
@@ -74,5 +75,29 @@ void describe("Activity torrent load errors", () => {
     assert.ok(markup.includes("Failed to load speed history."));
     assert.equal(markup.includes("Failed to load torrents."), false);
     assert.ok(markup.includes(">—<"));
+  });
+});
+
+void describe("Shared settings inputs with missing values", () => {
+  const onChange = () => {};
+
+  void it("renders text values and displays an empty input for undefined text", () => {
+    for (const value of [undefined, "", "example"]) {
+      const markup = renderToStaticMarkup(
+        React.createElement(SharedSettings.TextInput, { label: "Name", value, onChange }),
+      );
+      const expected = value === undefined ? "" : value;
+      assert.equal(markup.includes('value="' + expected + '"'), true);
+    }
+  });
+
+  void it("renders numeric values, including zero, and displays empty input for missing numbers", () => {
+    for (const value of [null, undefined, Number.NaN, 0, 42]) {
+      const markup = renderToStaticMarkup(
+        React.createElement(SharedSettings.NumberInput, { label: "Count", value, onChange }),
+      );
+      const expected = value === 0 ? "0" : value === 42 ? "42" : "";
+      assert.equal(markup.includes('value="' + expected + '"'), true);
+    }
   });
 });
