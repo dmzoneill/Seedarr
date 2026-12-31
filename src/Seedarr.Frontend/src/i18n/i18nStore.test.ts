@@ -73,7 +73,14 @@ void describe("i18nStore", () => {
 void describe("sync-i18n locale synchronization", () => {
   void it("writes each locale with its declared variable name and preserves translations", () => {
     const scriptPath = path.resolve(import.meta.dirname, "../../scripts/sync-i18n.js");
-    const script = fs.readFileSync(scriptPath, "utf8");
+    const previousDirectory = process.cwd();
+    let script: string;
+    try {
+      process.chdir(path.dirname(scriptPath));
+      script = fs.readFileSync("./sync-i18n.js", "utf8");
+    } finally {
+      process.chdir(previousDirectory);
+    }
     const locales = path.resolve(path.dirname(scriptPath), "../src/i18n/locales");
     const files = new Map<string, string>();
     files.set(
