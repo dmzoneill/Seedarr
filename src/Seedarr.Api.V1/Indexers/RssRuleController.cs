@@ -269,38 +269,29 @@ public class RssRuleController : Controller
             return BadRequest(new { message = "RSS sync service is not available." });
         }
 
-        lock (_syncLock)
+        var (admission, remaining) = TryBeginManualSync();
+        if (admission == ManualSyncAdmission.InProgress)
         {
-            if (_manualSyncInFlight)
+            return StatusCode(429, new
             {
-                return StatusCode(429, new
-                {
-                    message = "RSS sync is already in progress. Please wait for the current sync to finish.",
-                    retryAfterSeconds = 1
-                });
-            }
+                message = "RSS sync is already in progress. Please wait for the current sync to finish.",
+                retryAfterSeconds = 1
+            });
+        }
 
-            var elapsed = DateTime.UtcNow - _lastSyncTime;
-            if (elapsed < _syncCooldown)
+        if (admission == ManualSyncAdmission.Cooldown)
+        {
+            return StatusCode(429, new
             {
-                var remaining = Math.Ceiling((_syncCooldown - elapsed).TotalSeconds);
-                return StatusCode(429, new
-                {
-                    message = $"RSS sync is rate limited. Please wait {remaining} second(s) before syncing again.",
-                    retryAfterSeconds = remaining
-                });
-            }
-
-            _manualSyncInFlight = true;
+                message = $"RSS sync is rate limited. Please wait {remaining} second(s) before syncing again.",
+                retryAfterSeconds = remaining
+            });
         }
 
         try
         {
             var grabbedCount = _rssSyncService.Sync(isManual: true);
-            lock (_syncLock)
-            {
-                _lastSyncTime = DateTime.UtcNow;
-            }
+            RecordManualSyncSuccess();
 
             return Ok(new { success = true, grabbedCount });
         }
@@ -310,10 +301,51 @@ public class RssRuleController : Controller
         }
         finally
         {
-            lock (_syncLock)
+            EndManualSync();
+        }
+    }
+
+    private enum ManualSyncAdmission
+    {
+        Started,
+        InProgress,
+        Cooldown
+    }
+
+    private static (ManualSyncAdmission Admission, double RemainingSeconds) TryBeginManualSync()
+    {
+        lock (_syncLock)
+        {
+            if (_manualSyncInFlight)
             {
-                _manualSyncInFlight = false;
+                return (ManualSyncAdmission.InProgress, 0);
             }
+
+            var elapsed = DateTime.UtcNow - _lastSyncTime;
+            if (elapsed < _syncCooldown)
+            {
+                var remaining = Math.Ceiling((_syncCooldown - elapsed).TotalSeconds);
+                return (ManualSyncAdmission.Cooldown, remaining);
+            }
+
+            _manualSyncInFlight = true;
+            return (ManualSyncAdmission.Started, 0);
+        }
+    }
+
+    private static void RecordManualSyncSuccess()
+    {
+        lock (_syncLock)
+        {
+            _lastSyncTime = DateTime.UtcNow;
+        }
+    }
+
+    private static void EndManualSync()
+    {
+        lock (_syncLock)
+        {
+            _manualSyncInFlight = false;
         }
     }
 
