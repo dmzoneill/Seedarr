@@ -316,11 +316,10 @@ function main() {
   console.log(`[en] Updated en.ts (Total keys: ${enTotalKeys})`);
 
   // 6. Synchronize each of the 19 other locales
-  const otherLocales = Object.keys(LOCALE_VARS).filter((l) => l !== "en");
+  const otherLocales = Object.entries(LOCALE_VARS).filter(([l]) => l !== "en");
 
-  for (const loc of otherLocales) {
+  for (const [loc, varName] of otherLocales) {
     const filePath = path.join(LOCALES_DIR, `${loc}.ts`);
-    const varName = LOCALE_VARS[loc];
 
     let currentObj = {};
     if (fs.existsSync(filePath)) {
