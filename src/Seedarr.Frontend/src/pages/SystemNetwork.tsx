@@ -626,7 +626,7 @@ function SystemNetwork() {
       </div>
 
       {/* Port Mappings Card */}
-      {((diag.portMappings && diag.portMappings.length > 0) ||
+      {((diag.portMappings.length > 0) ||
         (portMapping?.mappings && portMapping.mappings.length > 0) ||
         portMapping?.protocol) && (
         <div
