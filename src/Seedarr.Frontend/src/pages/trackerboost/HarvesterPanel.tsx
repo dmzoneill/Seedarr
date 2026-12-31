@@ -22,6 +22,13 @@ export interface HarvesterPanelProps {
   onSelectKey: (key: string) => void;
 }
 
+// Indexing an array can return undefined when that position does not exist.
+type FilteredDownloads = {
+  [K in keyof UnifiedDownloadItem[]]: K extends number
+    ? UnifiedDownloadItem | undefined
+    : UnifiedDownloadItem[][K];
+};
+
 export function HarvesterPanel({
   unifiedItems,
   torrentsLoading,
@@ -43,7 +50,7 @@ export function HarvesterPanel({
   const injectTracker = useInjectTrackerToTorrent();
   const boostAll = useBoostAllTorrents();
 
-  const filteredDownloads = useMemo(() => {
+  const filteredDownloads = useMemo<FilteredDownloads>(() => {
     return unifiedItems.filter((item) => {
       if (downloadFilter === "public" && item.isPrivate) return false;
       if (downloadFilter === "private" && !item.isPrivate) return false;
