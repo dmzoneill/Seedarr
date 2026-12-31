@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.185](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.185) - 2026-12-31
+
+### 🔧 Maintenance & Improvements
+- Rewrite TrackerServer percent-decoding loop as a while loop (#1670)
+
 ## [v3.0.184](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.184) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
