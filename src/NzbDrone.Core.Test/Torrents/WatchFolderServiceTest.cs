@@ -74,6 +74,96 @@ public class WatchFolderServiceTest
     }
 
     [Test]
+    public async Task Dispose_after_start_disposes_owned_watcher_and_can_be_repeated()
+    {
+        var watchDir = Path.Combine(_tempDir, "dispose-watch");
+        _configService.WatchFolderPath.Returns(watchDir);
+        var field = typeof(WatchFolderService).GetField("_watcher", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        await _subject.StartAsync(CancellationToken.None);
+        FileSystemWatcher watcher = null;
+        for (var attempt = 0; attempt < 100 && watcher == null; attempt++)
+        {
+            watcher = field.GetValue(_subject) as FileSystemWatcher;
+            if (watcher == null)
+            {
+                await Task.Delay(20);
+            }
+        }
+
+        Assert.That(watcher, Is.Not.Null);
+        Assert.That(watcher.EnableRaisingEvents, Is.True);
+        await _subject.StopAsync(CancellationToken.None);
+
+        _subject.Dispose();
+
+        Assert.That(watcher.EnableRaisingEvents, Is.False);
+        Assert.That(() => watcher.EnableRaisingEvents = true, Throws.TypeOf<ObjectDisposedException>());
+        Assert.DoesNotThrow(() => _subject.Dispose());
+    }
+
+    [Test]
+    public async Task Dispose_while_running_releases_owned_watcher()
+    {
+        var watchDir = Path.Combine(_tempDir, "dispose-running-watch");
+        _configService.WatchFolderPath.Returns(watchDir);
+        var field = typeof(WatchFolderService).GetField("_watcher", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        await _subject.StartAsync(CancellationToken.None);
+        FileSystemWatcher watcher = null;
+        for (var attempt = 0; attempt < 100 && watcher == null; attempt++)
+        {
+            watcher = field.GetValue(_subject) as FileSystemWatcher;
+            if (watcher == null)
+            {
+                await Task.Delay(20);
+            }
+        }
+
+        Assert.That(watcher, Is.Not.Null);
+        Assert.That(watcher.EnableRaisingEvents, Is.True);
+
+        _subject.Dispose();
+
+        Assert.That(watcher.EnableRaisingEvents, Is.False);
+        Assert.That(() => watcher.EnableRaisingEvents = true, Throws.TypeOf<ObjectDisposedException>());
+    }
+
+    private sealed class ThrowingWatcher : FileSystemWatcher
+    {
+        public int DisposeCount { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            if (disposing)
+            {
+                DisposeCount++;
+                throw new InvalidOperationException("Watcher disposal failed");
+            }
+        }
+    }
+
+    [Test]
+    public void Dispose_should_handle_watcher_disposal_error()
+    {
+        var field = typeof(WatchFolderService).GetField("_watcher", BindingFlags.Instance | BindingFlags.NonPublic);
+        var watcher = new ThrowingWatcher();
+        field.SetValue(_subject, watcher);
+
+        Assert.DoesNotThrow(() => _subject.Dispose());
+        Assert.That(watcher.DisposeCount, Is.EqualTo(1));
+
+        field.SetValue(_subject, null);
+    }
+
+    [Test]
+    public void Dispose_before_start_does_not_throw()
+    {
+        Assert.DoesNotThrow(() => _subject.Dispose());
+    }
+
+    [Test]
     public void ProcessTorrentFile_should_not_import_or_delete_when_disabled()
     {
         _configService.WatchFolderEnabled.Returns(false);
