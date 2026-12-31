@@ -83,20 +83,24 @@ void describe("Shared settings inputs with missing values", () => {
 
   void it("renders text values and displays an empty input for undefined text", () => {
     for (const value of [undefined, "", "example"]) {
-      const html = renderToStaticMarkup(
+      const markup = renderToStaticMarkup(
         React.createElement(SharedSettings.TextInput, { label: "Name", value, onChange }),
       );
-      assert.ok(html.includes('value="' + (value === undefined ? "" : value) + '"'), html);
+      const input = markup.split("<input")[1].split(">")[0];
+      const renderedValue = input.split('value="')[1].split('"')[0];
+      assert.equal(renderedValue, value === undefined ? "" : value);
     }
   });
 
   void it("renders numeric values, including zero, and displays empty input for missing numbers", () => {
     for (const value of [null, undefined, Number.NaN, 0, 42]) {
-      const html = renderToStaticMarkup(
+      const markup = renderToStaticMarkup(
         React.createElement(SharedSettings.NumberInput, { label: "Count", value, onChange }),
       );
       const expected = value === 0 ? "0" : value === 42 ? "42" : "";
-      assert.ok(html.includes('value="' + expected + '"'), html);
+      const input = markup.split("<input")[1].split(">")[0];
+      const renderedValue = input.split('value="')[1].split('"')[0];
+      assert.equal(renderedValue, expected);
     }
   });
 });
