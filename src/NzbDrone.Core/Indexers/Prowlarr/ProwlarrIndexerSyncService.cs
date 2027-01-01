@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using NLog;
@@ -128,7 +129,28 @@ public class ProwlarrIndexerSyncService : IProwlarrIndexerSyncService
 
         if (prowlarrDefinitions.Count == 0)
         {
-            return null;
+            // A synced Torznab row already contains everything needed to
+            // rediscover Prowlarr. Do not require a second visible control row
+            // just to keep synchronization alive.
+            var synced = allIndexers
+                .Where(i => string.Equals(i.IndexerType, "Torznab", StringComparison.OrdinalIgnoreCase)
+                    && ProwlarrSyncMetadata.IsProwlarrSyncedIndexer(i)
+                    && !string.IsNullOrWhiteSpace(i.Url)
+                    && !string.IsNullOrWhiteSpace(i.ApiKey))
+                .Select(i => new IndexerDefinition
+                {
+                    Id = -1,
+                    Name = "Prowlarr",
+                    IndexerType = "Prowlarr",
+                    Url = NormalizeProwlarrBaseUrl(i.Url),
+                    ApiKey = i.ApiKey,
+                    Enable = true
+                })
+                .GroupBy(i => $"{i.Url}|{i.ApiKey}", StringComparer.OrdinalIgnoreCase)
+                .Select(g => g.First())
+                .ToList();
+
+            return synced.Count > 0 ? synced : null;
         }
 
         var enabled = prowlarrDefinitions.Where(i => i.Enable).ToList();
@@ -188,7 +210,7 @@ public class ProwlarrIndexerSyncService : IProwlarrIndexerSyncService
         var localSyncedIndexers = allIndexers.Where(i =>
             string.Equals(i.IndexerType, "Torznab", StringComparison.OrdinalIgnoreCase) &&
             ProwlarrSyncMetadata.IsProwlarrSyncedIndexer(i) &&
-            (prowlarrDef.Id == 0 ||
+            (prowlarrDef.Id <= 0 ||
              ProwlarrSyncMetadata.GetProwlarrInstanceId(i) == prowlarrDef.Id ||
              (!ProwlarrSyncMetadata.GetProwlarrInstanceId(i).HasValue && i.Url != null && i.Url.StartsWith(hostUrl, StringComparison.OrdinalIgnoreCase)))).ToList();
 
@@ -229,8 +251,8 @@ public class ProwlarrIndexerSyncService : IProwlarrIndexerSyncService
                 : $"Indexer {prowlarrIndexerId}";
 
             var indexerName = rawName.StartsWith("Prowlarr - ", StringComparison.OrdinalIgnoreCase)
-                ? rawName
-                : $"Prowlarr - {rawName}";
+                ? rawName["Prowlarr - ".Length..]
+                : rawName;
 
             var categoryList = ExtractCategories(indexerElem);
             var categoriesStr = categoryList.Count > 0 ? string.Join(",", categoryList) : null;
@@ -427,5 +449,10 @@ public class ProwlarrIndexerSyncService : IProwlarrIndexerSyncService
         }
 
         return categories.OrderBy(c => c).ToList();
+    }
+
+    private static string NormalizeProwlarrBaseUrl(string url)
+    {
+        return Regex.Replace(url.TrimEnd('/'), @"/\d+(?:/api)?$", string.Empty, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(2));
     }
 }
