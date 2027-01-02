@@ -50,6 +50,7 @@ export function pluginStats(plugin: HnrPluginCatalogItem): HnrPluginStats {
   return (
     plugin.stats || {
       lastRowCount: plugin.lastRowCount || 0,
+      trackerTorrentCount: 0,
       obligatedCount: 0,
       missingCount: 0,
       filesMissingCount: 0,

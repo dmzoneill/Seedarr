@@ -335,6 +335,60 @@ public class HnrPluginControllerTest
     }
 
     [Test]
+    public void GetAll_reports_tracker_torrent_total_separately_from_locked_local_count()
+    {
+        var plugin = Substitute.For<IHnrPlugin>();
+        plugin.Id.Returns("iptorrents");
+        plugin.DisplayName.Returns("IPTorrents");
+        plugin.Hosts.Returns(new[] { "iptorrents.com" });
+        plugin.DefaultClearanceRule.Returns(HnrClearanceRule.Time(14 * 24 * 3600));
+        plugin.MatchesHost(Arg.Is<string>(url => url != null && url.Contains("iptorrents", StringComparison.OrdinalIgnoreCase)))
+            .Returns(true);
+
+        var registry = Substitute.For<IHnrPluginRegistry>();
+        registry.GetAll().Returns(new[] { plugin });
+        var instances = Substitute.For<IHnrPluginInstanceRepository>();
+        instances.All().Returns(new[] { new HnrPluginInstance { PluginId = "iptorrents", Enabled = true } });
+
+        var coordinator = Substitute.For<IHnrCoordinator>();
+        coordinator.GetQueue().Returns(new List<HnrObligation>
+        {
+            new()
+            {
+                PluginId = "iptorrents",
+                TorrentId = 1,
+                StateEnum = HnrObligationState.Obligated
+            }
+        });
+
+        var torrents = Substitute.For<ITorrentService>();
+        torrents.GetAll().Returns(new List<Torrent>
+        {
+            new() { Id = 1, TrackerUrl = "https://iptorrents.com/announce" },
+            new() { Id = 2, TrackerUrl = "https://iptorrents.com/announce" },
+            new() { Id = 3, TrackerUrl = "https://other.example/announce" }
+        });
+
+        var trackerEntries = Substitute.For<ITrackerEntryService>();
+        trackerEntries.All().Returns(new List<TrackerEntry>());
+
+        var controller = new HnrPluginController(
+            registry,
+            instances,
+            coordinator,
+            torrents: torrents,
+            trackerEntries: trackerEntries);
+
+        var result = controller.GetAll();
+        var ok = result.Result as OkObjectResult;
+        var catalog = (ok?.Value as List<HnrPluginCatalogResource>)?.Single();
+
+        Assert.That(catalog.Stats.QueueCount, Is.EqualTo(2));
+        Assert.That(catalog.Stats.TrackerTorrentCount, Is.EqualTo(2));
+        Assert.That(catalog.Stats.ObligatedCount, Is.EqualTo(1));
+    }
+
+    [Test]
     public void ActiveQueue_reconciles_unique_name_matches_with_local_torrents()
     {
         var plugin = Substitute.For<IHnrPlugin>();
@@ -886,6 +940,8 @@ public class HnrQueueResourceTest
         plugin.DefaultClearanceRule.Returns(HnrClearanceRule.TimeOrRatio(336 * 3600, 1.0));
         plugin.ExtraSettingsSchema.Returns(Array.Empty<HnrSettingsField>());
         plugin.ListColumns.Returns(Array.Empty<HnrListColumn>());
+        plugin.MatchesHost(Arg.Is<string>(url => url != null && url.Contains("empirehost", StringComparison.OrdinalIgnoreCase)))
+            .Returns(true);
         var registry = Substitute.For<IHnrPluginRegistry>();
         registry.GetAll().Returns(new[] { plugin });
         registry.Get("iptorrents").Returns(plugin);
@@ -910,7 +966,18 @@ public class HnrQueueResourceTest
             }
         });
         var torrents = Substitute.For<ITorrentService>();
-        torrents.Get(4).Returns(new Torrent { Id = 4, Name = "Clayface 2026", Category = "Movies", TotalSize = 1234, Ratio = 0.2, Status = TorrentStatus.Seeding });
+        var clayface = new Torrent
+        {
+            Id = 4,
+            Name = "Clayface 2026",
+            Category = "Movies",
+            TotalSize = 1234,
+            Ratio = 0.2,
+            Status = TorrentStatus.Seeding,
+            TrackerUrl = "https://ssl.empirehost.me/announce"
+        };
+        torrents.Get(4).Returns(clayface);
+        torrents.GetAll().Returns(new List<Torrent> { clayface });
         var media = Substitute.For<IMediaEnrichmentService>();
         media.GetMetadata(4).Returns(new TorrentMediaMetadata { TorrentId = 4, Title = "Clayface", Year = 2026, PosterUrl = "https://example.com/poster.jpg", Overview = "A movie." });
         var controller = new HnrPluginController(registry, instances, coordinator, torrents: torrents, media: media);
@@ -920,6 +987,7 @@ public class HnrQueueResourceTest
         Assert.That(catalog[0].FaviconUrl, Does.Contain("/hnr/plugins/iptorrents/favicon"));
         Assert.That(catalog[0].Stats.ObligatedCount, Is.EqualTo(1));
         Assert.That(catalog[0].Stats.QueueCount, Is.EqualTo(1));
+        Assert.That(catalog[0].Stats.TrackerTorrentCount, Is.EqualTo(1));
 
         var queue = (controller.Queue().Result as OkObjectResult)?.Value as List<HnrQueueItemResource>;
         Assert.That(queue, Is.Not.Null);

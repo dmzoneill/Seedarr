@@ -39,7 +39,10 @@ function catalogHealth(plugin: HnrPluginCatalogItem, health?: string | null) {
   return health || "never scraped";
 }
 
-function catalogScrape(plugin: HnrPluginCatalogItem, scrapedAt?: string | null) {
+function catalogScrape(
+  plugin: HnrPluginCatalogItem,
+  scrapedAt?: string | null,
+) {
   if (plugin.id === "privatehd" && !scrapedAt) {
     return "not yet";
   }
@@ -49,6 +52,7 @@ function catalogScrape(plugin: HnrPluginCatalogItem, scrapedAt?: string | null) 
 
 function PluginStatsRow({ plugin }: { plugin: HnrPluginCatalogItem }) {
   const stats = pluginStats(plugin);
+  const trackerTorrentCount = stats.trackerTorrentCount ?? stats.queueCount;
   return (
     <div
       style={{
@@ -59,9 +63,9 @@ function PluginStatsRow({ plugin }: { plugin: HnrPluginCatalogItem }) {
         fontSize: "0.85rem",
       }}
     >
-      <Stat label="Queue total" value={stats.queueCount} />
-      <Stat label="Locked local" value={stats.obligatedCount} />
-      <Stat label="Missing local" value={stats.missingCount} />
+      <Stat label="Total" value={trackerTorrentCount} />
+      <Stat label="Locked" value={stats.obligatedCount} />
+      <Stat label="Missing" value={stats.missingCount} />
       <Stat label="Rows scraped" value={stats.lastRowCount} />
       <Stat label="Poll" value={`${stats.pollIntervalMinutes}m`} />
       <Stat label="Rule" value={clearanceLabel(stats)} />
@@ -86,7 +90,9 @@ function PluginActions({
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => { refresh.mutate(); }}
+          onClick={() => {
+            refresh.mutate();
+          }}
           disabled={refresh.isPending}
         >
           {refresh.isPending ? "Refreshing..." : "Refresh now"}
@@ -175,9 +181,9 @@ export function HnrPluginCatalog({
                 <th>Status</th>
                 <th>Health</th>
                 <th>Last scrape</th>
-                <th>Queue total</th>
-                <th>Locked local</th>
-                <th>Missing local</th>
+                <th>Total</th>
+                <th>Locked</th>
+                <th>Missing</th>
                 <th>Rule</th>
                 <th></th>
               </tr>
@@ -206,18 +212,26 @@ export function HnrPluginCatalog({
                       </div>
                     </td>
                     <td>{plugin.enabled ? "Enabled" : "Disabled"}</td>
-                    <td style={{ color: healthTone(catalogHealth(plugin, stats.lastHealth)) }}>
+                    <td
+                      style={{
+                        color: healthTone(
+                          catalogHealth(plugin, stats.lastHealth),
+                        ),
+                      }}
+                    >
                       {catalogHealth(plugin, stats.lastHealth)}
                     </td>
                     <td>{catalogScrape(plugin, stats.lastScrapedAt)}</td>
-                    <td>{stats.queueCount}</td>
+                    <td>{stats.trackerTorrentCount ?? stats.queueCount}</td>
                     <td>{stats.obligatedCount}</td>
                     <td>{stats.missingCount}</td>
                     <td>{clearanceLabel(stats)}</td>
                     <td>
                       <PluginActions
                         plugin={plugin}
-                        onOpen={() => { onOpen(plugin.id); }}
+                        onOpen={() => {
+                          onOpen(plugin.id);
+                        }}
                       />
                     </td>
                   </tr>
@@ -251,7 +265,9 @@ export function HnrPluginCatalog({
                 >
                   <button
                     type="button"
-                    onClick={() => { onOpen(plugin.id); }}
+                    onClick={() => {
+                      onOpen(plugin.id);
+                    }}
                     style={{
                       display: "flex",
                       gap: "0.75rem",
@@ -301,7 +317,9 @@ export function HnrPluginCatalog({
                 >
                   {catalogHealth(plugin, stats.lastHealth)} · scraped{" "}
                   {catalogScrape(plugin, stats.lastScrapedAt)}
-                  {plugin.id !== "privatehd" && stats.lastError ? ` · ${stats.lastError}` : ""}
+                  {plugin.id !== "privatehd" && stats.lastError
+                    ? ` · ${stats.lastError}`
+                    : ""}
                 </div>
                 <PluginStatsRow plugin={plugin} />
                 <div style={{ marginTop: "0.9rem" }}>

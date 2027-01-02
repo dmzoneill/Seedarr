@@ -41,6 +41,8 @@ public class HnrPluginStatsResource
 {
     public int LastRowCount { get; set; }
 
+    public int TrackerTorrentCount { get; set; }
+
     public int ObligatedCount { get; set; }
 
     public int MissingCount { get; set; }

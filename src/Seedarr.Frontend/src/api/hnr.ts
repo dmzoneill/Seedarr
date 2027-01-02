@@ -34,6 +34,7 @@ export interface HnrPluginSettings {
 
 export interface HnrPluginStats {
   lastRowCount: number;
+  trackerTorrentCount?: number;
   obligatedCount: number;
   missingCount: number;
   filesMissingCount: number;
@@ -304,8 +305,7 @@ export function useHnrQueue() {
 export function useHnrActiveQueue() {
   return useQuery({
     queryKey: ["hnr", "queue", "active"],
-    queryFn: () =>
-      apiClient.get<HnrActiveQueueItem[]>("/hnr/queue/active"),
+    queryFn: () => apiClient.get<HnrActiveQueueItem[]>("/hnr/queue/active"),
     refetchInterval: HNR_REFRESH_INTERVAL_MS,
     refetchOnWindowFocus: false,
     staleTime: HNR_REFRESH_INTERVAL_MS,
@@ -316,7 +316,10 @@ export function useRemoveCompletedHnrItems() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: HnrCompletedRemovalRequest) =>
-      apiClient.post<HnrCompletedRemovalResponse>("/hnr/queue/remove-completed", request),
+      apiClient.post<HnrCompletedRemovalResponse>(
+        "/hnr/queue/remove-completed",
+        request,
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["hnr"] });
       void queryClient.invalidateQueries({ queryKey: ["torrents"] });

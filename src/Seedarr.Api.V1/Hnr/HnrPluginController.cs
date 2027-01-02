@@ -24,6 +24,7 @@ public class HnrPluginController : ControllerBase
     private readonly IConfigService _config;
     private readonly IHnrPolicyGate _hnrPolicyGate;
     private readonly IHnrBrowserRelayService _browserRelay;
+    private readonly ITrackerEntryService _trackerEntries;
 
     public HnrPluginController(
         IHnrPluginRegistry registry,
@@ -31,6 +32,7 @@ public class HnrPluginController : ControllerBase
         IHnrCoordinator coordinator,
         IHnrFaviconService favicons = null,
         ITorrentService torrents = null,
+        ITrackerEntryService trackerEntries = null,
         IMediaEnrichmentService media = null,
         IConfigService config = null,
         IHnrPolicyGate hnrPolicyGate = null,
@@ -41,6 +43,7 @@ public class HnrPluginController : ControllerBase
         _coordinator = coordinator;
         _favicons = favicons;
         _torrents = torrents;
+        _trackerEntries = trackerEntries;
         _media = media;
         _config = config;
         _hnrPolicyGate = hnrPolicyGate;
@@ -408,6 +411,7 @@ public class HnrPluginController : ControllerBase
             .Where(o => string.Equals(o.PluginId, plugin.Id, StringComparison.OrdinalIgnoreCase))
             .ToList();
         var poll = _coordinator.GetLastPoll(plugin.Id);
+        var trackerTorrentCount = CountTrackerTorrents(plugin);
         var urlBase = _config?.UrlBase;
         return new HnrPluginCatalogResource
         {
@@ -428,12 +432,13 @@ public class HnrPluginController : ControllerBase
             Stats = new HnrPluginStatsResource
             {
                 LastRowCount = instance?.LastRowCount ?? 0,
-                ObligatedCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.Obligated),
+                TrackerTorrentCount = trackerTorrentCount,
+                ObligatedCount = pluginQueue.Count(o => o.TorrentId.HasValue && o.IsLocked),
                 MissingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.Missing),
                 FilesMissingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.FilesMissing),
                 NeedsReviewCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.NeedsReview),
                 CleanupPendingCount = pluginQueue.Count(o => o.StateEnum == HnrObligationState.CleanupPending),
-                QueueCount = pluginQueue.Count,
+                QueueCount = trackerTorrentCount,
                 LastScrapedAt = instance?.LastScrapedAt,
                 LastHealth = instance?.LastHealth,
                 LastError = instance?.LastError,
@@ -448,6 +453,28 @@ public class HnrPluginController : ControllerBase
                 RequiredRatio = plugin.DefaultClearanceRule?.RequiredRatio
             }
         };
+    }
+
+    private int CountTrackerTorrents(IHnrPlugin plugin)
+    {
+        if (plugin == null || _torrents == null)
+        {
+            return 0;
+        }
+
+        var torrents = _torrents.GetAll() ?? new List<Torrent>();
+        if (torrents.Count == 0)
+        {
+            return 0;
+        }
+
+        var trackerTorrentIds = (_trackerEntries?.All() ?? new List<TrackerEntry>())
+            .Where(entry => entry != null && plugin.MatchesHost(entry.Url))
+            .Select(entry => entry.TorrentId)
+            .ToHashSet();
+
+        return torrents.Count(torrent =>
+            plugin.MatchesHost(torrent.TrackerUrl) || trackerTorrentIds.Contains(torrent.Id));
     }
 
     private HnrQueueItemResource ToQueueItem(HnrObligation obligation)
