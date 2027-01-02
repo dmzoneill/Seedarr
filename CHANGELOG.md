@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.197](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.197) - 2027-01-02
+
+### 🐛 Bug Fixes
+- fix(ci): align HnR fixture indentation
+- fix(hnr): align tracker totals with local torrents
+
 ## [v3.0.196](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.196) - 2027-01-02
 
 ### 🐛 Bug Fixes
