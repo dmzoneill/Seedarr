@@ -165,7 +165,6 @@ export const RECONNECT_QUERY_KEYS: string[][] = [
   ["system", "status"],
   ["system", "commands"],
   ["system", "tasks"],
-  ["diskspace"],
   ["automation"],
   ["automation", "scripts"],
 ];

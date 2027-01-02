@@ -2,14 +2,11 @@ import { useState, useEffect } from "react";
 import {
   useSeedingConfig,
   useSaveSeedingConfig,
-  useDiskSpace,
 } from "../../api/hooks";
-import { formatBytes } from "../../utils/formatters";
 
 export function SeedingAutomationCard() {
   const { data: config, isLoading } = useSeedingConfig();
   const save = useSaveSeedingConfig();
-  const { data: diskList } = useDiskSpace();
 
   const [ratioLimit, setRatioLimit] = useState<number>(0);
   const [sequentialDefault, setSequentialDefault] = useState<boolean>(() => {
@@ -46,21 +43,11 @@ export function SeedingAutomationCard() {
     { label: "∞ (No limit)", value: 0 },
   ];
 
-  // Pick primary disk space
-  const primaryDisk = diskList && diskList.length > 0 ? diskList[0] : null;
-  const usedSpace = primaryDisk
-    ? primaryDisk.totalSpace - primaryDisk.freeSpace
-    : 0;
-  const usedPercent =
-    primaryDisk && primaryDisk.totalSpace > 0
-      ? Math.round((usedSpace / primaryDisk.totalSpace) * 100)
-      : 0;
-
   if (isLoading) {
     return (
       <div className="quick-settings-card">
         <div className="quick-settings-card-header">
-          <span className="quick-settings-card-title">Seeding & Storage</span>
+          <span className="quick-settings-card-title">Seeding</span>
         </div>
         <div className="quick-settings-loading">
           Loading seeding settings...
@@ -74,7 +61,7 @@ export function SeedingAutomationCard() {
       <div className="quick-settings-card-header">
         <div className="quick-settings-card-title-group">
           <span className="quick-settings-card-icon">🌱</span>
-          <span className="quick-settings-card-title">Seeding & Storage</span>
+          <span className="quick-settings-card-title">Seeding</span>
         </div>
         <span className="quick-settings-badge">
           Goal: {ratioLimit === 0 ? "∞ Unlimited" : `${ratioLimit.toFixed(1)}x`}
@@ -122,31 +109,6 @@ export function SeedingAutomationCard() {
           </div>
         </div>
 
-        {/* Live Disk Storage Progress Bar */}
-        <div className="quick-settings-disk-section">
-          <div className="quick-settings-disk-label-row">
-            <span className="quick-settings-label">
-              Disk: {primaryDisk?.path || "/"}
-            </span>
-            <span className="quick-settings-disk-stat">
-              {primaryDisk
-                ? `${formatBytes(primaryDisk.freeSpace)} free (${usedPercent}% used)`
-                : "Checking storage..."}
-            </span>
-          </div>
-          <div className="quick-settings-disk-bar-bg">
-            <div
-              className={`quick-settings-disk-bar-fill ${
-                usedPercent > 90
-                  ? "danger"
-                  : usedPercent > 75
-                    ? "warning"
-                    : "normal"
-              }`}
-              style={{ width: `${Math.min(100, Math.max(0, usedPercent))}%` }}
-            />
-          </div>
-        </div>
       </div>
     </div>
   );

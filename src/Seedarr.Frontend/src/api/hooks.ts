@@ -49,7 +49,6 @@ import type {
   DownloadClientAllItemsResponse,
   DownloadClientItemsQueryResult,
   DownloadClientRemoteItem,
-  DiskSpaceInfo,
   Backup,
   UpdateEntry,
   UpdateInstallProgress,
@@ -650,13 +649,6 @@ export function useHealthChecks() {
     queryKey: ["health"],
     queryFn: () => apiClient.get("/health"),
     refetchInterval: 30000,
-  });
-}
-
-export function useDiskSpace() {
-  return useQuery<DiskSpaceInfo[]>({
-    queryKey: ["diskspace"],
-    queryFn: () => apiClient.get("/diskspace"),
   });
 }
 

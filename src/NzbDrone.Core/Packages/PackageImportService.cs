@@ -11,6 +11,7 @@ using NLog;
 using NzbDrone.Common.Disk;
 using NzbDrone.Common.EnvironmentInfo;
 using NzbDrone.Common.Serializer;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Torrents;
 
 namespace NzbDrone.Core.Packages;
@@ -28,6 +29,7 @@ public class PackageImportService : IPackageImportService
     private readonly IDiskProvider _diskProvider;
     private readonly ITrackerEntryService _trackerEntryService;
     private readonly IFastResumeBencodeSerializer _bencodeSerializer;
+    private readonly IConfigService _configService;
     private readonly Logger _logger;
 
     public PackageImportService(
@@ -37,7 +39,8 @@ public class PackageImportService : IPackageImportService
         IAppFolderInfo appFolderInfo = null,
         IDiskProvider diskProvider = null,
         ITrackerEntryService trackerEntryService = null,
-        IFastResumeBencodeSerializer bencodeSerializer = null)
+        IFastResumeBencodeSerializer bencodeSerializer = null,
+        IConfigService configService = null)
     {
         _torrentService = torrentService;
         _torrentImportService = torrentImportService;
@@ -46,6 +49,7 @@ public class PackageImportService : IPackageImportService
         _diskProvider = diskProvider;
         _trackerEntryService = trackerEntryService;
         _bencodeSerializer = bencodeSerializer ?? new FastResumeBencodeSerializer();
+        _configService = configService;
         _logger = LogManager.GetCurrentClassLogger();
     }
 
@@ -72,7 +76,7 @@ public class PackageImportService : IPackageImportService
         Directory.CreateDirectory(canonicalTargetRoot);
 
         var effectiveMaxBytes = options.MaxUncompressedBytes ?? DefaultMaxUncompressedBytes;
-        if (!options.MaxUncompressedBytes.HasValue && _diskProvider != null)
+        if (!options.MaxUncompressedBytes.HasValue && _diskProvider != null && _configService?.SimulationStorageMode != true)
         {
             try
             {

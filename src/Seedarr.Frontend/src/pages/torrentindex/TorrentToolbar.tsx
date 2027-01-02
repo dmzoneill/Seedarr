@@ -21,7 +21,6 @@ import {
   PresetName,
   useColumnPreferences,
 } from "./columnPreferences";
-import { DiskStorageBadge } from "../../components/quicksettings/DiskStorageBadge";
 
 interface TorrentToolbarProps {
   count: number;
@@ -380,7 +379,6 @@ export function TorrentToolbar({
                 <kbd className="quick-controls-kbd">Q</kbd>
               </button>
             )}
-            <DiskStorageBadge compact />
           </>
         )}
       </div>

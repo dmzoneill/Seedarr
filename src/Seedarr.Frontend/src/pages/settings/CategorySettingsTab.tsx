@@ -4,10 +4,8 @@ import {
   useCreateCategory,
   useUpdateCategory,
   useDeleteCategory,
-  useDiskSpace,
 } from "../../api/hooks";
-import type { Category, DiskSpaceInfo } from "../../api/types";
-import { formatBytes } from "../../utils/formatters";
+import type { Category } from "../../api/types";
 import { useToast } from "../../context/ToastContext";
 import { SectionCard, TextInput, NumberInput, Toggle } from "./shared";
 import { trackCategoryAction } from "../../utils/analytics";
@@ -19,115 +17,10 @@ interface CategorySettingsProps {
   embedded?: boolean;
 }
 
-function getMatchingDisk(
-  path: string | undefined | null,
-  disks: DiskSpaceInfo[] | undefined,
-): DiskSpaceInfo | null {
-  if (!disks || disks.length === 0) return null;
-  const target = (path || "").trim().replace(/\\/g, "/");
-  if (!target) return null;
-
-  const normalizedTarget = target.endsWith("/") ? target : `${target}/`;
-  let bestMatch: DiskSpaceInfo | null = null;
-  let bestMatchLength = -1;
-
-  for (const d of disks) {
-    if (!d.path) continue;
-    const dPath = d.path.replace(/\\/g, "/");
-    const normalizedDiskPath = dPath.endsWith("/") ? dPath : `${dPath}/`;
-    if (
-      normalizedTarget.startsWith(normalizedDiskPath) &&
-      normalizedDiskPath.length > bestMatchLength
-    ) {
-      bestMatch = d;
-      bestMatchLength = normalizedDiskPath.length;
-    }
-  }
-  return bestMatch;
-}
-
-function DiskSpaceBadge({ disk }: { disk: DiskSpaceInfo | null }) {
-  if (!disk) {
-    return (
-      <div
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "0.4rem",
-          fontSize: "0.75rem",
-          padding: "0.2rem 0.5rem",
-          borderRadius: "4px",
-          backgroundColor: "rgba(255, 255, 255, 0.05)",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
-          color: "var(--text-muted, #94a3b8)",
-        }}
-        title="Storage volume is unmonitored or mount point is unmapped"
-      >
-        <span
-          style={{
-            width: 6,
-            height: 6,
-            borderRadius: "50%",
-            backgroundColor: "var(--text-muted, #94a3b8)",
-            display: "inline-block",
-          }}
-        />
-        <span>Unmonitored / External</span>
-      </div>
-    );
-  }
-
-  const used = disk.totalSpace > 0 ? disk.totalSpace - disk.freeSpace : 0;
-  const rawPct = disk.totalSpace > 0 ? (used / disk.totalSpace) * 100 : 0;
-  const usedPct = Math.max(0, Math.min(100, rawPct));
-
-  const color =
-    usedPct >= 90
-      ? "var(--danger, #ef4444)"
-      : usedPct >= 75
-        ? "var(--warning, #f59e0b)"
-        : "var(--success, #22c55e)";
-
-  return (
-    <div
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: "0.4rem",
-        fontSize: "0.75rem",
-        padding: "0.2rem 0.5rem",
-        borderRadius: "4px",
-        backgroundColor: "rgba(255, 255, 255, 0.05)",
-        border: `1px solid ${color}40`,
-        color: "var(--text-secondary, #cbd5e1)",
-      }}
-      title={`Mount: ${disk.path} (${disk.label || "Drive"}) - ${formatBytes(disk.freeSpace)} free of ${formatBytes(disk.totalSpace)}`}
-    >
-      <span
-        style={{
-          width: 6,
-          height: 6,
-          borderRadius: "50%",
-          backgroundColor: color,
-          display: "inline-block",
-        }}
-      />
-      <span>
-        <strong>{formatBytes(disk.freeSpace)}</strong> free /{" "}
-        {formatBytes(disk.totalSpace)}
-      </span>
-      <span style={{ color: "var(--text-muted, #94a3b8)" }}>
-        ({disk.label || disk.path})
-      </span>
-    </div>
-  );
-}
-
 export function CategorySettingsTab({
   embedded: _embedded = false,
 }: CategorySettingsProps) {
   const { data: categories, isLoading } = useCategories();
-  const { data: diskSpace } = useDiskSpace();
   const createMutation = useCreateCategory();
   const updateMutation = useUpdateCategory();
   const deleteMutation = useDeleteCategory();
@@ -192,7 +85,6 @@ export function CategorySettingsTab({
     setBrowsingPath(
       currentPath ||
         editingCategory?.savePath ||
-        diskSpace?.[0]?.path ||
         "/downloads",
     );
     setShowFolderBrowser(true);
@@ -302,11 +194,6 @@ export function CategorySettingsTab({
   };
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
-  const currentMatchingDisk = getMatchingDisk(
-    editingCategory?.savePath,
-    diskSpace,
-  );
-
   return (
     <div id="category-settings-section">
       <SectionCard
@@ -399,7 +286,7 @@ export function CategorySettingsTab({
                 >
                   <th style={{ padding: "0.6rem 0.8rem" }}>Name</th>
                   <th style={{ padding: "0.6rem 0.8rem" }}>
-                    Save Path & Disk Space
+                    Save Path
                   </th>
                   <th style={{ padding: "0.6rem 0.8rem" }}>Max Download</th>
                   <th style={{ padding: "0.6rem 0.8rem" }}>Max Upload</th>
@@ -413,7 +300,6 @@ export function CategorySettingsTab({
               </thead>
               <tbody>
                 {categories.map((cat) => {
-                  const matchDisk = getMatchingDisk(cat.savePath, diskSpace);
                   return (
                     <tr
                       key={cat.id}
@@ -470,7 +356,6 @@ export function CategorySettingsTab({
                           >
                             {cat.savePath || "Default Storage Path"}
                           </span>
-                          <DiskSpaceBadge disk={matchDisk} />
                         </div>
                       </td>
                       <td style={{ padding: "0.65rem 0.8rem" }}>
@@ -699,10 +584,6 @@ export function CategorySettingsTab({
                 </button>
               </div>
 
-              {/* Disk Space Preview Badge */}
-              <div style={{ marginTop: "0.4rem" }}>
-                <DiskSpaceBadge disk={currentMatchingDisk} />
-              </div>
               <div
                 style={{
                   fontSize: "0.75rem",

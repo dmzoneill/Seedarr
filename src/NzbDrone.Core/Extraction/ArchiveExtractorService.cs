@@ -8,6 +8,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using NLog;
 using NzbDrone.Common.Disk;
+using NzbDrone.Core.Configuration;
 using NzbDrone.Core.Messaging.Events;
 using NzbDrone.Core.Torrents;
 using SharpCompress.Archives;
@@ -32,12 +33,17 @@ public class ArchiveExtractorService : IArchiveExtractorService
 
     private readonly IEventAggregator _eventAggregator;
     private readonly IDiskProvider _diskProvider;
+    private readonly IConfigService _configService;
     private readonly Logger _logger = LogManager.GetCurrentClassLogger();
 
-    public ArchiveExtractorService(IEventAggregator eventAggregator, IDiskProvider diskProvider = null)
+    public ArchiveExtractorService(
+        IEventAggregator eventAggregator,
+        IDiskProvider diskProvider = null,
+        IConfigService configService = null)
     {
         _eventAggregator = eventAggregator;
         _diskProvider = diskProvider ?? new DiskProvider();
+        _configService = configService;
     }
 
     public double FreeSpaceSafetyMargin { get; set; } = DefaultFreeSpaceSafetyMargin;
@@ -239,33 +245,36 @@ public class ArchiveExtractorService : IArchiveExtractorService
                 totalUncompressedSize += archiveSize;
             }
 
-            // Pre-extraction disk space verification with safety margin
-            var availableSpace = _diskProvider.GetAvailableFreeSpace(canonicalTargetDir);
-            var requiredSpace = (long)Math.Ceiling(totalUncompressedSize * FreeSpaceSafetyMargin);
-            if (!availableSpace.HasValue)
+            if (_configService?.SimulationStorageMode != true)
             {
-                var spaceError = $"Failed to query free disk space on '{destDir}' before extraction.";
-                _logger.Error(spaceError);
-                _eventAggregator.PublishEvent(new ArchiveExtractionFailedEvent(torrent, spaceError));
-                return Task.FromResult(new ArchiveExtractionResult
+                // Pre-extraction disk space verification with safety margin
+                var availableSpace = _diskProvider.GetAvailableFreeSpace(canonicalTargetDir);
+                var requiredSpace = (long)Math.Ceiling(totalUncompressedSize * FreeSpaceSafetyMargin);
+                if (!availableSpace.HasValue)
                 {
-                    Success = false,
-                    ErrorMessage = spaceError,
-                    DestinationPath = destDir,
-                });
-            }
+                    var spaceError = $"Failed to query free disk space on '{destDir}' before extraction.";
+                    _logger.Error(spaceError);
+                    _eventAggregator.PublishEvent(new ArchiveExtractionFailedEvent(torrent, spaceError));
+                    return Task.FromResult(new ArchiveExtractionResult
+                    {
+                        Success = false,
+                        ErrorMessage = spaceError,
+                        DestinationPath = destDir,
+                    });
+                }
 
-            if (availableSpace.Value < requiredSpace)
-            {
-                var spaceError = $"Insufficient free disk space on '{destDir}'. Required: {requiredSpace:N0} bytes (including {(FreeSpaceSafetyMargin - 1.0) * 100:0}% safety margin for {totalUncompressedSize:N0} bytes uncompressed), Available: {availableSpace.Value:N0} bytes.";
-                _logger.Error(spaceError);
-                _eventAggregator.PublishEvent(new ArchiveExtractionFailedEvent(torrent, spaceError));
-                return Task.FromResult(new ArchiveExtractionResult
+                if (availableSpace.Value < requiredSpace)
                 {
-                    Success = false,
-                    ErrorMessage = spaceError,
-                    DestinationPath = destDir,
-                });
+                    var spaceError = $"Insufficient free disk space on '{destDir}'. Required: {requiredSpace:N0} bytes (including {(FreeSpaceSafetyMargin - 1.0) * 100:0}% safety margin for {totalUncompressedSize:N0} bytes uncompressed), Available: {availableSpace.Value:N0} bytes.";
+                    _logger.Error(spaceError);
+                    _eventAggregator.PublishEvent(new ArchiveExtractionFailedEvent(torrent, spaceError));
+                    return Task.FromResult(new ArchiveExtractionResult
+                    {
+                        Success = false,
+                        ErrorMessage = spaceError,
+                        DestinationPath = destDir,
+                    });
+                }
             }
 
             foreach (var archivePath in primaryArchives)
@@ -633,16 +642,19 @@ public class ArchiveExtractorService : IArchiveExtractorService
 
         ValidateArchive(archivePath, canonicalTargetDir, out var totalUncompressedSize);
 
-        var availableSpace = _diskProvider.GetAvailableFreeSpace(canonicalTargetDir);
-        var requiredSpace = (long)Math.Ceiling(totalUncompressedSize * FreeSpaceSafetyMargin);
-        if (!availableSpace.HasValue)
+        if (_configService?.SimulationStorageMode != true)
         {
-            throw new InvalidOperationException($"Failed to query free disk space on '{canonicalTargetDir}' before extraction.");
-        }
+            var availableSpace = _diskProvider.GetAvailableFreeSpace(canonicalTargetDir);
+            var requiredSpace = (long)Math.Ceiling(totalUncompressedSize * FreeSpaceSafetyMargin);
+            if (!availableSpace.HasValue)
+            {
+                throw new InvalidOperationException($"Failed to query free disk space on '{canonicalTargetDir}' before extraction.");
+            }
 
-        if (availableSpace.Value < requiredSpace)
-        {
-            throw new InvalidOperationException($"Insufficient free disk space on '{canonicalTargetDir}'. Required: {requiredSpace:N0} bytes (including {(FreeSpaceSafetyMargin - 1.0) * 100:0}% safety margin for {totalUncompressedSize:N0} bytes uncompressed), Available: {availableSpace.Value:N0} bytes.");
+            if (availableSpace.Value < requiredSpace)
+            {
+                throw new InvalidOperationException($"Insufficient free disk space on '{canonicalTargetDir}'. Required: {requiredSpace:N0} bytes (including {(FreeSpaceSafetyMargin - 1.0) * 100:0}% safety margin for {totalUncompressedSize:N0} bytes uncompressed), Available: {availableSpace.Value:N0} bytes.");
+            }
         }
 
         var archiveBytesWritten = 0L;

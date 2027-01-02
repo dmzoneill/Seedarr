@@ -34,6 +34,17 @@ public class DiskSpaceCheckTest
     }
 
     [Test]
+    public void Check_should_be_omitted_in_simulation_storage_mode()
+    {
+        var configService = Substitute.For<IConfigService>();
+        configService.SimulationStorageMode.Returns(true);
+
+        var subject = new DiskSpaceCheck(_appFolderInfo, configService);
+
+        Assert.That(subject.Check(), Is.Null);
+    }
+
+    [Test]
     public void Check_source_should_always_be_DiskSpace()
     {
         _appFolderInfo.AppDataFolder.Returns(Path.GetTempPath());

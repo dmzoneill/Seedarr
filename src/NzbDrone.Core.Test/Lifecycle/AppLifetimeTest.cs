@@ -96,6 +96,16 @@ public class AppLifetimeTest
     }
 
     [Test]
+    public void EvaluateWatchdogMetrics_should_skip_disk_space_in_simulation_storage_mode()
+    {
+        _configService.SimulationStorageMode.Returns(true);
+
+        _subject.EvaluateWatchdogMetrics();
+
+        _diskSpaceService.DidNotReceive().CheckDiskSpaceThresholds();
+    }
+
+    [Test]
     public async Task StopAsync_should_drain_watchdog_before_flush_when_host_stop_token_cancelled()
     {
         using var watchdogStarted = new ManualResetEventSlim(false);

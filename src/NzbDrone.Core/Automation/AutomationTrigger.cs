@@ -51,6 +51,8 @@ public static class AutomationTriggerCatalog
 {
     public static bool IsAdvertised(AutomationTrigger trigger)
     {
-        return trigger != AutomationTrigger.BandwidthQuotaApproaching;
+        return trigger != AutomationTrigger.BandwidthQuotaApproaching &&
+            trigger != AutomationTrigger.DiskSpaceLow &&
+            trigger != AutomationTrigger.DiskSpaceCritical;
     }
 }

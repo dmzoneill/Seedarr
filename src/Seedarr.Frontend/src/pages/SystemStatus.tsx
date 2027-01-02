@@ -5,7 +5,6 @@ import { useTranslation } from "../i18n";
 import {
   useSystemStatus,
   useHealthChecks,
-  useDiskSpace,
   useArrConnections,
   useDownloadClients,
   useIndexers,
@@ -20,7 +19,6 @@ function SystemStatus() {
   const { t } = useTranslation();
   const { data: status, isLoading: statusLoading } = useSystemStatus();
   const { data: health, isLoading: healthLoading } = useHealthChecks();
-  const { data: diskSpace, isLoading: diskLoading } = useDiskSpace();
   const { data: arrConnections } = useArrConnections();
   const { data: downloadClients } = useDownloadClients();
   const { data: indexers } = useIndexers();
@@ -32,7 +30,7 @@ function SystemStatus() {
   const [isRestarting, setIsRestarting] = useState(false);
   const [isShuttingDown, setIsShuttingDown] = useState(false);
 
-  const isLoading = statusLoading || healthLoading || diskLoading;
+  const isLoading = statusLoading || healthLoading;
 
   const isWarningOrError = (type?: string) => {
     const t = type?.toLowerCase();
@@ -172,7 +170,7 @@ function SystemStatus() {
               fontSize: "0.9rem",
             }}
           >
-            Runtime environment, service health checks, disk allocations, and
+            Runtime environment, service health checks, and
             integrated ecosystem endpoints
           </p>
         </div>
@@ -729,129 +727,6 @@ function SystemStatus() {
           </div>
         </div>
       )}
-
-      {/* Disk Space Section Card */}
-      <div
-        className="card"
-        style={{
-          marginBottom: "1.25rem",
-          borderRadius: "8px",
-          border: "1px solid var(--border-light)",
-          boxShadow:
-            "0 4px 14px rgba(0, 0, 0, 0.32), 0 1px 3px rgba(0, 0, 0, 0.18)",
-          padding: 0,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            padding: "1.1rem 1.25rem 0.85rem",
-            borderBottom: "1px solid var(--border-light)",
-          }}
-        >
-          <h2
-            style={{
-              fontSize: "1.05rem",
-              fontWeight: 600,
-              color: "var(--accent, #c8a84e)",
-              margin: 0,
-            }}
-          >
-            Disk Space & Mount Volumes
-          </h2>
-          <div
-            style={{
-              fontSize: "0.8rem",
-              color: "var(--text-muted)",
-              marginTop: "0.2rem",
-            }}
-          >
-            Host storage drives and mount points available for torrent payload
-            persistence
-          </div>
-        </div>
-
-        {diskSpace && diskSpace.length > 0 ? (
-          <div className="torrent-table-wrapper">
-            <table className="torrent-table">
-              <thead>
-                <tr>
-                  <th className="torrent-table-th">Location</th>
-                  <th className="torrent-table-th">Free Space</th>
-                  <th className="torrent-table-th">Total Space</th>
-                  <th className="torrent-table-th" style={{ width: "35%" }}>
-                    Usage
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {diskSpace.map((d, i) => {
-                  const rawPercent =
-                    d.totalSpace > 0
-                      ? ((d.totalSpace - d.freeSpace) / d.totalSpace) * 100
-                      : 0;
-                  const safePercent = Number.isNaN(rawPercent) ? 0 : rawPercent;
-                  const usedPercent = Math.min(100, Math.max(0, safePercent));
-                  let barClass = "disk-progress-bar";
-                  if (usedPercent >= 90)
-                    barClass += " disk-progress-bar-danger";
-                  else if (usedPercent >= 75)
-                    barClass += " disk-progress-bar-warning";
-                  return (
-                    <tr key={i} className="torrent-table-row">
-                      <td>
-                        <strong style={{ color: "var(--text-primary)" }}>
-                          {d.label}
-                        </strong>{" "}
-                        <span
-                          style={{
-                            color: "var(--text-muted)",
-                            fontSize: "0.8rem",
-                          }}
-                        >
-                          ({d.path})
-                        </span>
-                      </td>
-                      <td>{formatBytes(d.freeSpace)}</td>
-                      <td>{formatBytes(d.totalSpace)}</td>
-                      <td>
-                        <div
-                          className="disk-progress"
-                          style={{ borderRadius: "4px", height: "18px" }}
-                        >
-                          <div
-                            className={barClass}
-                            style={{
-                              width: `${usedPercent}%`,
-                              borderRadius: "4px",
-                            }}
-                          />
-                          <span
-                            className="disk-progress-text"
-                            style={{ fontWeight: 600 }}
-                          >
-                            {usedPercent.toFixed(1)}%
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div
-            style={{
-              padding: "2rem",
-              textAlign: "center",
-              color: "var(--text-muted)",
-            }}
-          >
-            No disk partitions found or querying permissions unavailable.
-          </div>
-        )}
-      </div>
 
       {/* Grid for About & Resources */}
       <div

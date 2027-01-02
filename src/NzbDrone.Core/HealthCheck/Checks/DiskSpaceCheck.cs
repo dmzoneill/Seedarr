@@ -47,7 +47,7 @@ public class DiskSpaceCheck : IHealthCheck
     {
         if (_configService?.SimulationStorageMode == true)
         {
-            return HealthCheckResult.Ok("DiskSpace");
+            return null;
         }
 
         try

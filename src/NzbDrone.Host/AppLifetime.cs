@@ -447,7 +447,7 @@ public class AppLifetime : IHostedService, IDisposable
         }
 
         // 1. Evaluate Disk Space
-        if (_diskSpaceService != null)
+        if (_diskSpaceService != null && _configService?.SimulationStorageMode != true)
         {
             try
             {

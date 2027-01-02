@@ -54,6 +54,19 @@ public class HealthCheckServiceTest
     }
 
     [Test]
+    public void PerformChecks_should_omit_checks_that_return_null()
+    {
+        var check = Substitute.For<IHealthCheck>();
+        check.Check().Returns(_ => (HealthCheckResult)null);
+
+        _subject = new HealthCheckService(new List<IHealthCheck> { check });
+
+        var result = _subject.PerformChecks();
+
+        Assert.That(result, Is.Empty);
+    }
+
+    [Test]
     public void PerformChecks_should_include_ok_results()
     {
         var check = Substitute.For<IHealthCheck>();

@@ -125,22 +125,25 @@ public class BackupService : IBackupService
                     var dbFileInfo = new FileInfo(dbPath);
                     var requiredSpace = (dbFileInfo.Length * 3) + (100 * 1024 * 1024);
 
-                    try
+                    if (_configService?.SimulationStorageMode != true)
                     {
-                        var root = Path.GetPathRoot(Path.GetFullPath(_appFolderInfo.AppDataFolder)) ?? "/";
-                        var drive = new DriveInfo(root);
-                        if (drive.IsReady && drive.AvailableFreeSpace < requiredSpace)
+                        try
                         {
-                            var msg = $"Insufficient disk space to create backup. Required: {requiredSpace / (1024 * 1024)} MB, Available: {drive.AvailableFreeSpace / (1024 * 1024)} MB.";
-                            _logger.Warn(msg);
-                            var failureEx = new InvalidOperationException(msg);
-                            _eventAggregator?.PublishEvent(new BackupFailedEvent(type, msg, failureEx));
-                            throw failureEx;
+                            var root = Path.GetPathRoot(Path.GetFullPath(_appFolderInfo.AppDataFolder)) ?? "/";
+                            var drive = new DriveInfo(root);
+                            if (drive.IsReady && drive.AvailableFreeSpace < requiredSpace)
+                            {
+                                var msg = $"Insufficient disk space to create backup. Required: {requiredSpace / (1024 * 1024)} MB, Available: {drive.AvailableFreeSpace / (1024 * 1024)} MB.";
+                                _logger.Warn(msg);
+                                var failureEx = new InvalidOperationException(msg);
+                                _eventAggregator?.PublishEvent(new BackupFailedEvent(type, msg, failureEx));
+                                throw failureEx;
+                            }
                         }
-                    }
-                    catch (Exception ex) when (ex is not InvalidOperationException)
-                    {
-                        _logger.Warn(ex, "Unable to determine free disk space for backup pre-flight check");
+                        catch (Exception ex) when (ex is not InvalidOperationException)
+                        {
+                            _logger.Warn(ex, "Unable to determine free disk space for backup pre-flight check");
+                        }
                     }
 
                     var dbStagingPath = dbPath + $".backup-staging-{Guid.NewGuid():N}";

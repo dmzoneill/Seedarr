@@ -140,8 +140,7 @@ public class HealthCheckService : IHealthCheckService
                             }
                             else
                             {
-                                _logger.Warn("Health check {0} returned a null result", checkName);
-                                results.Add(HealthCheckResult.Error(checkName, "Health check returned null result"));
+                                _logger.Debug("Health check {0} was skipped", checkName);
                             }
                         }
                         else

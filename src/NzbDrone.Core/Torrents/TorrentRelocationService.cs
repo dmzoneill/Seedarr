@@ -223,21 +223,24 @@ public class TorrentRelocationService : ITorrentRelocationService
                 totalPayloadSize = new FileInfo(sourceItem).Length;
             }
 
-            var availableFreeSpace = DiskProvider.GetAvailableFreeSpace(targetDirectory);
-            if (!availableFreeSpace.HasValue)
+            if (_configService?.SimulationStorageMode != true)
             {
-                var errorMsg = $"Failed to query free disk space on destination volume for torrent {torrentId} at '{targetDirectory}'";
-                _logger.Error(errorMsg);
-                _eventAggregator?.PublishEvent(new FileMoveFailedEvent(torrent, currentPath, newSavePath, errorMsg));
-                return false;
-            }
+                var availableFreeSpace = DiskProvider.GetAvailableFreeSpace(targetDirectory);
+                if (!availableFreeSpace.HasValue)
+                {
+                    var errorMsg = $"Failed to query free disk space on destination volume for torrent {torrentId} at '{targetDirectory}'";
+                    _logger.Error(errorMsg);
+                    _eventAggregator?.PublishEvent(new FileMoveFailedEvent(torrent, currentPath, newSavePath, errorMsg));
+                    return false;
+                }
 
-            if (availableFreeSpace.Value < totalPayloadSize)
-            {
-                var errorMsg = $"Insufficient free space on destination volume for torrent {torrentId}: required {totalPayloadSize} bytes, available {availableFreeSpace.Value} bytes";
-                _logger.Error(errorMsg);
-                _eventAggregator?.PublishEvent(new FileMoveFailedEvent(torrent, currentPath, newSavePath, errorMsg));
-                return false;
+                if (availableFreeSpace.Value < totalPayloadSize)
+                {
+                    var errorMsg = $"Insufficient free space on destination volume for torrent {torrentId}: required {totalPayloadSize} bytes, available {availableFreeSpace.Value} bytes";
+                    _logger.Error(errorMsg);
+                    _eventAggregator?.PublishEvent(new FileMoveFailedEvent(torrent, currentPath, newSavePath, errorMsg));
+                    return false;
+                }
             }
 
             if (!DiskProvider.CheckFolderWritable(targetDirectory))

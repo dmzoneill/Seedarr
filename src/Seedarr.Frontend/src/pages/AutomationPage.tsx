@@ -603,31 +603,6 @@ export const getConditionProperties = (t: TFunction): PropertyDef[] => [
       { label: "7d (10080m)", value: "10080" },
     ],
   },
-  {
-    value: "${system.diskFreeSpace}",
-    label: t("automation.conditions.diskFreeSpace", {
-      defaultValue: "Free Disk Space (Bytes)",
-    }),
-    group: t("automation.conditions.numbersMetrics", {
-      defaultValue: "Numbers & Metrics",
-    }),
-    type: "number",
-    defaultOp: "<=",
-    defaultValue: "10737418240",
-    placeholder: t("automation.conditions.eg10Gb", {
-      defaultValue: "e.g. 10737418240 (10 GB)",
-    }),
-    unit: "bytes",
-    presets: [
-      { label: "5 GB", value: "5368709120" },
-      { label: "10 GB", value: "10737418240" },
-      { label: "25 GB", value: "26843545600" },
-      { label: "50 GB", value: "53687091200" },
-      { label: "100 GB", value: "107374182400" },
-      { label: "500 GB", value: "536870912000" },
-    ],
-  },
-
   // Text & Details
   {
     value: "${torrent.name}",
@@ -698,9 +673,6 @@ const getTriggerLabels = (t: TFunction): Record<string, string> => ({
   TrackerUnreachable: t("automation.triggers.onAllTrackersFailed"),
   TrackerBoostApplied: t("automation.triggers.onTrackerBoostApplied"),
 
-  // Storage & Disk
-  DiskSpaceLow: t("automation.triggers.onLowDiskSpaceWarning"),
-  DiskSpaceCritical: t("automation.triggers.onCriticalDiskSpaceEmergency"),
   FileMoveFailed: t("automation.triggers.onFileMovePathError"),
 
   // Media & Processing
@@ -1441,7 +1413,6 @@ function tTrigger(t: TFunction, key: string, defaultLabel: string) {
     SeedingTimeReached: "timeLimitReached",
     TrackerUnreachable: "trackerError",
     SpeedThresholdDropped: "speedDrop",
-    DiskSpaceLow: "diskSpaceLow",
     Scheduled: "hourlySchedule",
     Manual: "manual",
   };

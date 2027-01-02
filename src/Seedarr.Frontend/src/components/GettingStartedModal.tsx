@@ -21,7 +21,6 @@ import {
   useCategories,
   useCreateCategory,
   useUpdateCategory,
-  useDiskSpace,
   useGeneralConfig,
   useSaveGeneralConfig,
 } from "../api/hooks";
@@ -42,7 +41,6 @@ import {
 import { LanguageSelector } from "./LanguageSelector";
 import { apiClient } from "../api/client";
 
-import { formatBytes } from "../utils/formatters";
 import { ownValue } from "../utils/ownValue";
 
 export const STORAGE_KEY_HIDE_GUIDE = "seedarr_hide_getting_started";
@@ -415,7 +413,6 @@ export function GettingStartedModal({
 
   // Category & Storage Hooks / State
   const { data: categories } = useCategories();
-  const { data: diskSpace } = useDiskSpace();
   const { data: generalConfig } = useGeneralConfig();
   const createCategoryMutation = useCreateCategory();
   const updateCategoryMutation = useUpdateCategory();
@@ -2509,45 +2506,6 @@ export function GettingStartedModal({
               )}
               disabled={isReadOnly}
             />
-
-            {diskSpace && diskSpace.length > 0 && (
-              <div style={{ marginTop: "0.75rem", marginBottom: "0.75rem" }}>
-                <div
-                  style={{
-                    fontSize: "0.8rem",
-                    fontWeight: 600,
-                    color: "var(--text-secondary)",
-                    marginBottom: "0.35rem",
-                  }}
-                >
-                  {t(
-                    "modals.gettingStarted.detectedVolumes",
-                    undefined,
-                    "Detected Storage Volumes:",
-                  )}
-                </div>
-                <div
-                  style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}
-                >
-                  {diskSpace.map((d, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        fontSize: "0.75rem",
-                        padding: "0.25rem 0.5rem",
-                        borderRadius: "4px",
-                        backgroundColor: "rgba(255, 255, 255, 0.05)",
-                        border: "1px solid var(--border-light)",
-                        color: "var(--text-secondary)",
-                      }}
-                    >
-                      <strong>{d.path}</strong>: {formatBytes(d.freeSpace)} free
-                      of {formatBytes(d.totalSpace)}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {renderTestAlert(
               isValidatingPath,
