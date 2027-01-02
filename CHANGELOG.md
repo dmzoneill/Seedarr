@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.195](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.195) - 2027-01-02
+
+### 🐛 Bug Fixes
+- fix(ci): align HnR duplicate cleanup indentation
+- fix(hnr): deduplicate TorrentLeech obligations
+
 ## [v3.0.194](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.194) - 2027-01-02
 
 ### 🐛 Bug Fixes
