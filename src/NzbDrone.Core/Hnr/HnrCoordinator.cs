@@ -767,15 +767,15 @@ public class HnrCoordinator : IHnrCoordinator
             .ToList();
 
         foreach (var group in active.Where(obligation => !string.IsNullOrWhiteSpace(obligation.ExternalId))
-                     .GroupBy(obligation => obligation.ExternalId, StringComparer.OrdinalIgnoreCase))
+                    .GroupBy(obligation => obligation.ExternalId, StringComparer.OrdinalIgnoreCase))
         {
             ReleaseOlderDuplicates(group);
         }
 
         foreach (var group in active.Where(obligation => string.IsNullOrWhiteSpace(obligation.ExternalId) &&
-                     !string.IsNullOrWhiteSpace(obligation.Name) &&
-                     currentRowsByName.ContainsKey(HnrMatcher.NormalizeName(obligation.Name)))
-                     .GroupBy(obligation => HnrMatcher.NormalizeName(obligation.Name), StringComparer.OrdinalIgnoreCase))
+                    !string.IsNullOrWhiteSpace(obligation.Name) &&
+                    currentRowsByName.ContainsKey(HnrMatcher.NormalizeName(obligation.Name)))
+                    .GroupBy(obligation => HnrMatcher.NormalizeName(obligation.Name), StringComparer.OrdinalIgnoreCase))
         {
             foreach (var obligation in group)
             {
