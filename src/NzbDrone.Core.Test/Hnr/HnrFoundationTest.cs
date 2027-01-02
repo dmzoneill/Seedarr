@@ -243,10 +243,10 @@ public class HtmlTableMapperTest
     {
         const string html = """
             <table>
-              <thead><tr><th>Name</th><th>Seed Time</th><th>Ratio</th></tr></thead>
-              <tbody>
+                <thead><tr><th>Name</th><th>Seed Time</th><th>Ratio</th></tr></thead>
+                <tbody>
                 <tr><td><a href="/torrents.php?id=11">The Paper S01E01</a></td><td>119 / 120 hours</td><td>0.00</td></tr>
-              </tbody>
+                </tbody>
             </table>
             """;
 
@@ -272,14 +272,14 @@ public class HtmlTableMapperTest
     {
         const string html = """
             <table class="torrent_table">
-              <tr class="colhead"><td>Torrent</td><td>Seed Time</td></tr>
-              <tr>
+                <tr class="colhead"><td>Torrent</td><td>Seed Time</td></tr>
+                <tr>
                 <td>
-                  <a href="torrents.php?id=11&amp;torrentid=22">The Paper S01E01</a>
-                  <a href="torrents.php?action=download&amp;id=22">DL</a>
+                    <a href="torrents.php?id=11&amp;torrentid=22">The Paper S01E01</a>
+                    <a href="torrents.php?action=download&amp;id=22">DL</a>
                 </td>
                 <td>119 / 120 hours</td>
-              </tr>
+                </tr>
             </table>
             """;
 
