@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.196](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.196) - 2027-01-02
+
+### 🐛 Bug Fixes
+- fix(hnr): release orphaned cleanup obligations
+
 ## [v3.0.195](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.195) - 2027-01-02
 
 ### 🐛 Bug Fixes
