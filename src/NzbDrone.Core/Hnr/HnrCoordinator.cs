@@ -521,6 +521,12 @@ public class HnrCoordinator : IHnrCoordinator
                 parserWarnings);
         }
 
+        if (apply)
+        {
+            ReleaseOrphanedCleanupObligations(_obligationRepository.GetByPluginId(plugin.Id), torrents);
+            _policyGate?.InvalidateCache();
+        }
+
         trace.Complete(true);
         PersistHealth(instance, trace, list, success: true);
         var result = new HnrPollResult
@@ -795,6 +801,26 @@ public class HnrCoordinator : IHnrCoordinator
             .ToList();
 
         foreach (var obligation in ordered.Skip(1))
+        {
+            obligation.StateEnum = HnrObligationState.Released;
+            obligation.RemainingSeedSeconds = 0;
+            obligation.LastSyncedAt = DateTime.UtcNow;
+            _obligationRepository.Update(obligation);
+        }
+    }
+
+    private void ReleaseOrphanedCleanupObligations(
+        IReadOnlyList<HnrObligation> obligations,
+        IReadOnlyList<Torrent> torrents)
+    {
+        var torrentIds = (torrents ?? Array.Empty<Torrent>())
+            .Select(torrent => torrent.Id)
+            .ToHashSet();
+
+        foreach (var obligation in (obligations ?? Array.Empty<HnrObligation>())
+                    .Where(obligation => obligation.StateEnum == HnrObligationState.CleanupPending &&
+                        obligation.TorrentId.HasValue &&
+                        !torrentIds.Contains(obligation.TorrentId.Value)))
         {
             obligation.StateEnum = HnrObligationState.Released;
             obligation.RemainingSeedSeconds = 0;
