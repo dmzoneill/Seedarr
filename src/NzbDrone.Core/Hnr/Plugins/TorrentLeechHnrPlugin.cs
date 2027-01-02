@@ -377,8 +377,8 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
             var hnrStatus = VisibleText(CellAt(cells, hnrIndex));
             var isHnr = hnrStatus.Equals("Yes", StringComparison.OrdinalIgnoreCase);
             var requirementMet = !isHnr ||
-                                 current >= requiredSeconds ||
-                                 ratio.GetValueOrDefault() >= requiredRatio;
+                                current >= requiredSeconds ||
+                                ratio.GetValueOrDefault() >= requiredRatio;
             rows.Add(new HnrCleanupRow
             {
                 ExternalId = externalId,
@@ -446,7 +446,7 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
         var previewLength = Math.Min(bytes.Length, 4096);
         var preview = System.Text.Encoding.ASCII.GetString(bytes, 0, previewLength);
         return preview.Contains("4:info", StringComparison.Ordinal) ||
-               preview.Contains("8:announce", StringComparison.Ordinal);
+                preview.Contains("8:announce", StringComparison.Ordinal);
     }
 
     private static bool LooksLikeLoginPage(string html)
@@ -458,14 +458,14 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
 
         var document = HtmlParser.ParseDocument(html);
         return document.QuerySelector("form[name='login-form'], form[action*='/user/account/login']") != null &&
-               document.QuerySelector(".navbar.tl.loggedin") == null;
+                document.QuerySelector(".navbar.tl.loggedin") == null;
     }
 
     private static bool LooksLikeEmptyHnrPage(IDocument document)
     {
         var text = VisibleText(document.DocumentElement);
         return text.Contains("You currently have 0 HnR torrents", StringComparison.OrdinalIgnoreCase) ||
-               text.Contains("No H&R", StringComparison.OrdinalIgnoreCase);
+                text.Contains("No H&R", StringComparison.OrdinalIgnoreCase);
     }
 
     private static List<string> ReadHeaders(IElement table)

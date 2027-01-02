@@ -11,20 +11,20 @@ public class TorrentLeechHnrPluginTest
 {
     private const string Fixture = """
         <html>
-          <table id="hit-and-run">
+            <table id="hit-and-run">
             <tr><th>Torrent</th><th>Seed Time</th><th>Ratio</th></tr>
             <tr>
-              <td><a href="/t/12345">Movie.Name.2026.1080p</a><a href="/download/12345/Movie.Name.torrent">DL</a></td>
-              <td>9 days / 10 days</td>
-              <td>0.42</td>
+                <td><a href="/t/12345">Movie.Name.2026.1080p</a><a href="/download/12345/Movie.Name.torrent">DL</a></td>
+                <td>9 days / 10 days</td>
+                <td>0.42</td>
             </tr>
             <tr>
-              <td><a href="/t/67890">Series.S01E01</a></td>
-              <td>1.0 days</td>
-              <td>1.00</td>
+                <td><a href="/t/67890">Series.S01E01</a></td>
+                <td>1.0 days</td>
+                <td>1.00</td>
             </tr>
-          </table>
-          <a rel="next" href="/profile?page=2">Next</a>
+            </table>
+            <a rel="next" href="/profile?page=2">Next</a>
         </html>
         """;
 
@@ -32,26 +32,26 @@ public class TorrentLeechHnrPluginTest
         <div class="navbar navbar-default tl loggedin"></div>
         <span>You currently have 0 HnR torrents.</span>
         <table id="harsTable">
-          <thead><tr><th>Torrent</th><th>Downloaded</th><th>Uploaded</th><th>Ratio</th><th>Seeding Time</th><th></th></tr></thead>
-          <tbody></tbody>
+            <thead><tr><th>Torrent</th><th>Downloaded</th><th>Uploaded</th><th>Ratio</th><th>Seeding Time</th><th></th></tr></thead>
+            <tbody></tbody>
         </table>
         """;
 
     private const string SeedingFixture = """
         <div class="navbar navbar-default tl loggedin"></div>
         <table id="profile-seedingTable">
-          <thead>
-            <tr><th>Name</th><th>Size</th><th>Sna</th><th>Dld</th><th>Uld</th><th>Rto</th><th>Ann</th><th>Co</th><th>Act.</th><th>S.T.</th><th>HnR</th><th>Cl.</th></tr>
-          </thead>
-          <tbody>
+            <thead>
+                <tr><th>Name</th><th>Size</th><th>Sna</th><th>Dld</th><th>Uld</th><th>Rto</th><th>Ann</th><th>Co</th><th>Act.</th><th>S.T.</th><th>HnR</th><th>Cl.</th></tr>
+            </thead>
+            <tbody>
             <tr>
-              <td data-sort="Example.Movie.2026"><a id="12345" class="torrent_name" href="/torrent/12345">Example.Movie.2026<span class="labelfreeleech">FL</span></a></td>
-              <td data-sort="1000">1 KB</td><td>1</td><td title="Downloaded">1 KB</td><td title="Uploaded">2 KB</td>
-              <td title="Ratio">2.00</td><td>1</td><td>1</td><td title="Active">Yes</td>
-              <td data-sort="864000" title="Seeding Time">10 days, 0 hrs, 0 mins, 0 secs</td>
-              <td title="Contained in HitnRUn list">No</td><td>client</td>
+                <td data-sort="Example.Movie.2026"><a id="12345" class="torrent_name" href="/torrent/12345">Example.Movie.2026<span class="labelfreeleech">FL</span></a></td>
+                <td data-sort="1000">1 KB</td><td>1</td><td title="Downloaded">1 KB</td><td title="Uploaded">2 KB</td>
+                <td title="Ratio">2.00</td><td>1</td><td>1</td><td title="Active">Yes</td>
+                <td data-sort="864000" title="Seeding Time">10 days, 0 hrs, 0 mins, 0 secs</td>
+                <td title="Contained in HitnRUn list">No</td><td>client</td>
             </tr>
-          </tbody>
+            </tbody>
         </table>
         """;
 
