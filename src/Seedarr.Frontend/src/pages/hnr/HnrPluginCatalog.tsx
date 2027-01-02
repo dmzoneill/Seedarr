@@ -59,10 +59,10 @@ function PluginStatsRow({ plugin }: { plugin: HnrPluginCatalogItem }) {
         fontSize: "0.85rem",
       }}
     >
-      <Stat label="Queue" value={stats.queueCount} />
-      <Stat label="Locked" value={stats.obligatedCount} />
-      <Stat label="Missing" value={stats.missingCount} />
-      <Stat label="Last scrape" value={stats.lastRowCount} />
+      <Stat label="Queue total" value={stats.queueCount} />
+      <Stat label="Locked local" value={stats.obligatedCount} />
+      <Stat label="Missing local" value={stats.missingCount} />
+      <Stat label="Rows scraped" value={stats.lastRowCount} />
       <Stat label="Poll" value={`${stats.pollIntervalMinutes}m`} />
       <Stat label="Rule" value={clearanceLabel(stats)} />
     </div>
@@ -175,9 +175,9 @@ export function HnrPluginCatalog({
                 <th>Status</th>
                 <th>Health</th>
                 <th>Last scrape</th>
-                <th>Queue</th>
-                <th>Locked</th>
-                <th>Missing</th>
+                <th>Queue total</th>
+                <th>Locked local</th>
+                <th>Missing local</th>
                 <th>Rule</th>
                 <th></th>
               </tr>

@@ -118,6 +118,19 @@ public class TorrentLeechHnrPluginTest
     }
 
     [Test]
+    public void exposes_cleanup_and_matching_settings()
+    {
+        var keys = new TorrentLeechHnrPlugin().ExtraSettingsSchema
+            .Select(field => field.Key)
+            .ToList();
+
+        Assert.That(keys, Does.Contain("deleteClearedTorrents"));
+        Assert.That(keys, Does.Contain("matchByExternalId"));
+        Assert.That(keys, Does.Contain("matchByInfoHash"));
+        Assert.That(keys, Does.Contain("matchByName"));
+    }
+
+    [Test]
     public void parses_empty_hnr_page_using_the_tracker_table_contract()
     {
         var rows = new ExposedPlugin().Parse(EmptyHnrFixture);

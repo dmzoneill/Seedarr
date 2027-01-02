@@ -505,6 +505,10 @@ function HnrPluginPage({
       ) : null}
       <section className="card" style={{ marginBottom: "1.5rem" }}>
         <h3>Parsed torrents from tracker HnR page</h3>
+        <p style={{ color: "var(--text-muted, #888)" }}>
+          These are the latest scrape results. Test is preview-only and does not change the persisted
+          HnR queue. Use Refresh now to apply the scrape and update the catalog counts.
+        </p>
         {rows.length === 0 ? (
           <p>
             {isPrivateHd
@@ -519,7 +523,7 @@ function HnrPluginPage({
                   {columns.map((column) => (
                     <th key={column.key}>{column.label}</th>
                   ))}
-                  <th>Seedarr</th>
+                  <th>Seedarr preview</th>
                 </tr>
               </thead>
               <tbody>
