@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ---
 
+## [v3.0.194](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.194) - 2027-01-02
+
+### 🐛 Bug Fixes
+- fix(ci): align TorrentLeech HnR indentation
+- fix(indexers): normalize Prowlarr sync to one row
+
+### 🔧 Maintenance & Improvements
+- test: align CI expectations with current behavior
+- Align TorrentLeech HnR settings and counts
+- Disable simulator disk space checks
+- Move browser relay extension to relayarr
+
 ## [v3.0.193](https://github.com/dmzoneill/Seedarr/releases/tag/v3.0.193) - 2026-12-31
 
 ### 🔧 Maintenance & Improvements
