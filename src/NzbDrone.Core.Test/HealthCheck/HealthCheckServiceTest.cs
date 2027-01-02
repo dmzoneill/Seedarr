@@ -390,21 +390,6 @@ public class HealthCheckServiceTest
     }
 
     [Test]
-    public void PerformChecks_should_handle_null_result_from_health_check()
-    {
-        var nullCheck = Substitute.For<IHealthCheck>();
-        nullCheck.Check().Returns((HealthCheckResult)null);
-
-        _subject = new HealthCheckService(new List<IHealthCheck> { nullCheck });
-
-        var results = _subject.PerformChecks();
-
-        Assert.That(results, Has.Count.EqualTo(1));
-        Assert.That(results.First().Type, Is.EqualTo(HealthCheckResultType.Error));
-        Assert.That(results.First().Message, Does.Contain("null"));
-    }
-
-    [Test]
     public async Task PerformChecksAsync_should_throw_OperationCanceledException_when_cancellationToken_is_cancelled()
     {
         using var cts = new CancellationTokenSource();

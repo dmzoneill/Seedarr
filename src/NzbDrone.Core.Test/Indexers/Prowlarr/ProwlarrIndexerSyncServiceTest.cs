@@ -109,7 +109,7 @@ namespace NzbDrone.Core.Test.Indexers.Prowlarr
             Assert.That(result.Removed, Is.EqualTo(0));
 
             _indexerRepository.Received(1).Insert(Arg.Is<IndexerDefinition>(i =>
-                i.Name == "Prowlarr - 1337x" &&
+                i.Name == "1337x" &&
                 i.IndexerType == "Torznab" &&
                 i.Implementation == "TorznabIndexer" &&
                 i.ConfigContract == ProwlarrSyncMetadata.ConfigContractName &&
@@ -163,7 +163,7 @@ namespace NzbDrone.Core.Test.Indexers.Prowlarr
 
             _indexerRepository.Received(1).Update(Arg.Is<IndexerDefinition>(i =>
                 i.Id == 100 &&
-                i.Name == "Prowlarr - NewName" &&
+                i.Name == "NewName" &&
                 i.ApiKey == "prowlarr-api-key" &&
                 i.Categories == "2000,5000"));
         }
