@@ -37,6 +37,18 @@ public class TorrentLeechHnrPluginTest
         </table>
         """;
 
+    private const string NumericNameHnrFixture = """
+        <div class="navbar navbar-default tl loggedin"></div>
+        <table id="harsTable">
+            <thead><tr><th>Torrent</th><th>Downloaded</th><th>Uploaded</th><th>Ratio</th><th>Seeding Time</th></tr></thead>
+            <tbody>
+            <tr>
+                <td>241918059</td><td>1 KB</td><td>2 KB</td><td>0.89</td><td>16 hrs, 50 mins, 58 secs</td>
+            </tr>
+            </tbody>
+        </table>
+        """;
+
     private const string SeedingFixture = """
         <div class="navbar navbar-default tl loggedin"></div>
         <table id="profile-seedingTable">
@@ -136,6 +148,16 @@ public class TorrentLeechHnrPluginTest
         var rows = new ExposedPlugin().Parse(EmptyHnrFixture);
 
         Assert.That(rows, Is.Empty);
+    }
+
+    [Test]
+    public void uses_numeric_torrent_name_as_external_id_when_the_tracker_omits_a_link()
+    {
+        var rows = new ExposedPlugin().Parse(NumericNameHnrFixture);
+
+        Assert.That(rows, Has.Count.EqualTo(1));
+        Assert.That(rows[0].Name, Is.EqualTo("241918059"));
+        Assert.That(rows[0].ExternalId, Is.EqualTo("241918059"));
     }
 
     [Test]

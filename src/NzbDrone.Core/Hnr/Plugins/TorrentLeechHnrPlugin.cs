@@ -266,6 +266,11 @@ public class TorrentLeechHnrPlugin : TableHnrPluginBase
 
             var detailsUrl = titleLink?.GetAttribute("href");
             var externalId = ExtractTorrentId(titleLink?.GetAttribute("id"), detailsUrl);
+            if (string.IsNullOrWhiteSpace(externalId) && long.TryParse(name, out _))
+            {
+                externalId = name;
+            }
+
             var downloadLink = row.QuerySelector("a#detailsDownloadButton[href], a[href*='/download/'], a[href$='.torrent']");
             var current = ParseSeconds(CellAt(cells, seedIndex), trace);
             var ratio = ParseRatio(VisibleText(CellAt(cells, ratioIndex)));

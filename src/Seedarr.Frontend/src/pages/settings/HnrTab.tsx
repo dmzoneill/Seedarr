@@ -320,6 +320,7 @@ function HnrPluginPage({
             type="checkbox"
             checked={settings.enabled}
             onChange={(e) => { update({ enabled: e.target.checked }); }}
+            style={{ marginInlineEnd: "0.35rem" }}
           />{" "}
           Enabled
         </label>
@@ -402,6 +403,7 @@ function HnrPluginPage({
             type="checkbox"
             checked={settings.autoAddTorrent}
             onChange={(e) => { update({ autoAddTorrent: e.target.checked }); }}
+            style={{ marginInlineEnd: "0.35rem" }}
           />{" "}
           Auto-add missing .torrent files
         </label>
@@ -410,6 +412,7 @@ function HnrPluginPage({
             type="checkbox"
             checked={settings.autoDownloadPayload}
             onChange={(e) => { update({ autoDownloadPayload: e.target.checked }); }}
+            style={{ marginInlineEnd: "0.35rem" }}
           />{" "}
           Auto-download payload from the swarm
         </label>
@@ -434,6 +437,7 @@ function HnrPluginPage({
             type="checkbox"
             checked={settings.includeHtmlInDebug}
             onChange={(e) => update({ includeHtmlInDebug: e.target.checked })}
+            style={{ marginInlineEnd: "0.35rem" }}
           />{" "}
           Include HTML in debug
         </label>
@@ -446,6 +450,7 @@ function HnrPluginPage({
             {field.type === "boolean" ? (
               <input
                 type="checkbox"
+                style={{ marginInlineStart: "0.35rem" }}
                 checked={
                   (extra[field.key] ?? field.defaultValue ?? "false") ===
                   "true"

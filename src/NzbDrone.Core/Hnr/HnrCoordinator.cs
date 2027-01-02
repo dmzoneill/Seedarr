@@ -492,7 +492,7 @@ public class HnrCoordinator : IHnrCoordinator
 
         if (apply)
         {
-            ReleaseAbsent(existing, list.Rows, seenExternalIds, list.Success);
+            ReleaseAbsent(_obligationRepository.GetByPluginId(plugin.Id), list.Rows, seenExternalIds, list.Success);
             _policyGate?.InvalidateCache();
         }
 
@@ -659,6 +659,18 @@ public class HnrCoordinator : IHnrCoordinator
             existing = _obligationRepository.GetByPluginAndTorrentId(plugin.Id, torrent.Id);
         }
 
+        if (existing == null && !string.IsNullOrWhiteSpace(row.Name))
+        {
+            var normalizedName = HnrMatcher.NormalizeName(row.Name);
+            existing = _obligationRepository.GetByPluginId(plugin.Id)
+                .Where(o => !o.Ignored && o.StateEnum != HnrObligationState.Released)
+                .Where(o => !string.IsNullOrWhiteSpace(o.Name) &&
+                    string.Equals(HnrMatcher.NormalizeName(o.Name), normalizedName, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(o => o.LastSyncedAt)
+                .ThenByDescending(o => o.Id)
+                .FirstOrDefault();
+        }
+
         var rule = row.ClearanceRule ?? plugin.DefaultClearanceRule;
         var remaining = row.RemainingSeedSeconds ?? 0;
         var required = row.RequiredSeedSeconds ?? rule?.RequiredSeedSeconds ?? 0;
@@ -734,6 +746,56 @@ public class HnrCoordinator : IHnrCoordinator
                 }
             }
 
+            obligation.StateEnum = HnrObligationState.Released;
+            obligation.RemainingSeedSeconds = 0;
+            obligation.LastSyncedAt = DateTime.UtcNow;
+            _obligationRepository.Update(obligation);
+        }
+
+        ReleaseDuplicateObligations(existing, rows);
+    }
+
+    private void ReleaseDuplicateObligations(IReadOnlyList<HnrObligation> existing, IReadOnlyList<HnrRow> rows)
+    {
+        var currentRowsByName = (rows ?? Array.Empty<HnrRow>())
+            .Where(row => !string.IsNullOrWhiteSpace(row.Name) && !string.IsNullOrWhiteSpace(row.ExternalId))
+            .GroupBy(row => HnrMatcher.NormalizeName(row.Name), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.First().ExternalId, StringComparer.OrdinalIgnoreCase);
+
+        var active = existing
+            .Where(obligation => !obligation.Ignored && obligation.StateEnum != HnrObligationState.Released)
+            .ToList();
+
+        foreach (var group in active.Where(obligation => !string.IsNullOrWhiteSpace(obligation.ExternalId))
+                     .GroupBy(obligation => obligation.ExternalId, StringComparer.OrdinalIgnoreCase))
+        {
+            ReleaseOlderDuplicates(group);
+        }
+
+        foreach (var group in active.Where(obligation => string.IsNullOrWhiteSpace(obligation.ExternalId) &&
+                     !string.IsNullOrWhiteSpace(obligation.Name) &&
+                     currentRowsByName.ContainsKey(HnrMatcher.NormalizeName(obligation.Name)))
+                     .GroupBy(obligation => HnrMatcher.NormalizeName(obligation.Name), StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (var obligation in group)
+            {
+                obligation.StateEnum = HnrObligationState.Released;
+                obligation.RemainingSeedSeconds = 0;
+                obligation.LastSyncedAt = DateTime.UtcNow;
+                _obligationRepository.Update(obligation);
+            }
+        }
+    }
+
+    private void ReleaseOlderDuplicates(IEnumerable<HnrObligation> obligations)
+    {
+        var ordered = obligations
+            .OrderByDescending(obligation => obligation.LastSyncedAt)
+            .ThenByDescending(obligation => obligation.Id)
+            .ToList();
+
+        foreach (var obligation in ordered.Skip(1))
+        {
             obligation.StateEnum = HnrObligationState.Released;
             obligation.RemainingSeedSeconds = 0;
             obligation.LastSyncedAt = DateTime.UtcNow;
